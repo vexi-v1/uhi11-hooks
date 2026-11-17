@@ -1,0 +1,42 @@
+# Each hook lives in its own source and test folder and has its own profile, so two builds never share
+# an output or cache directory:  FOUNDRY_PROFILE=rangecall forge test   |   FOUNDRY_PROFILE=floorrange forge test
+[profile.default]
+src = "src"
+test = "test"
+script = "script"
+out = "out/all"
+cache_path = "cache/all"
+libs = ["lib"]
+solc_version = "0.8.26"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 800
+via_ir = false
+bytecode_hash = "none"
+remappings = [
+  "forge-std/=lib/forge-std/src/",
+  "v4-core/=lib/v4-periphery/lib/v4-core/",
+  "@uniswap/v4-core/=lib/v4-periphery/lib/v4-core/",
+  "v4-periphery/=lib/v4-periphery/",
+  "solmate/=lib/v4-periphery/lib/v4-core/lib/solmate/",
+  "permit2/=lib/v4-periphery/lib/permit2/",
+  "openzeppelin-contracts/=lib/v4-periphery/lib/v4-core/lib/openzeppelin-contracts/",
+]
+
+[profile.common]
+src = "src/common"
+test = "test/common"
+out = "out/common"
+cache_path = "cache/common"
+
+[profile.rangecall]
+src = "src/rangecall"
+test = "test/rangecall"
+out = "out/rangecall"
+cache_path = "cache/rangecall"
+
+[profile.floorrange]
+src = "src/floorrange"
+test = "test/floorrange"
+out = "out/floorrange"
+cache_path = "cache/floorrange"

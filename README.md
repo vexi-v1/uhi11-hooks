@@ -1,0 +1,46 @@
+# uhi11-hooks
+
+Proof-of-concept Uniswap v4 hooks written for the Uniswap Hook Incubator cohort 11 hookathon
+(theme: Active Management and Curated Liquidity). Every file in this repository is original,
+MIT-licensed code that depends only on the official `Uniswap/v4-core` and `Uniswap/v4-periphery`.
+
+**Status: prototypes. Not audited. Do not use with real funds.**
+
+| Hook | Folder | What it is |
+| --- | --- | --- |
+| RangeCall | `src/rangecall` | An LP sells a purchase right over a sell range that stays in the pool. |
+| FloorRange | `src/floorrange` | An LP pays for a fully funded price floor under its position with a share of the swap fees it earns. |
+
+Each hook has a specification under `docs/<hook>/SPEC.md` and a result note under `docs/<hook>/RESULT.md`.
+
+## Build and test
+
+Requires [Foundry](https://book.getfoundry.sh/).
+
+```bash
+git submodule update --init --recursive
+FOUNDRY_PROFILE=common forge test       # fixture smoke test
+FOUNDRY_PROFILE=rangecall forge test
+FOUNDRY_PROFILE=floorrange forge test
+forge test                              # everything
+```
+
+Each hook has its own Foundry profile with its own output and cache folders.
+
+## Layout
+
+```
+src/common/BaseHook.sol     minimal hook base (callback guard, permission check)
+src/<hook>/                 the hook and its interfaces
+test/common/HookTest.sol    fixture: real PoolManager, official test routers, two mock tokens
+test/<hook>/                tests for the hook
+docs/<hook>/                specification, progress notes, results
+```
+
+## Partner integrations
+
+None.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
