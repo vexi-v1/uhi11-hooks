@@ -11,7 +11,16 @@ MIT-licensed code that depends only on the official `Uniswap/v4-core` and `Unisw
 | RangeCall | `src/rangecall` | An LP sells a purchase right over a sell range that stays in the pool. |
 | FloorRange | `src/floorrange` | An LP pays for a fully funded price floor under its position with a share of the swap fees it earns. |
 
-Each hook has a specification under `docs/<hook>/SPEC.md` and a result note under `docs/<hook>/RESULT.md`.
+Each hook has a specification under `docs/<hook>/SPEC.md` and a result note under `docs/<hook>/RESULT.md`
+(what the prototype proves, what it does not, a scenario table and gas numbers).
+
+| Hook | Tests | Hook permissions | Runtime size |
+| --- | ---: | --- | ---: |
+| RangeCall | 275 passing | `beforeInitialize`, `afterSwap` (0x2040) | 24,423 B |
+| FloorRange | 204 passing | `beforeInitialize`, `afterSwap` (0x2040) | 22,718 B |
+
+Both run against the real `PoolManager`, in both token orders, with a static fee, no return-delta permission,
+no owner and no price oracle.
 
 ## Build and test
 
