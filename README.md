@@ -14,6 +14,10 @@ MIT-licensed code that depends only on the official `Uniswap/v4-core` and `Unisw
 Each hook has a specification under `docs/<hook>/SPEC.md` and a result note under `docs/<hook>/RESULT.md`
 (what the prototype proves, what it does not, a scenario table and gas numbers).
 
+`docs/rangecall/LP-RESEARCH.md` reports what we measured on real pools about whether a hook can make passive
+LPs better off (position-by-position rebuilds, bars fixed before measuring, independent re-derivation), the
+mechanisms that failed, and what RangeCall does and does not claim.
+
 | Hook | Tests | Hook permissions | Runtime size |
 | --- | ---: | --- | ---: |
 | RangeCall | 275 passing | `beforeInitialize`, `afterSwap` (0x2040) | 24,423 B |
