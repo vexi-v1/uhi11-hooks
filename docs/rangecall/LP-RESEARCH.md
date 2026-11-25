@@ -3,8 +3,9 @@
 This note goes with the RangeCall prototype (`RESULT.md` in this folder). It answers a different question from
 the prototype's: **can a Uniswap v4 hook make passive liquidity providers better off, so that more capital is
 willing to sit in a pool?** We spent most of the hookathon measuring that question on real pools. The short
-answer is no, not with any in-pool mechanism we could test, and we say so plainly. RangeCall is submitted as a
-working, well-tested primitive, not as an answer to that question.
+answer is no, not with any in-pool mechanism we could test, and we say so plainly. One pre-registered test did
+pass, and it points at pool selection rather than at a mechanism (see "The one test that passed"). RangeCall is
+submitted as a working, well-tested primitive, not as an answer to that question.
 
 ## How we measured
 
@@ -36,8 +37,8 @@ working, well-tested primitive, not as an answer to that question.
 
 1. **The stock's own price path decides.** On the same venue, at the same 0.25 % fee, passive LPs lost 37 % a
    year in the NVDA pool and gained 36 % in the TSLA pool. A position's loss against holding depends only on
-   the price path and its range; fee tier, venue, quote asset and correlation of the pair did not separate
-   winners from losers once tested on pools we had not seen.
+   the price path and its range; among tokenized-stock pools, fee tier, venue, quote asset and correlation of
+   the pair did not separate winners from losers once tested on pools we had not seen.
 2. **In the October-November regime fees did not cover the loss to arbitrage.** Measured as fee income per
    unit of in-range liquidity over the loss to price-following trades (LVR) on a 30-minute grid, every
    tokenized-stock pool we measured on BNB Chain was below 1 in November (0.49 to 0.93), and so were most
@@ -47,6 +48,39 @@ working, well-tested primitive, not as an answer to that question.
    to hundreds of percent a year in most pools; owners with one or two positions were behind in most pools.
 4. **Stable-pair liquidity is placed, not attracted.** The stablecoin pools that hold real money earn 0.4 % to
    0.6 % a year in fees on their TVL, with few positions.
+
+## The one test that passed: the asset, not the mechanism
+
+After the collar replay below failed, we asked whether the loss is a property of the asset. The same rule was
+applied to six assets over the same 12 weeks (2026-08-24 to 11-16): each Monday, $1 into a ±20 % range centred on
+the pool price, held seven days, compared with holding the same tokens (which removes the asset's own trend).
+Bar fixed before measuring: at least +5 % a year over the 12 weeks and at least −5 % a year over October-November;
+a lead if at least two of the four new assets pass.
+
+| Asset (pool) | 12-week move | 30-day volatility | Weekly LP vs holding: 12 weeks / Oct-Nov | Pass |
+| --- | ---: | ---: | --- | --- |
+| NVDA (NVDA/USDG 0.05 %, Robinhood Chain) | −23 % | 30 % | +0.6 % / +0.2 % | no |
+| ETH (ETH/USDG 0.01 %, Robinhood Chain) | −25 % | 47 % | +7.7 % / −7.6 % | no |
+| BTC (WBTC/USDC 0.3 %, Ethereum) | −17 % | 29 % | +6.2 % / +6.3 % | yes, narrowly |
+| PEPE (PEPE/WETH 0.3 %, Ethereum) | −6 % | 105 % | +77 % / +141 % | yes |
+| HYPE (HYPE/USDC 0.05 %, Unichain v4) | −17 % | 67 % | +29.7 % / +58.4 % | yes |
+| PONS (PONS/WETH 1 %, Robinhood Chain) | +114 % | 285 % | −1,087 % / +72 % | no |
+
+- **Three of four new assets passed.** Whether a range loses against holding is not "does the token fall" (BTC
+  and HYPE fell about as much as NVDA) but "do the fees pay for the volatility it sees"; a token that can
+  multiply in a week (PONS) cannot be ranged at all.
+- **Corrections from the independent check.** PEPE's figures are recomputed swap by swap with fees clipped to the
+  range (a first pass credited fees earned while the price wicked outside the range within a 30-minute step and
+  showed +234 % / +448 %). One real event on 2026-10-29 (446 swaps from many bots in 90 minutes during a sharp ETH
+  swing) carries part of it; without that week PEPE is +25 % / +39 %. BTC passes by about one point, and most of
+  that margin comes from two hours of the same event. HYPE is the sturdiest pass (fees spread across most weeks;
+  a conservative bound still gives +18 % / +41 %).
+- **Why it is not a hook theme.** The winning pools have no hook and sit on other chains; weekly re-centring is
+  what existing off-chain liquidity managers already do. A hook could add an on-chain gate that closes deposits
+  when trailing fees fall below the loss, but it would need to resist self-trading that inflates fees and
+  re-centring that can be front-run. Twelve weeks of one mostly falling market is not enough to call the
+  selection rule predictive; an out-of-sample test across many pools, with a bar fixed in advance, is the next
+  step.
 
 ## Mechanisms we tested and that failed their own bar
 
@@ -65,6 +99,10 @@ Each was replayed on recorded swaps or rebuilt positions with a bar fixed in adv
   profitable for LPs (the pool leads a 5-minute feed), so the surcharge penalised good flow.
 - Dynamic-fee hooks already live on Robinhood Chain ($68k to $1.05M TVL) against unhooked pools of the same
   pair: at best 7-15 % better than the control, still below 1 in November.
+- A zero-cash weekly collar (sell a call 10 % above the price, spend the premium on a put; model prices with an
+  80 % / 120 % haircut): the floor sat at about 0.90 of the entry price and almost never triggered, because the
+  loss came from a steady slide inside the band, not from a tail. Collared LPs were −43 % (NVDA) and −47 % (ETH)
+  a year in dollars against a −5 % bar.
 
 ## What this means for RangeCall
 
@@ -98,6 +136,11 @@ the real PoolManager in both token orders.
   fees covered the loss in most pools).
 - Event times are interpolated between 30-minute grid rows; LVR on a 30-minute grid understates continuous
   LVR, which only makes the in-range results worse.
+- Fees taken from pool-wide fee growth on a 30-minute grid over-credit a range when the price leaves it and comes
+  back within a step. This only ever overstates LP income, so it cannot turn any failure above into a pass; where
+  it mattered for a pass (PEPE) the figures were recomputed swap by swap.
+- The weekly re-centred range in the asset test is a mildly active strategy, not a deposit-and-forget position,
+  and its fee yields are for a marginal dollar; in thin pools more capital would dilute them.
 - Incentive rewards (for example farming emissions on staked positions) are not counted; where we could size
   them they could not change a verdict.
 - Venues not measured: Solana pools, and Ethereum's tokenized-stock pools (almost all younger than 60 days).
