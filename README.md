@@ -26,6 +26,10 @@ mechanisms that failed, and what RangeCall does and does not claim.
 Both run against the real `PoolManager`, in both token orders, with a static fee, no return-delta permission,
 no owner and no price oracle.
 
+The full suite has 484 tests, including three shared fixture tests and two V4Quoter integration tests.
+The latter exercise exact-input and exact-output quotes in both swap directions with a sold RangeCall
+series and an underwritten FloorRange term.
+
 ## Build and test
 
 Requires [Foundry](https://book.getfoundry.sh/).
