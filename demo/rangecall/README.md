@@ -12,6 +12,13 @@ Press Enter after the quotes appear to mine the successful guarded exercise. The
 
 ## The buyer's decision
 
+To preserve the exact block hashes, signature and wallet balances of an interactive recording,
+use a new output filename. The evidence file and on-screen exercise come from the same run.
+
+```sh
+python3 demo/rangecall/run.py --present --evidence rangecall-receipt.json
+```
+
 Both Uniswap v4 pools start at the same price with the same 0.05% swap fee, identical background liquidity and identical 1,198.016133099329708316 BASE deposits in ticks 200–690. The buyer pays the auction premium. A trader then moves both pools to approximately 1.0404 QUOTE per BASE. The runner checks the two Swap events agree on input, output, active liquidity and ending price.
 
 | Buyer pays for 100 BASE | QUOTE |

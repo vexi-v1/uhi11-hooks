@@ -536,14 +536,21 @@ def main():
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument("--json", action="store_true", help="print receipts, balances and transaction IDs in raw units")
     args.add_argument("--present", action="store_true", help="wait for Enter before mining the successful local exercise")
+    args.add_argument("--evidence", type=Path, help="save this run's signed bytes, receipts and balances to a new JSON file")
     options = args.parse_args()
     if options.present and options.json:
         args.error("--present is interactive; use --json separately for machine-readable output")
+    if options.evidence and (options.evidence.exists() or not options.evidence.parent.is_dir()):
+        args.error("--evidence needs a new file in an existing directory")
     # Include the real core test routers and mock tokens supplied by the project's existing vendored dependencies.
     subprocess.run(["forge", "build", "--offline", "--quiet"], cwd=ROOT, env={**os.environ, "FOUNDRY_PROFILE": "default"},
                    check=True, stdout=subprocess.DEVNULL)
     with fresh_node() as node:
         result = exercise_demo(node, present=options.present)
+    if options.evidence:
+        with options.evidence.open("x") as evidence:
+            json.dump(result, evidence, indent=2)
+            evidence.write("\n")
     if options.json:
         print(json.dumps(result, indent=2))
     else:
