@@ -6,6 +6,13 @@ My Safe needs 0.75 WETH. The range still has 0.683635 WETH. I can take that inve
 python3 research/rangecall-fork/run.py --safe --present --evidence safe-demo.json
 ```
 
+For a room with limited network access, use the packaged decision state. The owner has already authorized both choices there. The reviewer chooses a route, and a fresh local relayer signs and mines a new Ethereum transaction. No archive download or Solidity build runs during the presentation. With Python and Foundry already installed, the two separate choices and the LP control each finish in seconds. The full-fork runner above also signs fresh owner authorizations. [Checkpoint and transfer verification](../research/rangecall-fork/offline/README.md)
+
+```sh
+python3 research/rangecall-fork/offline/replay.py inventory --evidence reviewer-inventory.json
+python3 research/rangecall-fork/offline/replay.py cash --evidence reviewer-cash.json
+```
+
 | Live cue | Say or show |
 | --- | --- |
 | Start the runner | “My Safe owns a RangeCall and needs 0.75 WETH. The LP kept its range open to other traders after selling the right.” |
