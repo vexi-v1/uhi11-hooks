@@ -154,8 +154,13 @@ def corroborate(src, other):
     for sample in src["sampleReceipts"]:
         logs = other.rpc(
             "eth_getLogs",
-            [{"blockHash": sample["hash"], "address": src["manager"],
-              "topics": [V4["SWAP"], src["pool"]]}],
+            [
+                {
+                    "blockHash": sample["hash"],
+                    "address": src["manager"],
+                    "topics": [V4["SWAP"], src["pool"]],
+                }
+            ],
         )
         assert any(
             int(log["logIndex"], 16) == sample["logIndex"]
@@ -169,8 +174,10 @@ def corroborate(src, other):
         )
     return {
         "boundaryHashes": [a["hash"] for a in anchors],
-        "swapLogs": [{"transaction": s["tx"], "block": s["block"], "index": s["logIndex"]}
-                     for s in src["sampleReceipts"]],
+        "swapLogs": [
+            {"transaction": s["tx"], "block": s["block"], "index": s["logIndex"]}
+            for s in src["sampleReceipts"]
+        ],
     }
 
 
