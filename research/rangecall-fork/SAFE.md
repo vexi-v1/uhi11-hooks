@@ -19,6 +19,10 @@ The Safe received 2,000 USDC directly from the fixture funder. The Safe itself p
 
 ## Reproduce
 
+From the auction buyer's perspective, the original premium left the writer below break-even on
+the November 15 path. A second executed auction tests what price could compensate both parties
+if the ordinary buyer planned to purchase at close. [No-bid Safe and ordinary LP transactions](joint/README.md).
+
 From a checkout with Foundry and recursive submodules, run the commands below. The live run took 28.75 seconds after compilation using cached fork reads; an uncached archive may take longer. The verifier uses a fresh, non-forked loopback Anvil for the EVM signature-recovery precompile. It checks outer signed envelopes, EIP-712 owner signatures, Safe success events, the mint/burn, swap receipts and underlying token transfers. Signatures and exact gas can vary with fresh local addresses.
 
 ```sh

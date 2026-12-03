@@ -183,7 +183,7 @@ def sqrt_even_tick(tick):
     return (demo.Q96 * 10_001 ** (tick // 2) + denominator - 1) // denominator
 
 
-def run(n, row, safe_batch=False, presenter=None):
+def run(n, row, safe_batch=False, presenter=None, study=None):
     admin, writer, buyer, plain_lp = n.actors
     head = n.rpc("eth_getBlockByNumber", "latest", False)
     close_block = row["closeBlock"]
@@ -277,6 +277,8 @@ def run(n, row, safe_batch=False, presenter=None):
         if not safe_batch or who != buyer:
             approve(label, who, token, dest)
     if safe_batch:
+        if study:
+            study.measure_spot_approval(safe, n.timestamp + 2 * 86400)
         safe.approve(hook, n.timestamp + 2 * 86400)
 
     def position(label, owner, k, low, high, liquidity):
@@ -290,7 +292,7 @@ def run(n, row, safe_batch=False, presenter=None):
     demo.check(background == [a - b for a, b in zip(after, wallet(admin))], "Background deposits diverged")
     epoch = n.timestamp
     n.invoke("series.open", admin, hook, "openSeries(int24,int24,uint40,uint40,uint40,uint16,uint128)",
-             lo, hi, epoch + 3600, epoch + 7200, epoch + 86400, 20, 2 * 10**18)
+             lo, hi, epoch + 3600, epoch + 7200, epoch + 86400, study.reserve_bps if study else 20, 2 * 10**18)
     before = wallet(writer)
     n.invoke("writer.deposit", writer, hook, "deposit(uint256,uint128,uint256)", 1, lot_liquidity, demo.MAX)
     deposited = [a - b for a, b in zip(before, wallet(writer))]
@@ -322,6 +324,14 @@ def run(n, row, safe_batch=False, presenter=None):
     demo.check(slot(original) == closing and quote(original, request) == initial_quote,
                "Local initialization moved the historical spot market")
 
+    if study:
+        def close_twins(label):
+            n.timestamp = epoch + close_offset - 3
+            return move_twins(label, closing[0], True, 100_000 * 10**6)
+        def withdraw_plain(label):
+            return position(label, plain_lp, plain, lo, hi, -lot_liquidity)
+        return study.compare(safe, hook, lens, plain, wallet, quote, close_twins, withdraw_plain,
+                             writer, plain_lp, anchors, epoch)
     if safe_batch:
         previous = wallet(safe.address)
         safe.execute("safe.bid", hook, demo.calldata("bid(uint256,uint256,address)",1,10 * 10**6,safe.address))

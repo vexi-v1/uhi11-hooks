@@ -206,7 +206,16 @@ in the first fortnight, the contractual floor protected **2.78–2.87 USDC more*
 The value proposition for an LP depends on those individual deep losses and the value it puts on
 staying fully invested. [Same total liquidity, three portfolios and all fee assumptions](../research/floorrange-cash/README.md).
 
-**Could both parties have beaten their alternatives on the demo trade?** We actually executed the
+**Could both parties beat waiting to trade on ordinary v4?** On the 0.75 WETH Safe path, the
+original auction's highest ask, 14.450284 USDC, was below the writer's break-even. After seeing
+the path, we opened a separate series with a 134 bp reserve. The Safe actually paid
+24.484533 USDC on the same auction second. At 1 gwei, it saved 0.6583–0.8879 USDC versus
+buying at the close, and the writer gained 0.7762–1.0472 USDC versus ordinary liquidity.
+Both parties paid their own gas. The range reflects whether the spot buyer traded before or
+after the ordinary LP withdrew. This calibration uses one realized price path. A separate
+LP supplied the pool for the buyer's spot top-up. [Paired transactions and ordinary LP proceeds](../research/rangecall-fork/joint/README.md).
+
+In the **100 BASE offline trade**, we executed the
 spot buyer and ordinary LP together on one hookless pool, reversing their transaction order in a
 second run. At a common closing mark, the buyer's maximum and LP's minimum premium overlapped by
 just **0.0649–0.0733 QUOTE** before gas. The 6.1111 QUOTE paid in the demo was below both writer
