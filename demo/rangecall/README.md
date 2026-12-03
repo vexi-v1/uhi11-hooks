@@ -50,6 +50,14 @@ The holder can exercise for cash alone and then buy 100 BASE on spot. The runner
 
 This comparison treats the earlier premium and bid gas as sunk on both paths. Buying spot at opening would carry BASE exposure for the intervening period. A path that leaves too little inventory for the 100 BASE minimum would revert the guarded exercise.
 
+## When the quote misses by one wei
+
+On a separate local branch, one trader buys BASE from the hooked pool after the holder prepares the 100 BASE order. The swap ends at tick 648, below the cap at +690, leaving **99.999999999999999999 BASE**. The fresh cash claim is 25.410730881548356544 QUOTE and the gross strike for the remaining inventory is 102.020031989393413797 QUOTE. Both satisfy the holder's original cash limits.
+
+The holder sends the **same signed exercise**. Block 33 records status 0, zero logs and the trace returns `BaseBelowMin()` (`0x81e6cb2e`). The holder pays **148,845 gas**, or **0.000148845 native tokens** at 1 gwei. The script verifies the holder's and writer's token balances, the holder's right, the live series, the writer's shares and claimable premium immediately before and after the failure. The right remains available for another decision.
+
+The successful and failed receipts share a transaction hash because the signed bytes are identical. Their block hashes and statuses distinguish the two branches. The [supplementary receipt](example-stale-receipt.json) records both block references and the failed receipt. Each fresh `--json` run includes the measurements under `staleFillControl`. Interactive playback stays on the successful exercise.
+
 ## The writer's proceeds
 
 The exercise settles the original range in one transaction and makes the writer's proceeds redeemable. The LP's wallet changes on redemption. On the exercise branch the comparison LP withdraws its actual range from the hookless pool at the same closing price. The runner checks both sets of wallet transfers.

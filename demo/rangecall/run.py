@@ -70,7 +70,7 @@ class Node:
             raise RuntimeError(f"{method}: {reply['error']}")
         return reply["result"]
 
-    def tx(self, sender, data, to=None):
+    def tx(self, sender, data, to=None, expected_status=1):
         self.timestamp += 1
         self.rpc("evm_setNextBlockTimestamp", self.timestamp)
         tx = {"from": sender, "data": data, "gas": hex(20_000_000), "gasPrice": hex(10**9)}
@@ -83,7 +83,8 @@ class Node:
                 break
             time.sleep(0.02)
         check(receipt is not None, f"Missing mined receipt: {txid}")
-        check(int(receipt["status"], 16) == 1, f"Transaction reverted: {txid} (gas {int(receipt['gasUsed'], 16)})")
+        check(int(receipt["status"], 16) == expected_status,
+              f"Transaction {txid} has status {receipt['status']}, expected {expected_status}")
         return receipt
 
     def call(self, sender, to, signature, *args):
@@ -218,6 +219,7 @@ def exercise_demo(n, present=False):
     # Mine the immediate spot alternative, then return to its exact parent block for the guarded exercise.
     parent = n.rpc("eth_getBlockByNumber", "latest", False)
     saved_timestamp = n.timestamp
+    saved_nonces = {account: n.rpc("eth_getTransactionCount", account, "latest") for account in (holder, trader)}
     snapshot = n.rpc("evm_snapshot")
     spot_call = calldata(SWAP, twin, f"(false,{amount},{MAX_SQRT_PRICE_MINUS_ONE})", "(false,false)", "0x")
     spot_tx = n.tx(holder, spot_call, swaps)
@@ -238,6 +240,8 @@ def exercise_demo(n, present=False):
         check(n.rpc("evm_revert", branch), "Could not restore comparison branch")
         n.timestamp = saved_timestamp
         n.rpc("anvil_setNextBlockBaseFeePerGas", spot_block["baseFeePerGas"])
+        check(all(n.rpc("eth_getTransactionCount", account, "latest") == nonce for account, nonce in saved_nonces.items()),
+              "Restored holder or trader nonce differs from the parent")
         check(n.rpc("eth_getBlockByNumber", "latest", False)["hash"] == parent["hash"] and balances(holder) == before,
               "Restored branch does not match the pre-exercise state")
 
@@ -258,6 +262,58 @@ def exercise_demo(n, present=False):
     check(words(n.call(holder, hook, "balanceOf(address,uint256)", holder, 1))[0] == 0,
           "Cash-only exercise must consume the right")
     restore_parent(holder_snapshot)
+    # The same signed exercise can also reach a later block where another trader has used some inventory.
+    stale_snapshot = n.rpc("evm_snapshot")
+    remaining_at_quote = words(n.call(holder, hook, "quote(uint256)", 1))[2]
+    # Tick +690 has sqrt price ceil(1.0001^345 * 2^96). For currency0 base the remaining
+    # principal is floor(L * 2^96 * (upper - price) / (upper * price)). Find the first
+    # representable price that leaves less than the requested minimum.
+    numerator, denominator = Q96 * 10001**345, 10000**345
+    upper = (numerator + denominator - 1) // denominator
+    liquidity_x96 = liquidity * Q96
+    stale_target = liquidity_x96 * upper // (liquidity_x96 + minimum * upper) + 1
+    competing_swap = n.send(trader, swaps, SWAP, key, f"(false,{-10**26},{stale_target})", "(false,false)", "0x")
+    moved = next(log for log in competing_swap["logs"] if log["address"].lower() == manager.lower()
+                 and log["topics"][0] == swap_topic)
+    move_delta = words(moved["data"])
+    check(move_delta[0] > 0 and move_delta[2] == stale_target and move_delta[4] < 690,
+          "The intervening swap must buy base without reaching the cap")
+
+    def live_state():
+        return dict(holderWallet=balances(holder), writerWallet=balances(writer),
+                    phase=words(n.call(holder, hook, "phase(uint256)", 1))[0],
+                    holderRight=words(n.call(holder, hook, "balanceOf(address,uint256)", holder, 1))[0],
+                    writerSharesAndPremiumClaimed=words(n.call(writer, hook, "sharesOf(uint256,address)", 1, writer)),
+                    writerClaimablePremium=words(n.call(writer, hook, "claimPremium(uint256)", 1))[0],
+                    seriesReceipt=words(n.call(holder, hook, "receipt(uint256)", 1)),
+                    liveQuote=words(n.call(holder, hook, "quote(uint256)", 1)))
+
+    pre_failure = live_state()
+    _, new_claim, remaining, new_strike_for_all, _ = pre_failure["liveQuote"]
+    check(pre_failure["phase"] == 4 and pre_failure["holderRight"] == 1 and
+          remaining == minimum - 1 and minimum <= remaining_at_quote, "The live range must miss the minimum by one wei")
+    check(new_claim >= values[5] and new_strike_for_all <= values[6], "A cash guard would fail before the base guard")
+    native_before = int(n.rpc("eth_getBalance", holder, "latest"), 16)
+    failed = n.tx(holder, call, hook, expected_status=0)
+    failed_block = n.rpc("eth_getBlockByHash", failed["blockHash"], False)
+    check(failed_block["parentHash"] == competing_swap["blockHash"], "Expected the failed exercise immediately after the swap")
+    signed_failed = n.rpc("eth_getTransactionByHash", failed["transactionHash"])
+    trace = n.rpc("debug_traceTransaction", failed["transactionHash"], {"tracer": "callTracer",
+                                                                     "tracerConfig": {"onlyTopCall": True}})
+    error_selector = cast("sig", "BaseBelowMin()")
+    check(trace.get("output") == error_selector and failed["logs"] == [], "Unexpected failure reason or event logs")
+    check(live_state() == pre_failure, "The failed exercise changed wallets, the right, the range or LP entitlements")
+    native_after = int(n.rpc("eth_getBalance", holder, "latest"), 16)
+    gas_cost = int(failed["gasUsed"], 16) * int(failed["effectiveGasPrice"], 16)
+    check(native_before - native_after == gas_cost, "Failed exercise native currency debit differs from receipt")
+    stale_control = dict(commonParentBlockHash=parent["hash"], interveningSwapTx=competing_swap["transactionHash"],
+                         interveningSwapBlockHash=competing_swap["blockHash"], postSwapSqrtPriceX96=move_delta[2],
+                         postSwapTick=move_delta[4], requestedMinimumBase=minimum, originalBaseAvailable=remaining_at_quote,
+                         remainingBase=remaining, originalMinClaim=values[5], originalMaxStrike=values[6],
+                         claimAfterSwap=new_claim, strikeForRemainingBase=new_strike_for_all, failedReceipt=failed,
+                         revertError="BaseBelowMin()", revertData=error_selector, identicalStateBeforeAndAfter=pre_failure,
+                         holderNativeBeforeWei=native_before, holderNativeAfterWei=native_after, gasCostWei=gas_cost)
+    restore_parent(stale_snapshot)
     if present:
         price = Decimal(target) ** 2 / Q96 ** 2
         print(f"Auction paid: {Decimal(premium)/UNIT:.6f} QUOTE. Pool price: {price:.4f} QUOTE/BASE.", flush=True)
@@ -269,6 +325,8 @@ def exercise_demo(n, present=False):
     check(signed["from"].lower() == holder.lower() and signed["to"].lower() == hook.lower() and
           signed["input"] == call and all(int(signed[k], 16) != 0 for k in ("r", "s")),
           "Exercise signature, signer or calldata mismatch")
+    check(signed_failed["hash"] == signed["hash"] and signed_failed["input"] == call and
+          failed["blockHash"] != exercise["blockHash"], "Expected the identical signed exercise on two different branches")
     ex_block = n.rpc("eth_getBlockByHash", exercise["blockHash"], False)
     check(ex_block["parentHash"] == parent["hash"] and ex_block["timestamp"] == spot_block["timestamp"] and
           ex_block["baseFeePerGas"] == spot_block["baseFeePerGas"] and signed["nonce"] == spot_signed["nonce"],
@@ -331,7 +389,7 @@ def exercise_demo(n, present=False):
                       existingHolderComparison=holder_control,
                       gasUsed=gas, additionalRangeGas=gas_deltas, breakEven=thresholds,
                       spotMinusRangeQuoteAt1GweiAnd3000QuotePerNative=illustrative_difference)
-    return dict(chainId=31337, buyerComparison=comparison, tokenDecimals=18, baseToken=base, quoteToken=quote,
+    return dict(chainId=31337, buyerComparison=comparison, staleFillControl=stale_control, tokenDecimals=18, baseToken=base, quoteToken=quote,
                 hook=hook, deployTx=hook_deploy["transactionHash"], poolManager=manager, quoteLens=lens,
                 roles=dict(holder=holder, lp=writer, plainLP=control),
                 range=dict(lowerTick=200, upperTick=690, liquidity=liquidity, baseDeposited=deposit),
