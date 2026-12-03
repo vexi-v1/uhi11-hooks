@@ -62,6 +62,7 @@ jobs:
           python3 research/rangecall-existing-ranges/migration/verify.py
           python3 research/rangecall-new-v3-ranges/first-offer/bid.py
           python3 research/rangecall-new-v3-ranges/first-offer/spot.py
+          python3 research/rangecall-new-v3-ranges/first-offer/partial.py
           python3 research/rangecall-existing-ranges/migration/verify.py --require-standing research/rangecall-existing-ranges/migration/standing-grants.json.gz
           python3 research/stryke-premium/lifecycle/verify.py > "$RUNNER_TEMP/stryke-lifecycle.json"
           cmp research/stryke-premium/lifecycle/results.json "$RUNNER_TEMP/stryke-lifecycle.json"
@@ -75,6 +76,8 @@ jobs:
           python3 research/floorrange-spot/report.py
           python3 research/floorrange-native-share/compare.py > "$RUNNER_TEMP/floor-native-share.json"
           cmp research/floorrange-native-share/results.json "$RUNNER_TEMP/floor-native-share.json"
+          python3 research/floorrange-native-share/aave/compare.py > "$RUNNER_TEMP/floor-native-aave.json"
+          cmp research/floorrange-native-share/aave/results.json "$RUNNER_TEMP/floor-native-aave.json"
 
       - name: Mine both local demos
         run: |

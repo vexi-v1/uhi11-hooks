@@ -2,6 +2,8 @@
 
 **Keep the existing four-minute demo.** The selected seller genuinely added 7.046081896204048869 WETH to a v3 sell range, enough to cover the 0.75 WETH order. A Safe using the finalist's original **10 USDC maximum** could not buy the corresponding whole-lot right. Even a holder who had already paid for it would have spent **22.541291 USDC less** buying ordinary spot at the scheduled close. [Historical v3 deposit](https://etherscan.io/tx/0x52061c68f56cd6bdfb0d1d8264921a35165d48ab719becdc118361038286558e) · [Selection and control rules](PROTOCOL.md)
 
+The writer can also offer part of that deposit. Pledging 1.513622 WETH lowered the ask to **7.141589 USDC** and still delivered the full 0.75 WETH under a signed midpoint stress test. At the historical close the buyer would have preferred ordinary spot. [Partial lots, signed fills and displaced fees](PARTIAL-LOT.md)
+
 ## Could this range be offered?
 
 The ordinary v3/500 position received 9,487,318,795,229,879 liquidity units at ticks 198340–199060 on November 6 at 00:02:59 UTC. The pre-Mint tick was 199176, 116 above the near boundary. At the midnight opening reference the v3 and v4 ticks were 199197 and 199202. Both cleared the 100-tick opening gate. At the 01:59:11 bid, those ticks were 199187 and 199190, both beyond the 50-tick bid gate. All 436 v3 swaps from the opening reference through the bid kept the pool above the range (minimum tick 199144). The ordinary v4 pool stayed above it throughout the day (minimum tick 199147). A real v3 deposit after midnight could supply a counterfactual v4 offer before the 01:00 auction. [Market capture](market.json)

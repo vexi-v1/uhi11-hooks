@@ -192,6 +192,8 @@ quote swaps. A single guarded exercise shows the actual base delivered, the cash
 and the price the LP accepted for selling the right. The same-close withdrawal of a plain LP identifies
 the cost borne by the seller.
 
+A writer with an existing 7.046082 WETH v3 addition could reserve 1.513622 WETH and keep 5.532460 WETH ordinary. The ask fell from 33.244909 to 7.141589 USDC, fitting the buyer’s 10 USDC cap and delivering 0.75 WETH at the prescribed stress tick. Waiting for spot still won on the actual price path. For FloorRange, an unlevered USDC supplier giving up the observed Aave return would have needed 52.3061% in the most promising fortnight even with free gas. The LP accepted at most 50%. [RangeCall signed partial lots](../research/rangecall-new-v3-ranges/first-offer/PARTIAL-LOT.md) · [FloorRange historical capital costs](../research/floorrange-native-share/aave/README.md)
+
 **Use the 0.75 WETH Safe order for the final pitch.** The holder's need exceeds the remaining
 0.683635 WETH. One standard Safe batch exercises for that inventory and buys the shortfall.
 The same Safe also executes the cash-and-all-spot alternative on the same-depth ordinary twin.
