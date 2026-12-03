@@ -47,6 +47,8 @@ inventory delivery, escrow transfer and identical swap deltas in the plain pool 
 we can demonstrate. [BackStop removal logic](https://github.com/youssef-jeddi/backStop/blob/77c0120047a08790def43d31ec8c6c9da56b62cb/contracts/src/BackstopHook.sol#L194-L223)
 and [premium calculation](https://github.com/youssef-jeddi/backStop/blob/77c0120047a08790def43d31ec8c6c9da56b62cb/contracts/src/BackstopHook.sol#L322-L330).
 
+BackStop's own Sepolia broadcasts also settle part of the prior-art question. Eight deposits by two addresses supplied mock reserve tokens. All 182 premium events matched actual PoolManager token transfers, and three underwriter withdrawals returned mock tokens. No IL claim event appeared across those addresses in the scanned blocks. FloorRange's demonstrable difference is the auctioned fee share and transfer of the actual LP inventory into one term's fully funded bid. [Original deposits, receipts and withdrawal](../research/floorrange-backstop/README.md).
+
 ### Concentrated-liquidity options outside UHI
 
 Stryke's Dopex CLAMM V2 already sold expiring American-style rights over concentrated liquidity,
