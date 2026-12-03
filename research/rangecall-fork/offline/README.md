@@ -7,6 +7,18 @@ python3 research/rangecall-fork/offline/replay.py inventory --evidence /tmp/inve
 python3 research/rangecall-fork/offline/replay.py cash --evidence /tmp/cash-receipt.json
 ```
 
+### Starting with Python alone
+
+In a checkout that includes `foundry_release.py`, a reviewer on macOS or glibc Linux (arm64 or x86-64) can add one flag. Python verifies the download's SHA-256 and size, makes `cast` and `anvil` available in a temporary directory and removes them after execution. Only the tool download needs internet access. [Official Foundry 1.3.5 release](https://github.com/foundry-rs/foundry/releases/tag/v1.3.5).
+
+```sh
+python3 research/rangecall-fork/offline/replay.py inventory --fetch-foundry --evidence reviewer-inventory.json
+```
+
+On Apple Silicon with an empty executable search path, the original command stopped for missing tools. Adding the flag downloaded 62,519,544 bytes, mined the inventory choice and wrote its signed receipt in **148.1 seconds**. In a fresh arm64 Debian container with Python 3.12 and a read-only source tree, the cash choice downloaded 65,346,952 bytes and finished in **54.9 seconds**, including container startup. Both measurements started with source already extracted, and download times depend on the connection. Reviewers with Foundry installed can use the original offline command above. [Elapsed time, signed envelopes, receipts and balances](cold-start.json.gz).
+
+### Using installed tools offline
+
 To prepare the reviewer machine, download and extract the [pinned public source archive](https://github.com/vexi-v1/uhi11-hooks/archive/38a41519c313f8026f2912874fc6df1c4249dca3.tar.gz), enter its top-level folder and run either command above. The archive contains the decision checkpoint and both Python entry points. It requires no Git submodules or Solidity compilation for this run. On a Mac with the tools already installed, the archive downloaded in 1.410 seconds (3,283,851 bytes) and extracted in 0.117 seconds. After blocking outbound TCP and UDP, the inventory route took 0.576 seconds and the cash route 0.549 seconds. Both complete signed branches, including their LP controls, finished within 2.653 seconds of starting the download. Download time will depend on the reviewer's connection.
 
 The two Safe EIP-712 authorizations were signed at fixture preparation by the same disposable owner, on chain 31337 and at nonce 2. You choose which one to relay. Your local Anvil creates a random, gas-funded relayer, signs a **new outer Ethereum transaction** and mines it. Both choices consume the one right. The runner decodes the fresh signed envelope, recovers the two signers, matches the Safe success event to the chosen digest, checks PoolManager's swap and the ordered WETH/USDC transfers, and reconciles the before/after balances and actual native gas. Each optional evidence path must be new. Prints and JSON identify chain 31337 and its local transaction hash.

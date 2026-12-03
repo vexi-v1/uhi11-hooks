@@ -1,13 +1,14 @@
 """Sign and mine one new local relayer transaction for a pre-authorized Safe choice, without an archive."""
 
 import argparse
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from decimal import Decimal
 import gzip
 import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -267,6 +268,8 @@ def main():
     parser.add_argument("choice", choices=("inventory", "cash", "compare"),
                         help="execute one choice, or both on independent copies and reconcile who receives the difference")
     parser.add_argument("--fixture", type=Path, default=HERE / "fixture")
+    parser.add_argument("--fetch-foundry", action="store_true",
+                        help="download verified Foundry 1.3.5 binaries for this run on macOS or glibc Linux")
     parser.add_argument(
         "--evidence", type=Path, help="New JSON file for the fresh signed envelope, receipt and controls"
     )
@@ -284,7 +287,15 @@ def main():
         raise ValueError("Published manifest SHA-256 mismatch")
     parsed = json.loads(manifest)
     state = (fixture / "state.json.gz").read_bytes()
-    result = compare_choices(parsed, state) if opts.choice == "compare" else run(parsed, state, opts.choice)
+    if opts.fetch_foundry:
+        from foundry_release import temporary_foundry
+        toolchain = temporary_foundry()
+    else:
+        if not all(shutil.which(name) for name in ("anvil", "cast")):
+            parser.error("Install Foundry 1.3.5, or add --fetch-foundry for a temporary download.")
+        toolchain = nullcontext()
+    with toolchain:
+        result = compare_choices(parsed, state) if opts.choice == "compare" else run(parsed, state, opts.choice)
     if opts.evidence:
         with opts.evidence.open("x") as output:
             output.write(json.dumps(result, indent=2) + "\n")

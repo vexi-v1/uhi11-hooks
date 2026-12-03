@@ -7,6 +7,7 @@ import json
 import unittest
 from unittest.mock import patch
 
+import foundry_release
 from replay import HERE, compare_choices, f, run
 
 
@@ -64,6 +65,19 @@ class OfflineChoice(unittest.TestCase):
         damaged["routes"]["cash"]["authorization"] = self.manifest["routes"]["inventory"]["authorization"]
         with self.assertRaises(AssertionError):
             self.replay("cash", damaged)
+
+    def test_reject_unverified_foundry_before_opening_archive(self):
+        with (
+            patch.object(foundry_release.platform, "system", return_value="Darwin"),
+            patch.object(foundry_release.platform, "machine", return_value="arm64"),
+            patch.dict(foundry_release.ASSETS, {("Darwin", "arm64"): ("darwin_arm64", 4, "0" * 64)}),
+            patch.object(foundry_release, "urlopen", return_value=io.BytesIO(b"test")),
+            patch.object(foundry_release.tarfile, "open", side_effect=AssertionError("Unverified archive opened")),
+            redirect_stdout(io.StringIO()),
+            self.assertRaisesRegex(ValueError, "SHA-256"),
+            foundry_release.temporary_foundry(),
+        ):
+            self.fail("Unverified tools became available")
 
 
 if __name__ == "__main__":
