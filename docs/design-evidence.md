@@ -85,6 +85,17 @@ owner. The v3 results identify LPs already funding these ranges and give them a 
 ordinary alternative. Their willingness to move to v4 and sell a right remains unobserved.
 [All deposits, price checks and selected holding period](../research/rangecall-new-v3-ranges/README.md).
 
+An LP with a matching ordinary v4 NFT can withdraw the liquidity and enroll it at the same
+ticks in one Safe transaction. For a 0.021485 WETH position the signed migration saved
+63,028 gas and preserved the original position when the last deposit failed. Its local auction
+paid the LP just 0.107857 USDC. [Position, price, costs and withdrawal controls](../research/rangecall-existing-ranges/migration/README.md).
+
+FloorRange has a different supply constraint. An ordinary v4 position at its original ticks
+could supply 1,000 USDC of opening principal on 27 of 28 dates. Underwriting it would have
+required 864.15–990.39 USDC in escrow. No position matched the fixed ±840 ticks of the earlier
+payoff experiment, so that experiment's fee-share break-even cannot price the native ranges.
+[LP funding, timing and collateral](../research/floorrange-existing-ranges/README.md).
+
 RangeCall's distinct behavior is visible **after the bid**. The same sell range stays deposited. It
 earns ordinary position fees when price trades inside it, and those swaps determine how much base
 remains deliverable. The holder can buy that base and collect the cash claim on inventory already sold.
