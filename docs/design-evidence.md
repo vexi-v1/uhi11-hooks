@@ -285,6 +285,14 @@ buyers across all offers versus **2.065480 WETH** under the original terms. Thre
 lost bid eligibility. Each writer was compared with a plain LP at its own identical ticks and
 liquidity. [Preselected distances, ordinary LP balances and daily outcomes](../research/rangecall-distance/README.md).
 
+**Would an earlier exercise solve the shortfall?** We kept the 200-tick range and gave the holder
+one earlier attempt after the observed discount covered its premium and a reference gas charge.
+Five of six attempts passed their guards at the next block. Full 0.75 WETH deliveries increased
+from one to five across 28 offers. Using historical quotes for the spot legs, a buyer free to wait
+until 23:59 would have paid **2.672421 USDC more per offer** under the early policy than under the
+original late policy. An earlier delivery requirement could justify that difference. The finalist
+keeps the late exercise. [Fixed trigger, guard failure and 25 same-block spot quotes](../research/rangecall-exercise-window/README.md).
+
 In the **100 BASE offline trade**, we executed the
 spot buyer and ordinary LP together on one hookless pool, reversing their transaction order in a
 second run. At a common closing mark, the buyer's maximum and LP's minimum premium overlapped by
