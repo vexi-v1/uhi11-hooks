@@ -32,6 +32,8 @@ python3 research/rangecall-fork/observed-order/review.py --cache /tmp/uhi-cow-re
 
 The original order sold a fixed 1,400 USDC. Preserving that instruction across both the premium and the purchase yielded 0.774206646672683047 WETH in one signed private-fork close, versus 0.765337356017555703 WETH for an equally funded spot purchase. [Fixed-budget receipts and failure controls](SELL-BUDGET.md)
 
+A disposable CoW solver also delivered the exact order and protocol fees on the private fork. At historical gas prices its maximum premium missed the writer and opener minimum by 0.515407 USDC. Selling the inventory outright at the same time left only 0.461425 USDC of incremental net proceeds attributable to capturing this customer. [Solver competition and three signed alternatives](solver/README.md)
+
 ## Reproduce the historical comparison
 
 The archive capture uses the original lot, official Ethereum v4 and v3 Quoter contracts, factory bindings and block hashes. It checks both the last confirmed state available at order-book creation and the canonical blocks immediately around settlement. Run these commands from the repository root with Python 3 and Foundry's `cast`. Supply a populated cache and an unreachable local RPC to verify that all source observations can be reproduced offline.
