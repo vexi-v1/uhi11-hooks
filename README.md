@@ -1,8 +1,21 @@
-# uhi11-hooks
+# RangeCall
 
-Proof-of-concept Uniswap v4 hooks written for the Uniswap Hook Incubator cohort 11 hookathon
-(theme: Active Management and Curated Liquidity). The project code is MIT-licensed. Pinned dependencies
-include Uniswap v4 core and periphery, Solmate token helpers and Forge Standard Library test utilities.
+**RangeCall is our choice for the UHI11 final submission.** A Uniswap v4 LP can auction a purchase
+right over a sell range that keeps serving swaps. The holder can buy the base still available and
+collect the cash claim on inventory already sold. If a swap reaches the cap, the hook locks in the
+cash settlement. Ordinary swap fees belong to the LP.
+
+**I own the right and need 100 BASE. Should I take delivery or take
+cash and buy on spot?** One signed local exercise delivers the 100 BASE. The buyer saves
+2.0913 QUOTE before gas against the cash-plus-spot route. The seller ends 0.7623 QUOTE behind an
+ordinary LP at the same closing price. [Run the demo](#finalist-demo) · [Inspect the signed receipt](demo/rangecall/example-receipt.json).
+
+FloorRange is the second prototype we evaluated under the cohort theme of Active Management and
+Curated Liquidity. The [selection evidence](docs/design-evidence.md#finalist-decision) covers both
+mechanisms, prior winners and the price paths where each side bears the cost.
+
+The project code is MIT-licensed. Pinned dependencies include Uniswap v4 core and periphery,
+Solmate token helpers and Forge Standard Library test utilities.
 
 **Status: prototypes. Not audited. Do not use with real funds.**
 
@@ -21,12 +34,12 @@ mechanisms that failed, and what RangeCall does and does not claim.
 | Hook | Tests | Hook permissions | Runtime size |
 | --- | ---: | --- | ---: |
 | RangeCall | 312 passing | `beforeInitialize`, `afterSwap` (0x2040) | 24,495 B |
-| FloorRange | 230 passing | `beforeInitialize`, `afterSwap` (0x2040) | 23,772 B |
+| FloorRange | 238 passing | `beforeInitialize`, `afterSwap` (0x2040) | 23,967 B |
 
 Both run against the real `PoolManager`, in both token orders, with a static fee, no return-delta permission,
 no owner and no price oracle.
 
-The full suite has 551 tests, including three shared fixture tests and six V4Quoter integration tests.
+The full suite has 559 tests, including three shared fixture tests and six V4Quoter integration tests.
 The latter compare exact-input and exact-output quotes to executed swaps in both directions and token
 orders. They also exercise the swap that closes a RangeCall series at its cap.
 
@@ -80,7 +93,7 @@ They can also [check how much base a lot could deliver at a chosen price](docs/r
 and see the exact price boundary for their minimum order before bidding.
 RangeCall holders can [preview exercise and prepare a transaction](docs/rangecall/RESULT.md#preparing-an-exercise-from-a-wallet).
 FloorRange LPs can [preview wallet proceeds](src/floorrange/FloorRangeLens.sol), including fees earned on the
-account before a partial exit. Both previews use current pool state.
+account before a partial exit. The underwriter can [settle and collect its entire remaining claim in one transaction](research/v4-term-replay/README.md). Both previews use current pool state.
 
 ## Build and test
 

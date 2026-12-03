@@ -117,8 +117,11 @@ liquidity and a hypothetical 1 USDC lifecycle gas cost eliminated that margin at
 The most the model supported was 0.115–0.144 USDC per term. Pricing the measured calls at the
 historical blocks' base fees and median effective tips changes the conclusion for low-cost fills:
 the modeled writer clears roughly **0.028–0.058 USDC per filled term** if another party pays settlement.
-Paying for settlement itself removes that margin. A viable low-cost case exists in this sample, with
-little room for errors, additional fees or risk compensation. RangeCall uses the assets the LP already
+With the original two-call exit, paying for settlement itself removes that margin. A combined
+underwriter settlement and claim saves **30,264 gas** after full exercise and **53,667 gas** on
+unexercised expiry against the current separate calls. Repricing at the same historical settlement
+blocks gives a modeled writer outcome of **−0.02195 to +0.00754 USDC per term**. Only the upper fee
+bound covers its own costs. RangeCall uses the assets the LP already
 placed in the range, vests the premium upfront, and has the more distinctive treatment of live
 inventory. This is the team's choice for the competition. Neither auction has demonstrated a willing
 bidder for the actual right. [Matched onchain replay and capacity limits](../research/v4-term-replay/README.md).
