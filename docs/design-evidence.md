@@ -144,6 +144,14 @@ decision makes the inventory constraint visible using WETH, USDC and standard de
 The 100 BASE demonstration remains reproducible with a local EVM and no archive endpoint.
 [Safe decision and signed controls](../research/rangecall-fork/SAFE.md) · [Offline 100 BASE demonstration](../demo/rangecall/README.md).
 
+**Would the Safe have bought the right in the first place?** With a confirmed order and 2,000 USDC
+available, buying the entire 0.75 WETH at auction time cost 1,305.171413 USDC, **50.829415 less**
+than buying the right and taking delivery later. The right kept 1,301.411328 USDC available for
+22 hours, worth only 0.163419 USDC at 5% annual interest. With initial spending capped at the
+3.760085 USDC premium, the right beat an equally sized early spot purchase plus a later top-up by
+**21.499915 USDC after gas**. All three wallets ended with exactly 0.75 WETH. An initial spending
+limit or an uncertain future order is a customer hypothesis. [Three signed Safe strategies](../research/rangecall-fork/SAFE-ENTRY.md).
+
 FloorRange led after the first signed demos because its protected exit is easy to explain. The
 14-term replay changed our choice. In the sampled v4 pool the writer had positive expected gross
 income *in the sample at marginal size*. At 5% carrying cost, accounting for the observed starting

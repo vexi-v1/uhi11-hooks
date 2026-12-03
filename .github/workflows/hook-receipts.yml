@@ -36,6 +36,9 @@ jobs:
           python3 research/rangecall-fork/run.py --verify research/rangecall-fork/example.json
           python3 research/rangecall-fork/run.py --verify research/rangecall-fork/safe-example.json
           python3 research/rangecall-fork/run.py --verify research/rangecall-fork/safe-rollback.json
+          python3 research/rangecall-fork/run.py --verify research/rangecall-fork/safe-entry-example.json
+          python3 research/rangecall-fork/joint/assess.py research/rangecall-fork/joint/original.json --verify
+          python3 research/rangecall-fork/joint/assess.py research/rangecall-fork/joint/repriced.json --verify
 
       - name: Mine both local demos
         run: |

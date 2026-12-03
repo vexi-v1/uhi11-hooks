@@ -183,7 +183,7 @@ def sqrt_even_tick(tick):
     return (demo.Q96 * 10_001 ** (tick // 2) + denominator - 1) // denominator
 
 
-def run(n, row, safe_batch=False, presenter=None, study=None):
+def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid=None):
     admin, writer, buyer, plain_lp = n.actors
     head = n.rpc("eth_getBlockByNumber", "latest", False)
     close_block = row["closeBlock"]
@@ -324,6 +324,8 @@ def run(n, row, safe_batch=False, presenter=None, study=None):
     demo.check(slot(original) == closing and quote(original, request) == initial_quote,
                "Local initialization moved the historical spot market")
 
+    if before_safe_bid is not None:
+        before_safe_bid(safe, hook, managed, plain, swaps, wallet, quote, epoch + close_offset, closing[0])
     if study:
         def close_twins(label):
             n.timestamp = epoch + close_offset - 3

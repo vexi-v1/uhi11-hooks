@@ -17,11 +17,13 @@ The Safe received 2,000 USDC directly from the fixture funder. The Safe itself p
 
 **Writer.** Exercise leaves its wallet unchanged at 1.000000000000000356 WETH and zero USDC. It can then redeem **zero WETH and 1,810.333464 USDC**, including the original premium, and the signed redemption delivers that amount. The ordinary LP on a snapshot of the same decision parent receives **0.683634796190046459 WETH and 576.142859 USDC**. This measures the ordinary withdrawal before the buyer's top-up moves the twin price. A second withdrawal after a batch on the separate historical pool reproduces the same tokens. Marked at the common price the writer gives up **19.777109 USDC** before gas against that plain LP. Remaining WETH, saved spot price impact and gas all matter to the buyer's different dollar result.
 
-## Reproduce
-
 From the auction buyer's perspective, the original premium left the writer below break-even on
 the November 15 path. A second executed auction tests what price could compensate both parties
-if the ordinary buyer planned to purchase at close. [No-bid Safe and ordinary LP transactions](joint/README.md).
+if the ordinary buyer planned to purchase at close. A fully funded buyer with a known order
+saved 50.829415 USDC before gas by buying all 0.75 WETH at entry.
+[No-bid Safe and ordinary LP transactions](joint/README.md) · [Buy early or reserve inventory](SAFE-ENTRY.md).
+
+## Reproduce
 
 From a checkout with Foundry and recursive submodules, run the commands below. The live run took 28.75 seconds after compilation using cached fork reads; an uncached archive may take longer. The verifier uses a fresh, non-forked loopback Anvil for the EVM signature-recovery precompile. It checks outer signed envelopes, EIP-712 owner signatures, Safe success events, the mint/burn, swap receipts and underlying token transfers. Signatures and exact gas can vary with fresh local addresses.
 
