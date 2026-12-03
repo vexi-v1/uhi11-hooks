@@ -191,11 +191,10 @@ class SafeHolder:
         assert initial["right"] == 1 and initial["ownerWallet"] == [0, 0]
         inventory = self.read(hook, "quote(uint256)", 1)[2]
         assert 0 < inventory < quantity
-        snapshot = n.rpc("evm_snapshot")
-        plain = plain_exit("plain.sameMarkWithdrawal")
-        assert n.rpc("evm_revert", snapshot)
-        n.timestamp = parent_time
-        assert start() == initial
+        plans = None
+        if presenter is not None:
+            from safe_plans import execute_plan, holder_plans
+            plans = holder_plans(self, hook, lens, quantity, states["twin"]["poolId"], parent)
         writer_before = wallet(writer)
         result = {}
         spreads = {}
@@ -222,13 +221,13 @@ class SafeHolder:
                 maximum, quoter_gas = full_spot if buy == 0 else quote(key, rem)
                 focal = presenter is not None and label == presenter.FOCAL
                 if focal:
-                    cash_claim, cash_strike, _ = exercises[0]
-                    cash_spend = full_spot[0] + cash_strike - cash_claim
-                    presenter.before_sign(initial, quantity, buy, rem, claim, strike, maximum,
-                                          cash_spend, int(n.rpc("eth_chainId"), 16), anchors["close"]["block"])
-                receipt = self.batch(
-                    label, [(hook, exercise), (ROUTER, self.router(key, rem, maximum, parent_time + 120))]
-                )
+                    assert label == next(iter(plans)) and not result
+                    presenter.before_sign(initial, plans, anchors["close"]["block"])
+                    receipt = execute_plan(self, label, plans[label])
+                else:
+                    receipt = self.batch(
+                        label, [(hook, exercise), (ROUTER, self.router(key, rem, maximum, parent_time + 120))]
+                    )
                 item = n.receipts[label]
                 after = start()
                 assert item["parentHash"] == parent and item["timestamp"] == parent_time + 1
@@ -285,10 +284,6 @@ class SafeHolder:
                     presenter.after_mined(item, initial, after)
                 if route == "split":
                     redeemable = d.words(n.call(writer, hook, "redeem(uint256)", 1))
-                    assert redeemable == [
-                        plain["proceeds"][0] - buy,
-                        plain["proceeds"][1] + premium + strike - claim,
-                    ]
                     n.invoke("writer.redeem." + venue, writer, hook, "redeem(uint256)", 1)
                     writer_after = wallet(writer)
                     assert writer_after == [a + b for a, b in zip(writer_before, redeemable)]
@@ -297,13 +292,9 @@ class SafeHolder:
                         afterExercise=writer_before,
                         redeemable=redeemable,
                         afterRedemption=writer_after,
-                        markedDifferenceUSDC=str(
-                            Decimal(redeemable[0] - plain["proceeds"][0]) * mark / 10**18
-                            + Decimal(redeemable[1] - plain["proceeds"][1]) / 10**6
-                        ),
                     )
                     if venue == "historical":
-                        assert plain_exit("plain.afterHistoricalSplit")["proceeds"] == plain["proceeds"]
+                        after_historical = plain_exit("plain.afterHistoricalSplit")
                 assert n.rpc("evm_revert", snapshot)
                 n.timestamp = parent_time
                 assert n.rpc("eth_getBlockByNumber", "latest", False)["hash"] == parent and start() == initial
@@ -316,10 +307,27 @@ class SafeHolder:
                 gasSaving=gas_saving,
                 savingsAt1GweiUSDC=str(Decimal(token_saving) / 10**6 + Decimal(gas_saving) * mark / 10**9),
             )
+        # Mine this comparison only after the focal receipt. Each control starts on its own sibling branch.
+        snapshot = n.rpc("evm_snapshot")
+        plain = plain_exit("plain.sameMarkWithdrawal")
+        assert n.rpc("evm_revert", snapshot)
+        n.timestamp = parent_time
+        assert n.rpc("eth_getBlockByNumber", "latest", False)["hash"] == parent and start() == initial
+        assert after_historical["proceeds"] == plain["proceeds"]
+        plain_base, plain_quote = plain["proceeds"]
+        for venue in markets:
+            split = result[f"safe.{venue}.split"]
+            base, quote_received = split["writer"]["redeemable"]
+            assert base == plain_base - split["baseFromRange"]
+            assert quote_received == plain_quote + premium + split["strike"] - split["claim"]
+            split["writer"]["markedDifferenceUSDC"] = str(
+                Decimal(base - plain_base) * mark / 10**18 + Decimal(quote_received - plain_quote) / 10**6
+            )
         from safe_rollback import measure
 
         rejection = measure(self, hook, markets["twin"], quantity, result["safe.twin.split"], initial, start)
         return dict(
+            **({"presentationPlans": plans} if plans is not None else {}),
             rejection=rejection,
             chainId=31337,
             reference=anchors,
@@ -413,6 +421,12 @@ def verify(f, sample):
             data = dynamic(body, words[2])
             signature = dynamic(body, words[9])
             assert signature == signed["signature"]
+            if label in sample.get("presentationPlans", {}):
+                plan = sample["presentationPlans"][label]
+                unsigned = plan["safeTransaction"]
+                assert plan["block"]["hash"] == sample["parent"] == item["parentHash"]
+                assert plan["safeTransactionHash"] == signed["innerHash"] and int(unsigned["nonce"]) == signed["nonce"]
+                assert unsigned["to"].lower() == to and unsigned["data"] == data and unsigned["operation"] == words[3]
             assert [words[i] for i in (1, 4, 5, 6, 7, 8)] == [0] * 6
             encoded = d.cast(
                 "abi-encode",
@@ -471,6 +485,14 @@ def verify(f, sample):
                 calls.append(("0x" + packed[1:21].hex(), "0x" + packed[85 : 85 + length].hex()))
                 packed = packed[85 + length :]
             assert len(calls) == 2 and calls[0][0] == sample["hook"].lower() and calls[1][0] == ROUTER.lower()
+            if label in sample.get("presentationPlans", {}):
+                plan = sample["presentationPlans"][label]
+                assert plan["simulation"]["status"] == "succeeded" and plan["safe"].lower() == safe
+                assert int(plan["netQuoteRaw"]) == result["netUSDC"] and plan["block"]["timestamp"] + 1 == item["timestamp"]
+                assert [(leg["to"].lower(), leg["data"]) for leg in plan["innerCalls"]] == calls
+                assert int(plan["innerCalls"][0]["minimumBaseRaw"]) == result["baseFromRange"]
+                assert int(plan["innerCalls"][1]["exactBaseRaw"]) == result["baseFromSpot"]
+                assert int(plan["innerCalls"][1]["maximumQuoteRaw"]) == result["officialQuoteUSDC"]
             buy = result["baseFromRange"]
             assert calls[0][1] == d.calldata(
                 "exerciseWithMinBase(uint256,uint128,uint128,uint256,uint256,bytes)",

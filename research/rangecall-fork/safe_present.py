@@ -17,17 +17,24 @@ def wallet(balances):
     return f"{weth(balances[0])} WETH + {usdc(balances[1])} USDC"
 
 
-def before_sign(initial, target, at_strike, on_spot, claim, strike, spot_limit, cash_spend, chain_id, anchor):
-    if chain_id != 31337 or initial["right"] != 1 or at_strike + on_spot != target:
-        raise ValueError("Safe decision requires a local live right and an exact fill")
+def before_sign(initial, plans, anchor):
+    selected = plans[FOCAL]
+    alternative = plans["safe.twin.cashSpot"]
+    exercise, spot = selected["innerCalls"]
+    target = int(selected["exactRequestedBaseRaw"])
+    covered, shortfall = int(exercise["minimumBaseRaw"]), int(spot["exactBaseRaw"])
+    if initial["right"] != 1 or covered + shortfall != target:
+        raise ValueError("Safe decision requires a live right and exact delivery")
     print(f"My Safe owns a RangeCall and needs {weth(target)} WETH.")
-    print(f"Ethereum block {anchor:,} forked locally | Anvil chain {chain_id}")
+    print(f"Ethereum block {anchor:,} forked locally | Anvil chain {selected['chainId']}")
+    print(f"Safe recipient {selected['safe']} | nonce {selected['safeNonce']}")
     print(f"Safe now       {wallet(initial['wallet'])} | {initial['right']} right")
-    print(f"One Safe batch {weth(at_strike)} WETH from the LP range + {weth(on_spot)} WETH from ordinary v4 spot")
-    print(f"Payment limits {usdc(strike)} strike + {usdc(spot_limit)} spot - {usdc(claim)} claim, in USDC")
-    split_spend = strike + spot_limit - claim
-    print(f"Same-block quotes for {weth(target)} WETH, before gas")
-    print(f"  Range + spot {usdc(split_spend)} USDC | Cash + all spot {usdc(cash_spend)} USDC")
+    print(f"Range + spot   {weth(covered)} WETH from the LP range + {weth(shortfall)} from ordinary v4 spot")
+    print(f"Payment limits {usdc(int(exercise['maximumGrossStrikeRaw']))} strike + "
+          f"{usdc(int(spot['maximumQuoteRaw']))} spot - {usdc(int(exercise['minimumClaimRaw']))} claim, in USDC")
+    print(f"Holder CLI     Both Safe batches simulated at local block {selected['block']['number']:,}")
+    print(f"  Range + spot {usdc(int(selected['netQuoteRaw']))} USDC | Cash + all spot {usdc(int(alternative['netQuoteRaw']))} USDC before gas")
+    print(f"Selected hash  {selected['safeTransactionHash']} (unsigned Safe transaction)")
     try:
         answer = input("Press Enter to authorize and mine this Safe batch on the local fork: ")
     except (EOFError, KeyboardInterrupt):

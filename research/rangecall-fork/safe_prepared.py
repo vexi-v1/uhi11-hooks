@@ -1,16 +1,12 @@
 #!/usr/bin/env python3
 """Execute the public holder CLI's two unsigned Safe routes on sibling snapshots of the private Ethereum fork."""
 import argparse
-import ast
-from contextlib import contextmanager
-from http.server import BaseHTTPRequestHandler, HTTPServer
 import importlib.util
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
-import threading
 from unittest.mock import patch
 
 import safe_batch
@@ -20,45 +16,7 @@ SPEC = importlib.util.spec_from_file_location("range_prepared_fork", HERE / "run
 fork = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = fork
 SPEC.loader.exec_module(fork)
-CLI = fork.ROOT / "tools/rangecall-holder/compare.py"
-ROUTES = {"safe.twin.split": "partialPlusSpot", "safe.twin.cashSpot": "cashPlusSpot"}
-READS = {"eth_call", "eth_chainId", "eth_getBlockByHash", "eth_getBlockByNumber", "eth_getCode", "eth_getStorageAt"}
-
-
-@contextmanager
-def read_endpoint(node):
-    """Expose only chain reads from our Anvil IPC so the unchanged HTTP CLI can resolve pinned state."""
-    class ReadOnly(BaseHTTPRequestHandler):
-        def do_POST(self):
-            request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            method = request["method"]
-            response = {"jsonrpc": "2.0", "id": request["id"]}
-            if method not in READS:
-                response["error"] = {"code": -32601, "message": "Read method required"}
-            else:
-                try:
-                    response["result"] = node.rpc(method, *request["params"])
-                except RuntimeError as exc:
-                    # The parent IPC helper includes the original structured Anvil error after the method.
-                    response["error"] = ast.literal_eval(str(exc).removeprefix(method + ": "))
-            data = json.dumps(response).encode()
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
-
-        def log_message(self, *args):
-            pass
-
-    with HTTPServer(("127.0.0.1", 0), ReadOnly) as server:
-        thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
-        thread.start()
-        try:
-            yield f"http://127.0.0.1:{server.server_port}"
-        finally:
-            server.shutdown()
-            thread.join()
+from safe_plans import CLI, ROUTES, execute_plan, holder_plans, read_endpoint
 
 
 class PreparedHolder(safe_batch.SafeHolder):
@@ -68,21 +26,10 @@ class PreparedHolder(safe_batch.SafeHolder):
         assert n.rpc("eth_chainId") == "0x7a69"
         parent = n.rpc("eth_getBlockByNumber", "latest", False)["hash"]
         ordinary_id = fork.pool_id(markets["twin"])
-        self.plans = {}
+        self.plans = holder_plans(self, hook, lens, quantity, ordinary_id, parent)
         self.hand_controls = {}
         self.split_control = None
         self.wallet = wallet
-        with read_endpoint(n) as url:
-            for label, route in ROUTES.items():
-                args = [sys.executable, str(CLI), "--rpc", url, "--chain-id", "31337", "--holder", self.address,
-                        "--hook", hook, "--lens", lens, "--series", "1", "--base-raw", str(quantity),
-                        "--quoter", fork.QUOTER, "--block", parent, "--spot-pool-id", ordinary_id,
-                        "--safe-route", route, "--deadline-seconds", "120"]
-                decision = json.loads(subprocess.check_output(args, text=True))
-                assert decision["block"]["hash"] == parent and decision["spot"]["poolId"] == ordinary_id
-                plan = decision["safeBatch"]
-                assert plan["status"] == "prepared" and plan["simulation"]["status"] == "succeeded", plan
-                self.plans[label] = plan
         sample = super().decide(hook, lens, markets, quote, wallet, quantity, *remaining, **kwargs)
         sample["kind"] = "safe-prepared-routes"
         sample["prepared"] = self.plans
@@ -130,11 +77,7 @@ class PreparedHolder(safe_batch.SafeHolder):
             assert n.rpc("evm_revert", split_snapshot)
             n.timestamp = parent_time
 
-        unsigned = plan["safeTransaction"]
-        assert int(unsigned["nonce"]) == self.nonce()
-        assert all(int(unsigned[field]) == 0 for field in ("value", "safeTxGas", "baseGas", "gasPrice"))
-        assert all(int(unsigned[field], 16) == 0 for field in ("gasToken", "refundReceiver"))
-        mined = self.execute(label, unsigned["to"], unsigned["data"], int(unsigned["operation"]))
+        mined = execute_plan(self, label, plan)
         item = n.receipts[label]
         assert self.envelopes[label] == reference_signature and item["rawSigned"] == reference["rawSigned"]
         fields = ("hash", "parentHash", "timestamp", "gasUsed")

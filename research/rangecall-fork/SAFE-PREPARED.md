@@ -14,6 +14,10 @@ Submitting the old exercise individually cost 478,599 gas and left the Safe with
 
 The exact-output router deadline was two minutes from the observed local block. The series expired sooner, leaving 49 seconds until its last valid timestamp. The Safe had existing hook and Permit2 allowances. The pinned simulation exercised both calls through the Safe's own storage context. The separately mined signed transactions verify authorization, execution and the actual owner-paid gas for this disposable wallet at 1 gwei. Authorization and future inclusion remain wallet decisions.
 
+## Authorize the selected plan live
+
+`python3 research/rangecall-fork/run.py --safe --present --evidence live-plans.json` prepares both choices through the public holder CLI against the same local decision block. The terminal shows the receiving Safe, nonce, two net spends before gas and the selected unsigned Safe transaction digest. Press Enter to authorize the range-plus-spot batch on the disposable fork. A different response or an interrupted prompt ends the run before either closing batch is signed. After the focal receipt, the runner replays the comparison branches and LP settlement. The normal evidence verifier checks the prepared data against the signatures and settlement receipts.
+
 ## Reproduce
 
 Run these commands from a checkout with the pinned submodules, Python 3 and Foundry.
