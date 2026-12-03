@@ -217,7 +217,7 @@ keeps the right. Two fresh GitHub-hosted runners went from checkout to offline v
 
 - **Zero-sum without price impact.** When every trade is marked at the pool's own price, buyer gain
   equals writer loss on every term. This is true by construction.
-  - On NVDA/USDG over 132 pre-registered daily terms, the writer averaged **+9.38 bp** and the buyer
+  - On NVDA/USDG over 132 pre-registered daily terms, the writer averaged **+9.38 bp** against a plain LP and the buyer
     **−9.38 bp** against waiting (−9.57 bp against the better of waiting and buying early). They were
     both ahead on 0 terms.
   - SPY, QQQ, SPCX and ANT also had 0 terms where both were ahead.

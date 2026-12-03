@@ -1,0 +1,76 @@
+{
+  "title": "RangeCall escrowed floor on every ANT/USDG day on a Robinhood Chain (4663) fork",
+  "writtenUtc": "2026-12-03T22:05:00Z",
+  "writtenBefore": "Written before any ANT price path was fetched by this folder and before any ANT term outcome was computed or read. Known when writing: the task's description of the pool (273M USD 30-day volume, daily sd 5.55%, intraday high above +7.14% from the open on 3 of 13 UTC days), the pool's creation block from research/stock-replay/results/01-pools.json (116,710,132, 2026-11-17T16:13:54Z), and the method and NVDA/SPCX results of research/stock-floor. The ANT rows of research/stock-replay/results/02-terms.csv and 02-summary.json were not opened.",
+  "pool": {
+    "chainId": 4663,
+    "venue": "Uniswap v3 ANT/USDG, fee 500 (0.05%)",
+    "pool": "0x75ae79fd767a7cc410ab4eed13f8d3498e878d6a",
+    "stock": "0xbbb6c29bcc3a1028a2b54310df73f4f7a3bcb373",
+    "quote": "USDG 0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+    "stockIsCurrency0": false
+  },
+  "days": {
+    "rule": "Every complete UTC calendar day D from the pool's first full day through 2026-12-02, the last complete UTC day when this file was written (2026-12-03 was still running). No day is dropped for its outcome, weekday, volume or price move.",
+    "firstFullDay": "The first UTC day D whose opening block (the last block with a header timestamp before D 00:00:00 UTC) is at or after a block holding at least one Swap event of the pool, i.e. the opening already has a traded pool price (the research/stock-replay sample rule).",
+    "exclusionOnlyIf": "A day is reported but not forked only if the real pool has zero active liquidity at its opening block (no background depth to copy). This is a data condition, not an outcome."
+  },
+  "dayBoundaries": {
+    "opening": "last block with timestamp < D 00:00:00 UTC; the fork is pinned at this block",
+    "hours": "for h = 1..23: the first block with timestamp >= D 00:00:00 + h hours",
+    "bid": "the first block with timestamp >= D 01:59:00 UTC",
+    "decision": "the last block with timestamp < D 23:59:00 UTC",
+    "crossCheck": "where research/stock-replay/results/01-days.json has the same day, its opening, bid and decision blocks must be equal; a mismatch is reported, the blocks found here are used"
+  },
+  "termGeometry": {
+    "source": "research/stock-floor (path.py geometry, run.py schedule), unchanged",
+    "range": "u = -tick (stock is currency1); center = ceil(u_open / 10) * 10; strike edge u = center + 200; cap u = center + 690; ticks [-(center+690), -(center+200)], width 490",
+    "schedule": "auction 01:00 to 02:00 UTC, reserve 20 bp, Dutch start 4 x reserve capped at cap cash (the hook's rule), one late bid in the block after the 01:59 bid mark's swaps (01:59:0x local time), expiry D+1 00:00:00 UTC",
+    "lot": "liquidity sized for 100 ANT of range base; hook A floorBps 2500 escrows ceil(base x 2500 / 10000), twin hook B floorBps 0; a hookless plain pool gets the same range and liquidity",
+    "pools": "three v4 pools on the official PoolManager at the real opening sqrtPriceX96, fee 500, tick spacing = the first of 10, 5, 2, 1 whose hookless pool id is free; background liquidity = the real pool's active liquidity at the opening block, uniform over [min path tick - 2000, max path tick + 2000]"
+  },
+  "sampledPath": {
+    "rule": "The real path sampled at fixed marks, each replayed by one trader swap per pool to the real sqrtPriceX96 (sqrtPriceLimitX96 = target). Moves between marks are not replayed.",
+    "marks": [
+      "opening (end-of-block slot0 of the real pool; the starting price, not swapped)",
+      "hour01 .. hour23 (end-of-block slot0)",
+      "bid (end-of-block slot0 at the 01:59 bid block)",
+      "decision (end-of-block slot0 at the 23:59 decision block)",
+      "entrySwap: the post-swap sqrtPriceX96 and tick of the first real Swap event in blocks (opening, bid] whose post-swap tick is inside or beyond the strike edge (u >= strike u), if any. This is the hook's Entered condition, so a sampled path voids exactly when the real path would",
+      "capSwap: the post-swap sqrtPriceX96 and tick of the first real Swap event in blocks (bid, decision] whose post-swap tick is beyond the cap (tick < tickLower, the hook's latch condition), if any. This makes the sampled path knock out exactly when the real swap sequence latches"
+    ],
+    "order": "by (block, logIndex); an end-of-block mark sorts after every swap mark of the same block",
+    "swapSource": "eth_getLogs of the pool's Swap topic, read-only, cached"
+  },
+  "outcomeClasses": {
+    "void": "the series is Void at the bid (the range was entered or traded before the sale); the bid reverts; no right is sold",
+    "unsold": "the bid reverts for another reason (for example TooCloseToStrike, within 50 ticks of the strike at the bid); no right is sold",
+    "knockOut": "a sampled-path swap latches the series (KnockedOut on both hooks)",
+    "liveExercise": "live at the decision mark and the mark is above the strike price",
+    "lapse": "live at the decision mark and the mark is at or below the strike price"
+  },
+  "holderRule": {
+    "liveExercise": "exercise everything on both hooks at the decision mark with the lens calldata: A takes range remainder + floor, B the remainder",
+    "lapse": "no exercise on either hook; the right lapses; the floor returns to writer A at close",
+    "knockOut": "hook B: claim(). Hook A: exerciseWithMinBase for the whole escrow if the decision mark is above the strike price, otherwise claim(). The proof transaction exerciseWithMinBase is executed on every knock-out day as a branch from the decision parent, whatever the mark, and reported; only the rational branch enters the summary",
+    "noSale": "the holder pays and receives nothing"
+  },
+  "proofPerKnockOutDay": [
+    "focal exerciseWithMinBase(1, e, e, claimFunded, strikeQuote(e)) on hook A after the knock-out, at the decision mark, through the Safe, calldata from RangeCallExerciseLens.prepareExerciseWithMinBase",
+    "control claim() on twin B from the same parent",
+    "failing transaction from the same parent: the focal call with maxStrike one atom low (StrikeAboveMax, state unchanged), and writer A redeem while the floor is pending (FloorPending, state unchanged)",
+    "conservation per token over all parties for every holder transaction (deltas sum to 0 and equal the Transfer logs)",
+    "lens quote equals execution, exact in raw units",
+    "holder A versus the cash-only twin B at the decision mark, before and after premiums",
+    "writer A versus (plain LP + held floor) and writer B versus plain LP at the decision mark, after expiry"
+  ],
+  "metrics": {
+    "markPrice": "the decision mark's price (the plain pool's price, equal to the real end-of-block price at the 23:59 decision block)",
+    "holder": "value at the mark of stock received + USDG received - premium paid, per hook, in USDG and in bp of the range lot's opening value (rangeBase x opening price)",
+    "writer": "writer A minus (plain LP + held floor) and writer B minus plain LP, value change at the mark, in USDG and bp of the same lot value",
+    "floorMattered": "a day on which floor stock was delivered to the holder under the holder rule (knock-out with mark above strike, or live exercise)",
+    "summary": "counts per outcome class; how often the floor mattered; mean holder and mean writer result over all days with a sold right and over all days (no-sale days count 0), with the floor (hook A) and without it (twin B)"
+  },
+  "repeatability": "Run the whole sample twice into two evidence folders; the comparison passes only if every field except local Anvil block hashes is identical",
+  "notClaims": "Local chain id 31337, local timestamps, no fees between marks, no competing bidder; the sampled path is a lower bound on in-block and between-mark movement except for the two swap marks"
+}

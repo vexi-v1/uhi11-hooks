@@ -64,7 +64,7 @@ endpoint.
 ## Close (30 seconds)
 
 "Without price impact, the buyer's gain is the writer's loss. On 132 NVDA days the writer averaged
-+9.38 bp and the buyer −9.38 bp against waiting. They were never both ahead. We tested whether buyers would pay to
++9.38 bp against a plain LP and the buyer −9.38 bp against waiting. They were never both ahead. We tested whether buyers would pay to
 avoid price impact, and the data did not support it. What RangeCall sells is size: a holder who
 already plans to sell higher earns a premium, and a solver or desk buys a floor of stock that a
 running market cannot take away before expiry. All of it ran on local forks. There is no real bidder

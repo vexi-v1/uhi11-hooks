@@ -1,0 +1,3388 @@
+{
+  "checks": [
+    {
+      "name": "official contracts have code on 4663",
+      "ok": true
+    },
+    {
+      "name": "StateView.poolManager() == official PoolManager",
+      "ok": true
+    },
+    {
+      "name": "v3 pool: token0 USDG, token1 ANT, fee 500, factory = official v3 factory, getPool == pool",
+      "ok": true
+    },
+    {
+      "name": "decimals: ANT 18, USDG 6",
+      "ok": true,
+      "dec": {
+        "ANT": 18,
+        "USDG": 6
+      }
+    },
+    {
+      "name": "ANT shares the proxy implementation/beacon or code with the registry's NVDA token",
+      "ok": true,
+      "slots": {
+        "ANT": {
+          "impl": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "beacon": "0x000000000000000000000000e10b6f6b275de231345c20d14ab812db62151b00",
+          "codeKeccak": "0x6c1fdd40002dcb440c7fff6a84171404d279ccb057803b65826f7546acd65630"
+        },
+        "NVDA": {
+          "impl": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "beacon": "0x000000000000000000000000e10b6f6b275de231345c20d14ab812db62151b00",
+          "codeKeccak": "0x6c1fdd40002dcb440c7fff6a84171404d279ccb057803b65826f7546acd65630"
+        }
+      }
+    },
+    {
+      "name": "first swap of the pool and first full day equal the claim (own archive scan)",
+      "ok": true
+    },
+    {
+      "name": "sample = every UTC day 2026-11-20 .. 2026-12-02 (13 days)",
+      "ok": true
+    },
+    {
+      "name": "2026-11-20: boundaries (opening/hours/bid/decision) hold against archive headers",
+      "ok": true
+    },
+    {
+      "name": "2026-11-20: every end-of-block mark equals archive slot0/liquidity",
+      "ok": true,
+      "n": 26
+    },
+    {
+      "name": "2026-11-20: entrySwap/capSwap marks equal own scan of real Swap events",
+      "ok": true
+    },
+    {
+      "name": "2026-11-20: geometry equals PREREG rule from archive opening tick",
+      "ok": true
+    },
+    {
+      "name": "2026-11-21: boundaries (opening/hours/bid/decision) hold against archive headers",
+      "ok": true
+    },
+    {
+      "name": "2026-11-21: every end-of-block mark equals archive slot0/liquidity",
+      "ok": true,
+      "n": 26
+    },
+    {
+      "name": "2026-11-21: entrySwap/capSwap marks equal own scan of real Swap events",
+      "ok": true
+    },
+    {
+      "name": "2026-11-21: geometry equals PREREG rule from archive opening tick",
+      "ok": true
+    },
+    {
+      "name": "2026-11-22: boundaries (opening/hours/bid/decision) hold against archive headers",
+      "ok": true
+    },
+    {
+      "name": "2026-11-22: every end-of-block mark equals archive slot0/liquidity",
+      "ok": true,
+      "n": 26
+    },
+    {
+      "name": "2026-11-22: entrySwap/capSwap marks equal own scan of real Swap events",
+      "ok": true
+    },
+    {
+      "name": "2026-11-22: geometry equals PREREG rule from archive opening tick",
+      "ok": true
+    },
+    {
+      "name": "2026-11-23: boundaries (opening/hours/bid/decision) hold against archive headers",
+      "ok": true
+    },
+    {
+      "name": "2026-11-23: every end-of-block mark equals archive slot0/liquidity",
+      "ok": true,
+      "n": 26
+    },
+    {
+      "name": "2026-11-23: entrySwap/capSwap marks equal own scan of real Swap events",
+      "ok": true
+    },
+    {
+      "name": "2026-11-23: geometry equals PREREG rule from archive opening tick",
+      "ok": true
+    },
+    {
+      "name": "2026-11-24: boundaries (opening/hours/bid/decision) hold against archive headers",
+      "ok": true
+    },
+    {
+      "name": "2026-11-24: every end-of-block mark equals archive slot0/liquidity",
+      "ok": true,
+      "n": 26
+    },
+    {
+      "name": "2026-11-24: entrySwap/capSwap marks equal own scan of real Swap events",
+      "ok": true
+    },
+    {
+      "name": "2026-11-24: geometry equals PREREG rule from archive opening tick",
+      "ok": true
+    },
+    {
+      "name": "2026-11-25: boundaries (opening/hours/bid/decision) hold against archive headers",
+      "ok": true
+    },
+    {
+      "name": "2026-11-25: every end-of-block mark equals archive slot0/liquidity",
+      "ok": true,
+      "n": 26
+    },
+    {
+      "name": "2026-11-25: entrySwap/capSwap marks equal own scan of real Swap events",
+      "ok": true
+    },
+    {
+      "name": "2026-11-25: geometry equals PREREG rule from archive opening tick",
+      "ok": true
+    },
+    {
+      "name": "2026-11-26: boundaries (opening/hours/bid/decision) hold against archive headers",
+      "ok": true
+    },
+    {
+      "name": "2026-11-26: every end-of-block mark equals archive slot0/liquidity",
+      "ok": true,
+      "n": 26
+    },
+    {
+      "name": "2026-11-26: entrySwap/capSwap marks equal own scan of real Swap events",
+      "ok": true
+    },
+    {
+      "name": "2026-11-26: geometry equals PREREG rule from archive opening tick",
+      "ok": true
+    },
+    {
+      "name": "2026-11-27: boundaries (opening/hours/bid/decision) hold against archive headers",
+      "ok": true
+    },
+    {
+      "name": "2026-11-27: every end-of-block mark equals archive slot0/liquidity",
+      "ok": true,
+      "n": 26
+    },
+    {
+      "name": "2026-11-27: entrySwap/capSwap marks equal own scan of real Swap events",
+      "ok": true
+    },
+    {
+      "name": "2026-11-27: geometry equals PREREG rule from archive opening tick",
+      "ok": true
+    },
+    {
+      "name": "2026-11-28: boundaries (opening/hours/bid/decision) hold against archive headers",
+      "ok": true
+    },
+    {
+      "name": "2026-11-28: every end-of-block mark equals archive slot0/liquidity",
+      "ok": true,
+      "n": 26
+    },
+    {
+      "name": "2026-11-28: entrySwap/capSwap marks equal own scan of real Swap events",
+      "ok": true
+    },
+    {
+      "name": "2026-11-28: geometry equals PREREG rule from archive opening tick",
+      "ok": true
+    },
+    {
+      "name": "2026-11-29: boundaries (opening/hours/bid/decision) hold against archive headers",
+      "ok": true
+    },
+    {
+      "name": "2026-11-29: every end-of-block mark equals archive slot0/liquidity",
+      "ok": true,
+      "n": 26
+    },
+    {
+      "name": "2026-11-29: entrySwap/capSwap marks equal own scan of real Swap events",
+      "ok": true
+    },
+    {
+      "name": "2026-11-29: geometry equals PREREG rule from archive opening tick",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: boundaries (opening/hours/bid/decision) hold against archive headers",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: every end-of-block mark equals archive slot0/liquidity",
+      "ok": true,
+      "n": 26
+    },
+    {
+      "name": "2026-11-30: entrySwap/capSwap marks equal own scan of real Swap events",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: geometry equals PREREG rule from archive opening tick",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: boundaries (opening/hours/bid/decision) hold against archive headers",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: every end-of-block mark equals archive slot0/liquidity",
+      "ok": true,
+      "n": 26
+    },
+    {
+      "name": "2026-12-01: entrySwap/capSwap marks equal own scan of real Swap events",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: geometry equals PREREG rule from archive opening tick",
+      "ok": true
+    },
+    {
+      "name": "2026-12-02: boundaries (opening/hours/bid/decision) hold against archive headers",
+      "ok": true
+    },
+    {
+      "name": "2026-12-02: every end-of-block mark equals archive slot0/liquidity",
+      "ok": true,
+      "n": 26
+    },
+    {
+      "name": "2026-12-02: entrySwap/capSwap marks equal own scan of real Swap events",
+      "ok": true
+    },
+    {
+      "name": "2026-12-02: geometry equals PREREG rule from archive opening tick",
+      "ok": true
+    },
+    {
+      "name": "2026-11-20: hook A/B addresses equal the claimed ones",
+      "ok": true
+    },
+    {
+      "name": "2026-11-20: floorBps A=2500, B=0 read on the fork",
+      "ok": true
+    },
+    {
+      "name": "2026-11-20: hook runtime keccak equals the claimed run",
+      "ok": true
+    },
+    {
+      "name": "2026-11-20: fork code of 0x8366a39cc670b4001a1121b8f6a443a643e40951 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-20: fork code of 0xf3334192d15450cdd385c8b70e03f9a6bd9e673b equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-20: fork code of 0xbbb6c29bcc3a1028a2b54310df73f4f7a3bcb373 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-20: fork code of 0x5fc5360d0400a0fd4f2af552add042d716f1d168 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-20: fork code of 0x75ae79fd767a7cc410ab4eed13f8d3498e878d6a equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-20: the only anvil state write is anvil_dealERC20 on ANT/USDG (no impersonation, no setStorage/setCode)",
+      "ok": true,
+      "methods": [
+        "anvil_dealERC20"
+      ]
+    },
+    {
+      "name": "2026-11-20: every tx is sent by a local mnemonic account",
+      "ok": true,
+      "outside": []
+    },
+    {
+      "name": "2026-11-20: every tx carries the local chain id 31337",
+      "ok": true
+    },
+    {
+      "name": "2026-11-20: no KnockedOut event on a lapse day",
+      "ok": true,
+      "ko": []
+    },
+    {
+      "name": "2026-11-20: outcome implied by the real swap sequence == claimed outcome",
+      "ok": true,
+      "implied": "lapse",
+      "claimed": "lapse"
+    },
+    {
+      "name": "2026-11-20: exactly one tx labelled safe.bids",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-20: one Sold event per hook in the bid tx",
+      "ok": true
+    },
+    {
+      "name": "2026-11-20 safe.bids: balanceOf deltas == Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-20: Safe USDG delta == -(premium A + premium B)",
+      "ok": true
+    },
+    {
+      "name": "2026-11-20: premiums equal the claim",
+      "ok": true
+    },
+    {
+      "name": "2026-11-20: Safe holds one right on each hook after the bid",
+      "ok": true
+    },
+    {
+      "name": "2026-11-20: exactly one tx labelled plain.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-20 plain.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-20: exactly one tx labelled writerA.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-20 writerA.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-20: writer A deposit = range base + ceil(base x 2500/10000)",
+      "ok": true,
+      "a_in": 125000000000172367474,
+      "rangeBase": 100000000000137893979
+    },
+    {
+      "name": "2026-11-20: hook A holds the escrow as PoolManager claims",
+      "ok": true
+    },
+    {
+      "name": "2026-11-20: local decision mark == real slot0 at the 23:59 block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-20: lifecycle (final branch): every balanceOf change == Transfer logs, sums 0, supply unchanged",
+      "ok": true,
+      "sums": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "2026-11-20: lifecycle Transfer-log count equals the claim",
+      "ok": true,
+      "mine": 166,
+      "claimed": 166
+    },
+    {
+      "name": "2026-11-20: holder A/B and writer A/B vs plain recomputed from balances == claim",
+      "ok": true,
+      "mine": [
+        "-25.155630",
+        "-20.124504",
+        "25.155630",
+        "20.124504"
+      ],
+      "claimed": [
+        "-25.155630",
+        "-20.124504",
+        "25.155630",
+        "20.124504"
+      ]
+    },
+    {
+      "name": "2026-11-20: writer A - writer B == -(holder A - holder B)",
+      "ok": true,
+      "diff": "0.000000"
+    },
+    {
+      "name": "2026-11-21: hook A/B addresses equal the claimed ones",
+      "ok": true
+    },
+    {
+      "name": "2026-11-21: floorBps A=2500, B=0 read on the fork",
+      "ok": true
+    },
+    {
+      "name": "2026-11-21: hook runtime keccak equals the claimed run",
+      "ok": true
+    },
+    {
+      "name": "2026-11-21: fork code of 0x8366a39cc670b4001a1121b8f6a443a643e40951 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-21: fork code of 0xf3334192d15450cdd385c8b70e03f9a6bd9e673b equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-21: fork code of 0xbbb6c29bcc3a1028a2b54310df73f4f7a3bcb373 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-21: fork code of 0x5fc5360d0400a0fd4f2af552add042d716f1d168 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-21: fork code of 0x75ae79fd767a7cc410ab4eed13f8d3498e878d6a equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-21: the only anvil state write is anvil_dealERC20 on ANT/USDG (no impersonation, no setStorage/setCode)",
+      "ok": true,
+      "methods": [
+        "anvil_dealERC20"
+      ]
+    },
+    {
+      "name": "2026-11-21: every tx is sent by a local mnemonic account",
+      "ok": true,
+      "outside": []
+    },
+    {
+      "name": "2026-11-21: every tx carries the local chain id 31337",
+      "ok": true
+    },
+    {
+      "name": "2026-11-21: no KnockedOut event on a lapse day",
+      "ok": true,
+      "ko": []
+    },
+    {
+      "name": "2026-11-21: outcome implied by the real swap sequence == claimed outcome",
+      "ok": true,
+      "implied": "lapse",
+      "claimed": "lapse"
+    },
+    {
+      "name": "2026-11-21: exactly one tx labelled safe.bids",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-21: one Sold event per hook in the bid tx",
+      "ok": true
+    },
+    {
+      "name": "2026-11-21 safe.bids: balanceOf deltas == Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-21: Safe USDG delta == -(premium A + premium B)",
+      "ok": true
+    },
+    {
+      "name": "2026-11-21: premiums equal the claim",
+      "ok": true
+    },
+    {
+      "name": "2026-11-21: Safe holds one right on each hook after the bid",
+      "ok": true
+    },
+    {
+      "name": "2026-11-21: exactly one tx labelled plain.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-21 plain.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-21: exactly one tx labelled writerA.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-21 writerA.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-21: writer A deposit = range base + ceil(base x 2500/10000)",
+      "ok": true,
+      "a_in": 125000000000172758347,
+      "rangeBase": 100000000000138206677
+    },
+    {
+      "name": "2026-11-21: hook A holds the escrow as PoolManager claims",
+      "ok": true
+    },
+    {
+      "name": "2026-11-21: local decision mark == real slot0 at the 23:59 block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-21: lifecycle (final branch): every balanceOf change == Transfer logs, sums 0, supply unchanged",
+      "ok": true,
+      "sums": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "2026-11-21: lifecycle Transfer-log count equals the claim",
+      "ok": true,
+      "mine": 166,
+      "claimed": 166
+    },
+    {
+      "name": "2026-11-21: holder A/B and writer A/B vs plain recomputed from balances == claim",
+      "ok": true,
+      "mine": [
+        "-23.761926",
+        "-19.009541",
+        "23.761926",
+        "19.009541"
+      ],
+      "claimed": [
+        "-23.761926",
+        "-19.009541",
+        "23.761926",
+        "19.009541"
+      ]
+    },
+    {
+      "name": "2026-11-21: writer A - writer B == -(holder A - holder B)",
+      "ok": true,
+      "diff": "0.000000"
+    },
+    {
+      "name": "2026-11-22: hook A/B addresses equal the claimed ones",
+      "ok": true
+    },
+    {
+      "name": "2026-11-22: floorBps A=2500, B=0 read on the fork",
+      "ok": true
+    },
+    {
+      "name": "2026-11-22: hook runtime keccak equals the claimed run",
+      "ok": true
+    },
+    {
+      "name": "2026-11-22: fork code of 0x8366a39cc670b4001a1121b8f6a443a643e40951 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-22: fork code of 0xf3334192d15450cdd385c8b70e03f9a6bd9e673b equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-22: fork code of 0xbbb6c29bcc3a1028a2b54310df73f4f7a3bcb373 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-22: fork code of 0x5fc5360d0400a0fd4f2af552add042d716f1d168 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-22: fork code of 0x75ae79fd767a7cc410ab4eed13f8d3498e878d6a equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-22: the only anvil state write is anvil_dealERC20 on ANT/USDG (no impersonation, no setStorage/setCode)",
+      "ok": true,
+      "methods": [
+        "anvil_dealERC20"
+      ]
+    },
+    {
+      "name": "2026-11-22: every tx is sent by a local mnemonic account",
+      "ok": true,
+      "outside": []
+    },
+    {
+      "name": "2026-11-22: every tx carries the local chain id 31337",
+      "ok": true
+    },
+    {
+      "name": "2026-11-22: no KnockedOut event on a lapse day",
+      "ok": true,
+      "ko": []
+    },
+    {
+      "name": "2026-11-22: outcome implied by the real swap sequence == claimed outcome",
+      "ok": true,
+      "implied": "lapse",
+      "claimed": "lapse"
+    },
+    {
+      "name": "2026-11-22: exactly one tx labelled safe.bids",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-22: one Sold event per hook in the bid tx",
+      "ok": true
+    },
+    {
+      "name": "2026-11-22 safe.bids: balanceOf deltas == Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-22: Safe USDG delta == -(premium A + premium B)",
+      "ok": true
+    },
+    {
+      "name": "2026-11-22: premiums equal the claim",
+      "ok": true
+    },
+    {
+      "name": "2026-11-22: Safe holds one right on each hook after the bid",
+      "ok": true
+    },
+    {
+      "name": "2026-11-22: exactly one tx labelled plain.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-22 plain.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-22: exactly one tx labelled writerA.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-22 writerA.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-22: writer A deposit = range base + ceil(base x 2500/10000)",
+      "ok": true,
+      "a_in": 125000000000172628057,
+      "rangeBase": 100000000000138102445
+    },
+    {
+      "name": "2026-11-22: hook A holds the escrow as PoolManager claims",
+      "ok": true
+    },
+    {
+      "name": "2026-11-22: local decision mark == real slot0 at the 23:59 block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-22: lifecycle (final branch): every balanceOf change == Transfer logs, sums 0, supply unchanged",
+      "ok": true,
+      "sums": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "2026-11-22: lifecycle Transfer-log count equals the claim",
+      "ok": true,
+      "mine": 166,
+      "claimed": 166
+    },
+    {
+      "name": "2026-11-22: holder A/B and writer A/B vs plain recomputed from balances == claim",
+      "ok": true,
+      "mine": [
+        "-24.217697",
+        "-19.374158",
+        "24.217697",
+        "19.374158"
+      ],
+      "claimed": [
+        "-24.217697",
+        "-19.374158",
+        "24.217697",
+        "19.374158"
+      ]
+    },
+    {
+      "name": "2026-11-22: writer A - writer B == -(holder A - holder B)",
+      "ok": true,
+      "diff": "0.000000"
+    },
+    {
+      "name": "2026-11-23: hook A/B addresses equal the claimed ones",
+      "ok": true
+    },
+    {
+      "name": "2026-11-23: floorBps A=2500, B=0 read on the fork",
+      "ok": true
+    },
+    {
+      "name": "2026-11-23: hook runtime keccak equals the claimed run",
+      "ok": true
+    },
+    {
+      "name": "2026-11-23: fork code of 0x8366a39cc670b4001a1121b8f6a443a643e40951 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-23: fork code of 0xf3334192d15450cdd385c8b70e03f9a6bd9e673b equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-23: fork code of 0xbbb6c29bcc3a1028a2b54310df73f4f7a3bcb373 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-23: fork code of 0x5fc5360d0400a0fd4f2af552add042d716f1d168 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-23: fork code of 0x75ae79fd767a7cc410ab4eed13f8d3498e878d6a equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-23: the only anvil state write is anvil_dealERC20 on ANT/USDG (no impersonation, no setStorage/setCode)",
+      "ok": true,
+      "methods": [
+        "anvil_dealERC20"
+      ]
+    },
+    {
+      "name": "2026-11-23: every tx is sent by a local mnemonic account",
+      "ok": true,
+      "outside": []
+    },
+    {
+      "name": "2026-11-23: every tx carries the local chain id 31337",
+      "ok": true
+    },
+    {
+      "name": "2026-11-23: no KnockedOut event on a void day",
+      "ok": true,
+      "ko": []
+    },
+    {
+      "name": "2026-11-23: outcome implied by the real swap sequence == claimed outcome",
+      "ok": true,
+      "implied": "void",
+      "claimed": "void"
+    },
+    {
+      "name": "2026-11-23: no bid tx on a no-sale day",
+      "ok": true
+    },
+    {
+      "name": "2026-11-23: no-sale day is void with AuctionVoid() and the real path entered before the bid",
+      "ok": true,
+      "err": "AuctionVoid()",
+      "entered": [
+        [
+          "path.02.entrySwap.A",
+          "0x7c65220901656eb3842f8f9bdf96566b11652040"
+        ],
+        [
+          "path.02.entrySwap.B",
+          "0x1089f97eab1df929c304f3357618f373d0e92040"
+        ]
+      ]
+    },
+    {
+      "name": "2026-11-23: exactly one tx labelled plain.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-23 plain.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-23: exactly one tx labelled writerA.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-23 writerA.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-23: writer A deposit = range base + ceil(base x 2500/10000)",
+      "ok": true,
+      "a_in": 125000000000172628057,
+      "rangeBase": 100000000000138102445
+    },
+    {
+      "name": "2026-11-23: hook A holds the escrow as PoolManager claims",
+      "ok": true
+    },
+    {
+      "name": "2026-11-23: local decision mark == real slot0 at the 23:59 block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-23: lifecycle (final branch): every balanceOf change == Transfer logs, sums 0, supply unchanged",
+      "ok": true,
+      "sums": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "2026-11-23: lifecycle Transfer-log count equals the claim",
+      "ok": true,
+      "mine": 171,
+      "claimed": 171
+    },
+    {
+      "name": "2026-11-23: holder A/B and writer A/B vs plain recomputed from balances == claim",
+      "ok": true,
+      "mine": [
+        "0.000000",
+        "0.000000",
+        "0.000000",
+        "0.000000"
+      ],
+      "claimed": [
+        "0.000000",
+        "0.000000",
+        "0.000000",
+        "0.000000"
+      ]
+    },
+    {
+      "name": "2026-11-23: writer A - writer B == -(holder A - holder B)",
+      "ok": true,
+      "diff": "0.000000"
+    },
+    {
+      "name": "2026-11-24: hook A/B addresses equal the claimed ones",
+      "ok": true
+    },
+    {
+      "name": "2026-11-24: floorBps A=2500, B=0 read on the fork",
+      "ok": true
+    },
+    {
+      "name": "2026-11-24: hook runtime keccak equals the claimed run",
+      "ok": true
+    },
+    {
+      "name": "2026-11-24: fork code of 0x8366a39cc670b4001a1121b8f6a443a643e40951 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-24: fork code of 0xf3334192d15450cdd385c8b70e03f9a6bd9e673b equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-24: fork code of 0xbbb6c29bcc3a1028a2b54310df73f4f7a3bcb373 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-24: fork code of 0x5fc5360d0400a0fd4f2af552add042d716f1d168 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-24: fork code of 0x75ae79fd767a7cc410ab4eed13f8d3498e878d6a equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-24: the only anvil state write is anvil_dealERC20 on ANT/USDG (no impersonation, no setStorage/setCode)",
+      "ok": true,
+      "methods": [
+        "anvil_dealERC20"
+      ]
+    },
+    {
+      "name": "2026-11-24: every tx is sent by a local mnemonic account",
+      "ok": true,
+      "outside": []
+    },
+    {
+      "name": "2026-11-24: every tx carries the local chain id 31337",
+      "ok": true
+    },
+    {
+      "name": "2026-11-24: no KnockedOut event on a lapse day",
+      "ok": true,
+      "ko": []
+    },
+    {
+      "name": "2026-11-24: outcome implied by the real swap sequence == claimed outcome",
+      "ok": true,
+      "implied": "lapse",
+      "claimed": "lapse"
+    },
+    {
+      "name": "2026-11-24: exactly one tx labelled safe.bids",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-24: one Sold event per hook in the bid tx",
+      "ok": true
+    },
+    {
+      "name": "2026-11-24 safe.bids: balanceOf deltas == Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-24: Safe USDG delta == -(premium A + premium B)",
+      "ok": true
+    },
+    {
+      "name": "2026-11-24: premiums equal the claim",
+      "ok": true
+    },
+    {
+      "name": "2026-11-24: Safe holds one right on each hook after the bid",
+      "ok": true
+    },
+    {
+      "name": "2026-11-24: exactly one tx labelled plain.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-24 plain.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-24: exactly one tx labelled writerA.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-24 writerA.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-24: writer A deposit = range base + ceil(base x 2500/10000)",
+      "ok": true,
+      "a_in": 125000000000172896008,
+      "rangeBase": 100000000000138316806
+    },
+    {
+      "name": "2026-11-24: hook A holds the escrow as PoolManager claims",
+      "ok": true
+    },
+    {
+      "name": "2026-11-24: local decision mark == real slot0 at the 23:59 block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-24: lifecycle (final branch): every balanceOf change == Transfer logs, sums 0, supply unchanged",
+      "ok": true,
+      "sums": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "2026-11-24: lifecycle Transfer-log count equals the claim",
+      "ok": true,
+      "mine": 166,
+      "claimed": 166
+    },
+    {
+      "name": "2026-11-24: holder A/B and writer A/B vs plain recomputed from balances == claim",
+      "ok": true,
+      "mine": [
+        "-23.291432",
+        "-18.633146",
+        "23.291432",
+        "18.633146"
+      ],
+      "claimed": [
+        "-23.291432",
+        "-18.633146",
+        "23.291432",
+        "18.633146"
+      ]
+    },
+    {
+      "name": "2026-11-24: writer A - writer B == -(holder A - holder B)",
+      "ok": true,
+      "diff": "0.000000"
+    },
+    {
+      "name": "2026-11-25: hook A/B addresses equal the claimed ones",
+      "ok": true
+    },
+    {
+      "name": "2026-11-25: floorBps A=2500, B=0 read on the fork",
+      "ok": true
+    },
+    {
+      "name": "2026-11-25: hook runtime keccak equals the claimed run",
+      "ok": true
+    },
+    {
+      "name": "2026-11-25: fork code of 0x8366a39cc670b4001a1121b8f6a443a643e40951 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-25: fork code of 0xf3334192d15450cdd385c8b70e03f9a6bd9e673b equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-25: fork code of 0xbbb6c29bcc3a1028a2b54310df73f4f7a3bcb373 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-25: fork code of 0x5fc5360d0400a0fd4f2af552add042d716f1d168 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-25: fork code of 0x75ae79fd767a7cc410ab4eed13f8d3498e878d6a equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-25: the only anvil state write is anvil_dealERC20 on ANT/USDG (no impersonation, no setStorage/setCode)",
+      "ok": true,
+      "methods": [
+        "anvil_dealERC20"
+      ]
+    },
+    {
+      "name": "2026-11-25: every tx is sent by a local mnemonic account",
+      "ok": true,
+      "outside": []
+    },
+    {
+      "name": "2026-11-25: every tx carries the local chain id 31337",
+      "ok": true
+    },
+    {
+      "name": "2026-11-25: no KnockedOut event on a liveExercise day",
+      "ok": true,
+      "ko": []
+    },
+    {
+      "name": "2026-11-25: outcome implied by the real swap sequence == claimed outcome",
+      "ok": true,
+      "implied": "liveExercise",
+      "claimed": "liveExercise"
+    },
+    {
+      "name": "2026-11-25: exactly one tx labelled safe.bids",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-25: one Sold event per hook in the bid tx",
+      "ok": true
+    },
+    {
+      "name": "2026-11-25 safe.bids: balanceOf deltas == Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-25: Safe USDG delta == -(premium A + premium B)",
+      "ok": true
+    },
+    {
+      "name": "2026-11-25: premiums equal the claim",
+      "ok": true
+    },
+    {
+      "name": "2026-11-25: Safe holds one right on each hook after the bid",
+      "ok": true
+    },
+    {
+      "name": "2026-11-25: exactly one tx labelled plain.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-25 plain.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-25: exactly one tx labelled writerA.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-25 writerA.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-25: writer A deposit = range base + ceil(base x 2500/10000)",
+      "ok": true,
+      "a_in": 125000000000173432273,
+      "rangeBase": 100000000000138745818
+    },
+    {
+      "name": "2026-11-25: hook A holds the escrow as PoolManager claims",
+      "ok": true
+    },
+    {
+      "name": "2026-11-25: local decision mark == real slot0 at the 23:59 block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-25: exactly one tx labelled live.exercise.hookA",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-25: exactly one tx labelled live.exercise.hookB",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-25 live A: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-25 live A: balanceOf deltas == Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-25: live exercise A: lens calldata minClaim/maxStrike == executed claim/strike, Safe deltas match",
+      "ok": true
+    },
+    {
+      "name": "2026-11-25 live B: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-25 live B: balanceOf deltas == Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-25: live exercise B: lens calldata minClaim/maxStrike == executed claim/strike, Safe deltas match",
+      "ok": true
+    },
+    {
+      "name": "2026-11-25: A takes remainder + floor, B the remainder, same claim",
+      "ok": true
+    },
+    {
+      "name": "2026-11-25: lifecycle (final branch): every balanceOf change == Transfer logs, sums 0, supply unchanged",
+      "ok": true,
+      "sums": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "2026-11-25: lifecycle Transfer-log count equals the claim",
+      "ok": true,
+      "mine": 171,
+      "claimed": 171
+    },
+    {
+      "name": "2026-11-25: holder A/B and writer A/B vs plain recomputed from balances == claim",
+      "ok": true,
+      "mine": [
+        "187.407325",
+        "138.814292",
+        "-187.407325",
+        "-138.814292"
+      ],
+      "claimed": [
+        "187.407325",
+        "138.814292",
+        "-187.407325",
+        "-138.814292"
+      ]
+    },
+    {
+      "name": "2026-11-25: writer A - writer B == -(holder A - holder B)",
+      "ok": true,
+      "diff": "0.000000"
+    },
+    {
+      "name": "2026-11-26: hook A/B addresses equal the claimed ones",
+      "ok": true
+    },
+    {
+      "name": "2026-11-26: floorBps A=2500, B=0 read on the fork",
+      "ok": true
+    },
+    {
+      "name": "2026-11-26: hook runtime keccak equals the claimed run",
+      "ok": true
+    },
+    {
+      "name": "2026-11-26: fork code of 0x8366a39cc670b4001a1121b8f6a443a643e40951 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-26: fork code of 0xf3334192d15450cdd385c8b70e03f9a6bd9e673b equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-26: fork code of 0xbbb6c29bcc3a1028a2b54310df73f4f7a3bcb373 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-26: fork code of 0x5fc5360d0400a0fd4f2af552add042d716f1d168 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-26: fork code of 0x75ae79fd767a7cc410ab4eed13f8d3498e878d6a equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-26: the only anvil state write is anvil_dealERC20 on ANT/USDG (no impersonation, no setStorage/setCode)",
+      "ok": true,
+      "methods": [
+        "anvil_dealERC20"
+      ]
+    },
+    {
+      "name": "2026-11-26: every tx is sent by a local mnemonic account",
+      "ok": true,
+      "outside": []
+    },
+    {
+      "name": "2026-11-26: every tx carries the local chain id 31337",
+      "ok": true
+    },
+    {
+      "name": "2026-11-26: no KnockedOut event on a lapse day",
+      "ok": true,
+      "ko": []
+    },
+    {
+      "name": "2026-11-26: outcome implied by the real swap sequence == claimed outcome",
+      "ok": true,
+      "implied": "lapse",
+      "claimed": "lapse"
+    },
+    {
+      "name": "2026-11-26: exactly one tx labelled safe.bids",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-26: one Sold event per hook in the bid tx",
+      "ok": true
+    },
+    {
+      "name": "2026-11-26 safe.bids: balanceOf deltas == Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-26: Safe USDG delta == -(premium A + premium B)",
+      "ok": true
+    },
+    {
+      "name": "2026-11-26: premiums equal the claim",
+      "ok": true
+    },
+    {
+      "name": "2026-11-26: Safe holds one right on each hook after the bid",
+      "ok": true
+    },
+    {
+      "name": "2026-11-26: exactly one tx labelled plain.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-26 plain.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-26: exactly one tx labelled writerA.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-26 writerA.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-26: writer A deposit = range base + ceil(base x 2500/10000)",
+      "ok": true,
+      "a_in": 125000000000173116228,
+      "rangeBase": 100000000000138492982
+    },
+    {
+      "name": "2026-11-26: hook A holds the escrow as PoolManager claims",
+      "ok": true
+    },
+    {
+      "name": "2026-11-26: local decision mark == real slot0 at the 23:59 block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-26: lifecycle (final branch): every balanceOf change == Transfer logs, sums 0, supply unchanged",
+      "ok": true,
+      "sums": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "2026-11-26: lifecycle Transfer-log count equals the claim",
+      "ok": true,
+      "mine": 166,
+      "claimed": 166
+    },
+    {
+      "name": "2026-11-26: holder A/B and writer A/B vs plain recomputed from balances == claim",
+      "ok": true,
+      "mine": [
+        "-22.557942",
+        "-18.046353",
+        "22.557942",
+        "18.046353"
+      ],
+      "claimed": [
+        "-22.557942",
+        "-18.046353",
+        "22.557942",
+        "18.046353"
+      ]
+    },
+    {
+      "name": "2026-11-26: writer A - writer B == -(holder A - holder B)",
+      "ok": true,
+      "diff": "0.000000"
+    },
+    {
+      "name": "2026-11-27: hook A/B addresses equal the claimed ones",
+      "ok": true
+    },
+    {
+      "name": "2026-11-27: floorBps A=2500, B=0 read on the fork",
+      "ok": true
+    },
+    {
+      "name": "2026-11-27: hook runtime keccak equals the claimed run",
+      "ok": true
+    },
+    {
+      "name": "2026-11-27: fork code of 0x8366a39cc670b4001a1121b8f6a443a643e40951 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-27: fork code of 0xf3334192d15450cdd385c8b70e03f9a6bd9e673b equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-27: fork code of 0xbbb6c29bcc3a1028a2b54310df73f4f7a3bcb373 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-27: fork code of 0x5fc5360d0400a0fd4f2af552add042d716f1d168 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-27: fork code of 0x75ae79fd767a7cc410ab4eed13f8d3498e878d6a equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-27: the only anvil state write is anvil_dealERC20 on ANT/USDG (no impersonation, no setStorage/setCode)",
+      "ok": true,
+      "methods": [
+        "anvil_dealERC20"
+      ]
+    },
+    {
+      "name": "2026-11-27: every tx is sent by a local mnemonic account",
+      "ok": true,
+      "outside": []
+    },
+    {
+      "name": "2026-11-27: every tx carries the local chain id 31337",
+      "ok": true
+    },
+    {
+      "name": "2026-11-27: no KnockedOut event on a void day",
+      "ok": true,
+      "ko": []
+    },
+    {
+      "name": "2026-11-27: outcome implied by the real swap sequence == claimed outcome",
+      "ok": true,
+      "implied": "void",
+      "claimed": "void"
+    },
+    {
+      "name": "2026-11-27: no bid tx on a no-sale day",
+      "ok": true
+    },
+    {
+      "name": "2026-11-27: no-sale day is void with AuctionVoid() and the real path entered before the bid",
+      "ok": true,
+      "err": "AuctionVoid()",
+      "entered": [
+        [
+          "path.02.entrySwap.A",
+          "0x889fcac660c49e6d6a5ae12376208af86fd12040"
+        ],
+        [
+          "path.02.entrySwap.B",
+          "0x94895fbc93a9efa8bab84dbcad3d81d138fb2040"
+        ]
+      ]
+    },
+    {
+      "name": "2026-11-27: exactly one tx labelled plain.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-27 plain.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-27: exactly one tx labelled writerA.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-27 writerA.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-27: writer A deposit = range base + ceil(base x 2500/10000)",
+      "ok": true,
+      "a_in": 125000000000173212984,
+      "rangeBase": 100000000000138570387
+    },
+    {
+      "name": "2026-11-27: hook A holds the escrow as PoolManager claims",
+      "ok": true
+    },
+    {
+      "name": "2026-11-27: local decision mark == real slot0 at the 23:59 block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-27: lifecycle (final branch): every balanceOf change == Transfer logs, sums 0, supply unchanged",
+      "ok": true,
+      "sums": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "2026-11-27: lifecycle Transfer-log count equals the claim",
+      "ok": true,
+      "mine": 177,
+      "claimed": 177
+    },
+    {
+      "name": "2026-11-27: holder A/B and writer A/B vs plain recomputed from balances == claim",
+      "ok": true,
+      "mine": [
+        "0.000000",
+        "0.000000",
+        "0.000000",
+        "0.000000"
+      ],
+      "claimed": [
+        "0.000000",
+        "0.000000",
+        "0.000000",
+        "0.000000"
+      ]
+    },
+    {
+      "name": "2026-11-27: writer A - writer B == -(holder A - holder B)",
+      "ok": true,
+      "diff": "0.000000"
+    },
+    {
+      "name": "2026-11-28: hook A/B addresses equal the claimed ones",
+      "ok": true
+    },
+    {
+      "name": "2026-11-28: floorBps A=2500, B=0 read on the fork",
+      "ok": true
+    },
+    {
+      "name": "2026-11-28: hook runtime keccak equals the claimed run",
+      "ok": true
+    },
+    {
+      "name": "2026-11-28: fork code of 0x8366a39cc670b4001a1121b8f6a443a643e40951 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-28: fork code of 0xf3334192d15450cdd385c8b70e03f9a6bd9e673b equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-28: fork code of 0xbbb6c29bcc3a1028a2b54310df73f4f7a3bcb373 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-28: fork code of 0x5fc5360d0400a0fd4f2af552add042d716f1d168 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-28: fork code of 0x75ae79fd767a7cc410ab4eed13f8d3498e878d6a equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-28: the only anvil state write is anvil_dealERC20 on ANT/USDG (no impersonation, no setStorage/setCode)",
+      "ok": true,
+      "methods": [
+        "anvil_dealERC20"
+      ]
+    },
+    {
+      "name": "2026-11-28: every tx is sent by a local mnemonic account",
+      "ok": true,
+      "outside": []
+    },
+    {
+      "name": "2026-11-28: every tx carries the local chain id 31337",
+      "ok": true
+    },
+    {
+      "name": "2026-11-28: no KnockedOut event on a lapse day",
+      "ok": true,
+      "ko": []
+    },
+    {
+      "name": "2026-11-28: outcome implied by the real swap sequence == claimed outcome",
+      "ok": true,
+      "implied": "lapse",
+      "claimed": "lapse"
+    },
+    {
+      "name": "2026-11-28: exactly one tx labelled safe.bids",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-28: one Sold event per hook in the bid tx",
+      "ok": true
+    },
+    {
+      "name": "2026-11-28 safe.bids: balanceOf deltas == Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-28: Safe USDG delta == -(premium A + premium B)",
+      "ok": true
+    },
+    {
+      "name": "2026-11-28: premiums equal the claim",
+      "ok": true
+    },
+    {
+      "name": "2026-11-28: Safe holds one right on each hook after the bid",
+      "ok": true
+    },
+    {
+      "name": "2026-11-28: exactly one tx labelled plain.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-28 plain.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-28: exactly one tx labelled writerA.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-28 writerA.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-28: writer A deposit = range base + ceil(base x 2500/10000)",
+      "ok": true,
+      "a_in": 125000000000172580505,
+      "rangeBase": 100000000000138064404
+    },
+    {
+      "name": "2026-11-28: hook A holds the escrow as PoolManager claims",
+      "ok": true
+    },
+    {
+      "name": "2026-11-28: local decision mark == real slot0 at the 23:59 block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-28: lifecycle (final branch): every balanceOf change == Transfer logs, sums 0, supply unchanged",
+      "ok": true,
+      "sums": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "2026-11-28: lifecycle Transfer-log count equals the claim",
+      "ok": true,
+      "mine": 166,
+      "claimed": 166
+    },
+    {
+      "name": "2026-11-28: holder A/B and writer A/B vs plain recomputed from balances == claim",
+      "ok": true,
+      "mine": [
+        "-24.387807",
+        "-19.510245",
+        "24.387807",
+        "19.510245"
+      ],
+      "claimed": [
+        "-24.387807",
+        "-19.510245",
+        "24.387807",
+        "19.510245"
+      ]
+    },
+    {
+      "name": "2026-11-28: writer A - writer B == -(holder A - holder B)",
+      "ok": true,
+      "diff": "0.000000"
+    },
+    {
+      "name": "2026-11-29: hook A/B addresses equal the claimed ones",
+      "ok": true
+    },
+    {
+      "name": "2026-11-29: floorBps A=2500, B=0 read on the fork",
+      "ok": true
+    },
+    {
+      "name": "2026-11-29: hook runtime keccak equals the claimed run",
+      "ok": true
+    },
+    {
+      "name": "2026-11-29: fork code of 0x8366a39cc670b4001a1121b8f6a443a643e40951 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-29: fork code of 0xf3334192d15450cdd385c8b70e03f9a6bd9e673b equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-29: fork code of 0xbbb6c29bcc3a1028a2b54310df73f4f7a3bcb373 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-29: fork code of 0x5fc5360d0400a0fd4f2af552add042d716f1d168 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-29: fork code of 0x75ae79fd767a7cc410ab4eed13f8d3498e878d6a equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-29: the only anvil state write is anvil_dealERC20 on ANT/USDG (no impersonation, no setStorage/setCode)",
+      "ok": true,
+      "methods": [
+        "anvil_dealERC20"
+      ]
+    },
+    {
+      "name": "2026-11-29: every tx is sent by a local mnemonic account",
+      "ok": true,
+      "outside": []
+    },
+    {
+      "name": "2026-11-29: every tx carries the local chain id 31337",
+      "ok": true
+    },
+    {
+      "name": "2026-11-29: no KnockedOut event on a lapse day",
+      "ok": true,
+      "ko": []
+    },
+    {
+      "name": "2026-11-29: outcome implied by the real swap sequence == claimed outcome",
+      "ok": true,
+      "implied": "lapse",
+      "claimed": "lapse"
+    },
+    {
+      "name": "2026-11-29: exactly one tx labelled safe.bids",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-29: one Sold event per hook in the bid tx",
+      "ok": true
+    },
+    {
+      "name": "2026-11-29 safe.bids: balanceOf deltas == Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-29: Safe USDG delta == -(premium A + premium B)",
+      "ok": true
+    },
+    {
+      "name": "2026-11-29: premiums equal the claim",
+      "ok": true
+    },
+    {
+      "name": "2026-11-29: Safe holds one right on each hook after the bid",
+      "ok": true
+    },
+    {
+      "name": "2026-11-29: exactly one tx labelled plain.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-29 plain.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-29: exactly one tx labelled writerA.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-29 writerA.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-29: writer A deposit = range base + ceil(base x 2500/10000)",
+      "ok": true,
+      "a_in": 125000000000172539298,
+      "rangeBase": 100000000000138031438
+    },
+    {
+      "name": "2026-11-29: hook A holds the escrow as PoolManager claims",
+      "ok": true
+    },
+    {
+      "name": "2026-11-29: local decision mark == real slot0 at the 23:59 block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-29: lifecycle (final branch): every balanceOf change == Transfer logs, sums 0, supply unchanged",
+      "ok": true,
+      "sums": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "2026-11-29: lifecycle Transfer-log count equals the claim",
+      "ok": true,
+      "mine": 166,
+      "claimed": 166
+    },
+    {
+      "name": "2026-11-29: holder A/B and writer A/B vs plain recomputed from balances == claim",
+      "ok": true,
+      "mine": [
+        "-24.534566",
+        "-19.627653",
+        "24.534566",
+        "19.627653"
+      ],
+      "claimed": [
+        "-24.534566",
+        "-19.627653",
+        "24.534566",
+        "19.627653"
+      ]
+    },
+    {
+      "name": "2026-11-29: writer A - writer B == -(holder A - holder B)",
+      "ok": true,
+      "diff": "0.000000"
+    },
+    {
+      "name": "2026-11-30: hook A/B addresses equal the claimed ones",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: floorBps A=2500, B=0 read on the fork",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: hook runtime keccak equals the claimed run",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: fork code of 0x8366a39cc670b4001a1121b8f6a443a643e40951 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: fork code of 0xf3334192d15450cdd385c8b70e03f9a6bd9e673b equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: fork code of 0xbbb6c29bcc3a1028a2b54310df73f4f7a3bcb373 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: fork code of 0x5fc5360d0400a0fd4f2af552add042d716f1d168 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: fork code of 0x75ae79fd767a7cc410ab4eed13f8d3498e878d6a equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: the only anvil state write is anvil_dealERC20 on ANT/USDG (no impersonation, no setStorage/setCode)",
+      "ok": true,
+      "methods": [
+        "anvil_dealERC20"
+      ]
+    },
+    {
+      "name": "2026-11-30: every tx is sent by a local mnemonic account",
+      "ok": true,
+      "outside": []
+    },
+    {
+      "name": "2026-11-30: every tx carries the local chain id 31337",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: KnockedOut emitted on both hooks only in the capSwap path swap",
+      "ok": true,
+      "ko": [
+        [
+          "path.16.capSwap.A",
+          "0x850764659b7103ad86815b10bf1e597623b52040"
+        ],
+        [
+          "path.16.capSwap.B",
+          "0x5b9332c2906b122862f46e4283f3df2f46c52040"
+        ]
+      ]
+    },
+    {
+      "name": "2026-11-30: knock-out mark is the first real Swap after the bid beyond the cap (own archive scan)",
+      "ok": true,
+      "scan": {
+        "block": 126591197,
+        "logIndex": 154,
+        "tick": 230299,
+        "tx": "0x00792ed56a80a7fa3b97d45d065f0e211ccb2951dd0e37e461d1f411f75b2ec2",
+        "utc": "2026-11-30T14:35:39+00:00"
+      },
+      "claimed": [
+        126591197,
+        154,
+        230299
+      ]
+    },
+    {
+      "name": "2026-11-30: outcome implied by the real swap sequence == claimed outcome",
+      "ok": true,
+      "implied": "knockOut",
+      "claimed": "knockOut"
+    },
+    {
+      "name": "2026-11-30: exactly one tx labelled safe.bids",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-30: one Sold event per hook in the bid tx",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30 safe.bids: balanceOf deltas == Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-30: Safe USDG delta == -(premium A + premium B)",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: premiums equal the claim",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: Safe holds one right on each hook after the bid",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: exactly one tx labelled plain.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-30 plain.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-30: exactly one tx labelled writerA.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-30 writerA.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-30: writer A deposit = range base + ceil(base x 2500/10000)",
+      "ok": true,
+      "a_in": 125000000000172442587,
+      "rangeBase": 100000000000137954069
+    },
+    {
+      "name": "2026-11-30: hook A holds the escrow as PoolManager claims",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: local decision mark == real slot0 at the 23:59 block",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: exactly one tx labelled focal.exerciseFloorAfterKnockOut",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-30: focal = Safe.execTransaction -> hook A exerciseWithMinBase(1, e, e, minClaim, maxStrike, '')",
+      "ok": true,
+      "to": "0x850764659b7103ad86815b10bf1e597623b52040",
+      "args": [
+        1,
+        25000000000034488518,
+        25000000000034488518,
+        235447371,
+        2373333567,
+        192
+      ]
+    },
+    {
+      "name": "2026-11-30: focal status 1, ExecutionSuccess, Exercised(base=e)",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: lens quote == execution (calldata minClaim == claim, maxStrike == strike, exact)",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: FloorSettled(1, e, 0) on the focal tx",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30 focal: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-30 focal: balanceOf deltas == Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-30: Safe receives e ANT and pays strike - claim USDG",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: hook A phase stays KnockedOut after the focal tx",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: exactly one tx labelled control.claimTwinB",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-30: control = Safe -> twin B claim(1)",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30 control: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-30 control: balanceOf deltas == Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-30: control pays the same cash and 0 ANT",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: control and focal share the same parent block",
+      "ok": true,
+      "note": "sibling branches from one snapshot"
+    },
+    {
+      "name": "2026-11-30: exactly one tx labelled control.claimHookA",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-30: claim() on hook A forfeits the floor: FloorSettled(1, 0, e)",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: exactly one tx labelled fail.maxStrikeOneAtomLow",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-30: failing tx: same call with maxStrike - 1, status 0, no logs, inner revert StrikeAboveMax()",
+      "ok": true,
+      "inner": "0x45ee963b"
+    },
+    {
+      "name": "2026-11-30: failing tx leaves balances/claims/phases unchanged",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: failing tx: top-level revert; prestate diff empty or only balance/nonce",
+      "ok": true,
+      "diff": {}
+    },
+    {
+      "name": "2026-11-30: exactly one tx labelled fail.redeemWhileFloorPending",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-30: writer A redeem before expiry reverts FloorPending(), no logs, state unchanged",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: exactly one tx labelled focalBranch.claimTwinB",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-11-30 focalBranch.claimTwinB: balanceOf deltas == Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-11-30: twin B claim in the focal branch pays the same",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: proof numbers equal the claim",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: rational branch is the focal one (mark above strike)",
+      "ok": true
+    },
+    {
+      "name": "2026-11-30: lifecycle (final branch): every balanceOf change == Transfer logs, sums 0, supply unchanged",
+      "ok": true,
+      "sums": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "2026-11-30: lifecycle Transfer-log count equals the claim",
+      "ok": true,
+      "mine": 176,
+      "claimed": 176
+    },
+    {
+      "name": "2026-11-30: holder A/B and writer A/B vs plain recomputed from balances == claim",
+      "ok": true,
+      "mine": [
+        "471.073641",
+        "215.543012",
+        "-474.269228",
+        "-218.738598"
+      ],
+      "claimed": [
+        "471.073641",
+        "215.543012",
+        "-474.269228",
+        "-218.738598"
+      ]
+    },
+    {
+      "name": "2026-11-30: writer A - writer B == -(holder A - holder B)",
+      "ok": true,
+      "diff": "0.000000"
+    },
+    {
+      "name": "2026-12-01: hook A/B addresses equal the claimed ones",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: floorBps A=2500, B=0 read on the fork",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: hook runtime keccak equals the claimed run",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: fork code of 0x8366a39cc670b4001a1121b8f6a443a643e40951 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: fork code of 0xf3334192d15450cdd385c8b70e03f9a6bd9e673b equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: fork code of 0xbbb6c29bcc3a1028a2b54310df73f4f7a3bcb373 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: fork code of 0x5fc5360d0400a0fd4f2af552add042d716f1d168 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: fork code of 0x75ae79fd767a7cc410ab4eed13f8d3498e878d6a equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: the only anvil state write is anvil_dealERC20 on ANT/USDG (no impersonation, no setStorage/setCode)",
+      "ok": true,
+      "methods": [
+        "anvil_dealERC20"
+      ]
+    },
+    {
+      "name": "2026-12-01: every tx is sent by a local mnemonic account",
+      "ok": true,
+      "outside": []
+    },
+    {
+      "name": "2026-12-01: every tx carries the local chain id 31337",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: KnockedOut emitted on both hooks only in the capSwap path swap",
+      "ok": true,
+      "ko": [
+        [
+          "path.21.capSwap.A",
+          "0x600b4824e2145e31f8710da3c82f40f44b422040"
+        ],
+        [
+          "path.21.capSwap.B",
+          "0xb7a0a86626237b5e010f7257d1b78fc3abb02040"
+        ]
+      ]
+    },
+    {
+      "name": "2026-12-01: knock-out mark is the first real Swap after the bid beyond the cap (own archive scan)",
+      "ok": true,
+      "scan": {
+        "block": 127574088,
+        "logIndex": 7,
+        "tick": 229023,
+        "tx": "0x7f1365832f557f734caa5ada550530e16fa7596f241d2d547b192c2f2a861570",
+        "utc": "2026-12-01T19:11:22+00:00"
+      },
+      "claimed": [
+        127574088,
+        7,
+        229023
+      ]
+    },
+    {
+      "name": "2026-12-01: outcome implied by the real swap sequence == claimed outcome",
+      "ok": true,
+      "implied": "knockOut",
+      "claimed": "knockOut"
+    },
+    {
+      "name": "2026-12-01: exactly one tx labelled safe.bids",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-12-01: one Sold event per hook in the bid tx",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01 safe.bids: balanceOf deltas == Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-12-01: Safe USDG delta == -(premium A + premium B)",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: premiums equal the claim",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: Safe holds one right on each hook after the bid",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: exactly one tx labelled plain.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-12-01 plain.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-12-01: exactly one tx labelled writerA.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-12-01 writerA.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-12-01: writer A deposit = range base + ceil(base x 2500/10000)",
+      "ok": true,
+      "a_in": 125000000000171581483,
+      "rangeBase": 100000000000137265186
+    },
+    {
+      "name": "2026-12-01: hook A holds the escrow as PoolManager claims",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: local decision mark == real slot0 at the 23:59 block",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: exactly one tx labelled focal.exerciseFloorAfterKnockOut",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-12-01: focal = Safe.execTransaction -> hook A exerciseWithMinBase(1, e, e, minClaim, maxStrike, '')",
+      "ok": true,
+      "to": "0x600b4824e2145e31f8710da3c82f40f44b422040",
+      "args": [
+        1,
+        25000000000034316297,
+        25000000000034316297,
+        266795155,
+        2689322453,
+        192
+      ]
+    },
+    {
+      "name": "2026-12-01: focal status 1, ExecutionSuccess, Exercised(base=e)",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: lens quote == execution (calldata minClaim == claim, maxStrike == strike, exact)",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: FloorSettled(1, e, 0) on the focal tx",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01 focal: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-12-01 focal: balanceOf deltas == Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-12-01: Safe receives e ANT and pays strike - claim USDG",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: hook A phase stays KnockedOut after the focal tx",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: exactly one tx labelled control.claimTwinB",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-12-01: control = Safe -> twin B claim(1)",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01 control: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-12-01 control: balanceOf deltas == Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-12-01: control pays the same cash and 0 ANT",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: control and focal share the same parent block",
+      "ok": true,
+      "note": "sibling branches from one snapshot"
+    },
+    {
+      "name": "2026-12-01: exactly one tx labelled control.claimHookA",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-12-01: claim() on hook A forfeits the floor: FloorSettled(1, 0, e)",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: exactly one tx labelled fail.maxStrikeOneAtomLow",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-12-01: failing tx: same call with maxStrike - 1, status 0, no logs, inner revert StrikeAboveMax()",
+      "ok": true,
+      "inner": "0x45ee963b"
+    },
+    {
+      "name": "2026-12-01: failing tx leaves balances/claims/phases unchanged",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: failing tx: top-level revert; prestate diff empty or only balance/nonce",
+      "ok": true,
+      "diff": {}
+    },
+    {
+      "name": "2026-12-01: exactly one tx labelled fail.redeemWhileFloorPending",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-12-01: writer A redeem before expiry reverts FloorPending(), no logs, state unchanged",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: exactly one tx labelled focalBranch.claimTwinB",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-12-01 focalBranch.claimTwinB: balanceOf deltas == Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-12-01: twin B claim in the focal branch pays the same",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: proof numbers equal the claim",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: rational branch is the focal one (mark above strike)",
+      "ok": true
+    },
+    {
+      "name": "2026-12-01: lifecycle (final branch): every balanceOf change == Transfer logs, sums 0, supply unchanged",
+      "ok": true,
+      "sums": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "2026-12-01: lifecycle Transfer-log count equals the claim",
+      "ok": true,
+      "mine": 176,
+      "claimed": 176
+    },
+    {
+      "name": "2026-12-01: holder A/B and writer A/B vs plain recomputed from balances == claim",
+      "ok": true,
+      "mine": [
+        "274.202282",
+        "244.240703",
+        "-134.781729",
+        "-104.820149"
+      ],
+      "claimed": [
+        "274.202282",
+        "244.240703",
+        "-134.781729",
+        "-104.820149"
+      ]
+    },
+    {
+      "name": "2026-12-01: writer A - writer B == -(holder A - holder B)",
+      "ok": true,
+      "diff": "0.000000"
+    },
+    {
+      "name": "2026-12-02: hook A/B addresses equal the claimed ones",
+      "ok": true
+    },
+    {
+      "name": "2026-12-02: floorBps A=2500, B=0 read on the fork",
+      "ok": true
+    },
+    {
+      "name": "2026-12-02: hook runtime keccak equals the claimed run",
+      "ok": true
+    },
+    {
+      "name": "2026-12-02: fork code of 0x8366a39cc670b4001a1121b8f6a443a643e40951 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-12-02: fork code of 0xf3334192d15450cdd385c8b70e03f9a6bd9e673b equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-12-02: fork code of 0xbbb6c29bcc3a1028a2b54310df73f4f7a3bcb373 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-12-02: fork code of 0x5fc5360d0400a0fd4f2af552add042d716f1d168 equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-12-02: fork code of 0x75ae79fd767a7cc410ab4eed13f8d3498e878d6a equals the archive code at the opening block",
+      "ok": true
+    },
+    {
+      "name": "2026-12-02: the only anvil state write is anvil_dealERC20 on ANT/USDG (no impersonation, no setStorage/setCode)",
+      "ok": true,
+      "methods": [
+        "anvil_dealERC20"
+      ]
+    },
+    {
+      "name": "2026-12-02: every tx is sent by a local mnemonic account",
+      "ok": true,
+      "outside": []
+    },
+    {
+      "name": "2026-12-02: every tx carries the local chain id 31337",
+      "ok": true
+    },
+    {
+      "name": "2026-12-02: no KnockedOut event on a lapse day",
+      "ok": true,
+      "ko": []
+    },
+    {
+      "name": "2026-12-02: outcome implied by the real swap sequence == claimed outcome",
+      "ok": true,
+      "implied": "lapse",
+      "claimed": "lapse"
+    },
+    {
+      "name": "2026-12-02: exactly one tx labelled safe.bids",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-12-02: one Sold event per hook in the bid tx",
+      "ok": true
+    },
+    {
+      "name": "2026-12-02 safe.bids: balanceOf deltas == Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-12-02: Safe USDG delta == -(premium A + premium B)",
+      "ok": true
+    },
+    {
+      "name": "2026-12-02: premiums equal the claim",
+      "ok": true
+    },
+    {
+      "name": "2026-12-02: Safe holds one right on each hook after the bid",
+      "ok": true
+    },
+    {
+      "name": "2026-12-02: exactly one tx labelled plain.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-12-02 plain.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-12-02: exactly one tx labelled writerA.deposit",
+      "ok": true,
+      "n": 1
+    },
+    {
+      "name": "2026-12-02 writerA.deposit: balanceOf deltas == Transfer logs, sum 0, supply unchanged (ANT)",
+      "ok": true,
+      "sumDeltas": 0,
+      "missing": [],
+      "supplyUnchanged": true
+    },
+    {
+      "name": "2026-12-02: writer A deposit = range base + ceil(base x 2500/10000)",
+      "ok": true,
+      "a_in": 125000000000171346913,
+      "rangeBase": 100000000000137077530
+    },
+    {
+      "name": "2026-12-02: hook A holds the escrow as PoolManager claims",
+      "ok": true
+    },
+    {
+      "name": "2026-12-02: local decision mark == real slot0 at the 23:59 block",
+      "ok": true
+    },
+    {
+      "name": "2026-12-02: lifecycle (final branch): every balanceOf change == Transfer logs, sums 0, supply unchanged",
+      "ok": true,
+      "sums": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "2026-12-02: lifecycle Transfer-log count equals the claim",
+      "ok": true,
+      "mine": 167,
+      "claimed": 167
+    },
+    {
+      "name": "2026-12-02: holder A/B and writer A/B vs plain recomputed from balances == claim",
+      "ok": true,
+      "mine": [
+        "-29.168061",
+        "-23.334450",
+        "29.168061",
+        "23.334450"
+      ],
+      "claimed": [
+        "-29.168061",
+        "-23.334450",
+        "29.168061",
+        "23.334450"
+      ]
+    },
+    {
+      "name": "2026-12-02: writer A - writer B == -(holder A - holder B)",
+      "ok": true,
+      "diff": "0.000000"
+    },
+    {
+      "name": "summary outcomes recomputed == claim",
+      "ok": true,
+      "mine": {
+        "lapse": 8,
+        "void": 2,
+        "liveExercise": 1,
+        "knockOut": 2
+      },
+      "claimed": {
+        "lapse": 8,
+        "void": 2,
+        "liveExercise": 1,
+        "knockOut": 2
+      }
+    },
+    {
+      "name": "summary floorMattered recomputed == claim",
+      "ok": true,
+      "mine": [
+        "2026-11-25",
+        "2026-11-30",
+        "2026-12-01"
+      ],
+      "claimed": [
+        "2026-11-25",
+        "2026-11-30",
+        "2026-12-01"
+      ]
+    },
+    {
+      "name": "summary allDays recomputed == claim",
+      "ok": true,
+      "mine": {
+        "holderA": "56.585245",
+        "holderB": "33.918304",
+        "writerA": "-46.106402",
+        "writerB": "-23.439461"
+      },
+      "claimed": {
+        "holderA": "56.585245",
+        "holderB": "33.918304",
+        "writerA": "-46.106402",
+        "writerB": "-23.439461"
+      }
+    },
+    {
+      "name": "summary soldDays recomputed == claim",
+      "ok": true,
+      "mine": {
+        "holderA": "66.873472",
+        "holderB": "40.085269",
+        "writerA": "-54.489384",
+        "writerB": "-27.701181"
+      },
+      "claimed": {
+        "holderA": "66.873472",
+        "holderB": "40.085269",
+        "writerA": "-54.489384",
+        "writerB": "-27.701181"
+      }
+    },
+    {
+      "name": "summary allDaysBp recomputed == claim",
+      "ok": true,
+      "mine": {
+        "holderA": "60.408103",
+        "holderB": "35.737522",
+        "writerA": "-50.497220",
+        "writerB": "-25.826638"
+      },
+      "claimed": {
+        "holderA": "60.408103",
+        "holderB": "35.737522",
+        "writerA": "-50.497220",
+        "writerB": "-25.826638"
+      }
+    },
+    {
+      "name": "rerun on another port: only local block hashes and the anvilPort field differ from the claimed run1",
+      "ok": true
+    }
+  ],
+  "mismatches": [],
+  "days": {
+    "2026-11-20": {
+      "hookRuntimeBytes": 23576,
+      "realSwapImplied": "lapse",
+      "knockOutEvents": [],
+      "rangeEnteredEvents": [],
+      "premium": [
+        25155630,
+        20124504
+      ],
+      "markUSDG": "88.836579",
+      "openUSDG": "94.028378",
+      "strikeUSDG": "95.983321",
+      "markAboveStrike": false,
+      "lifecycleTransferLogs": 166,
+      "holderA": "-25.155630",
+      "holderB": "-20.124504",
+      "writerA": "25.155630",
+      "writerB": "20.124504",
+      "floorDelivered": 0,
+      "outcome": "lapse"
+    },
+    "2026-11-21": {
+      "hookRuntimeBytes": 23576,
+      "realSwapImplied": "lapse",
+      "knockOutEvents": [],
+      "rangeEnteredEvents": [],
+      "premium": [
+        23761926,
+        19009541
+      ],
+      "markUSDG": "90.479627",
+      "openUSDG": "88.823416",
+      "strikeUSDG": "90.665534",
+      "markAboveStrike": false,
+      "lifecycleTransferLogs": 166,
+      "holderA": "-23.761926",
+      "holderB": "-19.009541",
+      "writerA": "23.761926",
+      "writerB": "19.009541",
+      "floorDelivered": 0,
+      "outcome": "lapse"
+    },
+    "2026-11-22": {
+      "hookRuntimeBytes": 23576,
+      "realSwapImplied": "lapse",
+      "knockOutEvents": [],
+      "rangeEnteredEvents": [],
+      "premium": [
+        24217697,
+        19374158
+      ],
+      "markUSDG": "90.450724",
+      "openUSDG": "90.518718",
+      "strikeUSDG": "92.404561",
+      "markAboveStrike": false,
+      "lifecycleTransferLogs": 166,
+      "holderA": "-24.217697",
+      "holderB": "-19.374158",
+      "writerA": "24.217697",
+      "writerB": "19.374158",
+      "floorDelivered": 0,
+      "outcome": "lapse"
+    },
+    "2026-11-23": {
+      "hookRuntimeBytes": 23576,
+      "realSwapImplied": "void",
+      "knockOutEvents": [],
+      "rangeEnteredEvents": [
+        [
+          "path.02.entrySwap.A",
+          "0x7c65220901656eb3842f8f9bdf96566b11652040"
+        ],
+        [
+          "path.02.entrySwap.B",
+          "0x1089f97eab1df929c304f3357618f373d0e92040"
+        ]
+      ],
+      "entrySwap": {
+        "block": 121029245,
+        "logIndex": 14,
+        "tick": 231059,
+        "tx": "0x202e23683f11a26fcfa384b3fb41a1ec95860ccb4fcc39d0eba0e0f1d80d3a78",
+        "utc": "2026-11-23T01:07:23+00:00",
+        "ticksInsideStrike": 1
+      },
+      "premium": [
+        0,
+        0
+      ],
+      "markUSDG": "87.066595",
+      "openUSDG": "90.490205",
+      "strikeUSDG": "92.404561",
+      "markAboveStrike": false,
+      "lifecycleTransferLogs": 171,
+      "holderA": "0.000000",
+      "holderB": "0.000000",
+      "writerA": "0.000000",
+      "writerB": "0.000000",
+      "floorDelivered": 0,
+      "outcome": "void"
+    },
+    "2026-11-24": {
+      "hookRuntimeBytes": 23576,
+      "realSwapImplied": "lapse",
+      "knockOutEvents": [],
+      "rangeEnteredEvents": [],
+      "premium": [
+        23291432,
+        18633146
+      ],
+      "markUSDG": "80.589501",
+      "openUSDG": "87.096550",
+      "strikeUSDG": "88.870325",
+      "markAboveStrike": false,
+      "lifecycleTransferLogs": 166,
+      "holderA": "-23.291432",
+      "holderB": "-18.633146",
+      "writerA": "23.291432",
+      "writerB": "18.633146",
+      "floorDelivered": 0,
+      "outcome": "lapse"
+    },
+    "2026-11-25": {
+      "hookRuntimeBytes": 23576,
+      "realSwapImplied": "liveExercise",
+      "knockOutEvents": [],
+      "rangeEnteredEvents": [],
+      "premium": [
+        21543830,
+        17235065
+      ],
+      "markUSDG": "84.318282",
+      "openUSDG": "80.569538",
+      "strikeUSDG": "82.202210",
+      "markAboveStrike": true,
+      "live": {
+        "stockA": 72821199698803633024,
+        "stockB": 47821199698768946569,
+        "floor": 25000000000034686455,
+        "txA": "0x49f3f54c6978073ae44b30d3f7e9250432d4ff25204cd0a6fe4a8b6e9d442e17",
+        "txB": "0xe8340029fbdab471ed3ba4a5c9efe6b97046afb78725a67cccf4788905d69b32"
+      },
+      "lifecycleTransferLogs": 171,
+      "holderA": "187.407325",
+      "holderB": "138.814292",
+      "writerA": "-187.407325",
+      "writerB": "-138.814292",
+      "floorDelivered": 25000000000034686455,
+      "outcome": "liveExercise"
+    },
+    "2026-11-26": {
+      "hookRuntimeBytes": 23576,
+      "realSwapImplied": "lapse",
+      "knockOutEvents": [],
+      "rangeEnteredEvents": [],
+      "premium": [
+        22557942,
+        18046353
+      ],
+      "markUSDG": "83.138608",
+      "openUSDG": "84.287835",
+      "strikeUSDG": "86.071633",
+      "markAboveStrike": false,
+      "lifecycleTransferLogs": 166,
+      "holderA": "-22.557942",
+      "holderB": "-18.046353",
+      "writerA": "22.557942",
+      "writerB": "18.046353",
+      "floorDelivered": 0,
+      "outcome": "lapse"
+    },
+    "2026-11-27": {
+      "hookRuntimeBytes": 23576,
+      "realSwapImplied": "void",
+      "knockOutEvents": [],
+      "rangeEnteredEvents": [
+        [
+          "path.02.entrySwap.A",
+          "0x889fcac660c49e6d6a5ae12376208af86fd12040"
+        ],
+        [
+          "path.02.entrySwap.B",
+          "0x94895fbc93a9efa8bab84dbcad3d81d138fb2040"
+        ]
+      ],
+      "entrySwap": {
+        "block": 123890934,
+        "logIndex": 40,
+        "tick": 231907,
+        "tx": "0x9f62d983aeac9f9a17018c4a0498c11dcbf091cc2a4126282e8019586d86fbc0",
+        "utc": "2026-11-27T01:27:55+00:00",
+        "ticksInsideStrike": 3
+      },
+      "premium": [
+        0,
+        0
+      ],
+      "markUSDG": "91.128513",
+      "openUSDG": "83.160740",
+      "strikeUSDG": "84.875085",
+      "markAboveStrike": true,
+      "lifecycleTransferLogs": 177,
+      "holderA": "0.000000",
+      "holderB": "0.000000",
+      "writerA": "0.000000",
+      "writerB": "0.000000",
+      "floorDelivered": 0,
+      "outcome": "void"
+    },
+    "2026-11-28": {
+      "hookRuntimeBytes": 23576,
+      "realSwapImplied": "lapse",
+      "knockOutEvents": [],
+      "rangeEnteredEvents": [],
+      "premium": [
+        24387807,
+        19510245
+      ],
+      "markUSDG": "91.719330",
+      "openUSDG": "91.128460",
+      "strikeUSDG": "93.053630",
+      "markAboveStrike": false,
+      "lifecycleTransferLogs": 166,
+      "holderA": "-24.387807",
+      "holderB": "-19.510245",
+      "writerA": "24.387807",
+      "writerB": "19.510245",
+      "floorDelivered": 0,
+      "outcome": "lapse"
+    },
+    "2026-11-29": {
+      "hookRuntimeBytes": 23576,
+      "realSwapImplied": "lapse",
+      "knockOutEvents": [],
+      "rangeEnteredEvents": [],
+      "premium": [
+        24534566,
+        19627653
+      ],
+      "markUSDG": "93.082942",
+      "openUSDG": "91.719330",
+      "strikeUSDG": "93.613602",
+      "markAboveStrike": false,
+      "lifecycleTransferLogs": 166,
+      "holderA": "-24.534566",
+      "holderB": "-19.627653",
+      "writerA": "24.534566",
+      "writerB": "19.627653",
+      "floorDelivered": 0,
+      "outcome": "lapse"
+    },
+    "2026-11-30": {
+      "hookRuntimeBytes": 23576,
+      "realSwapImplied": "knockOut",
+      "knockOutEvents": [
+        [
+          "path.16.capSwap.A",
+          "0x850764659b7103ad86815b10bf1e597623b52040"
+        ],
+        [
+          "path.16.capSwap.B",
+          "0x5b9332c2906b122862f46e4283f3df2f46c52040"
+        ]
+      ],
+      "rangeEnteredEvents": [],
+      "knockOut": {
+        "realBlock": 126591197,
+        "realLogIndex": 154,
+        "realTx": "0x00792ed56a80a7fa3b97d45d065f0e211ccb2951dd0e37e461d1f411f75b2ec2",
+        "realUtc": "2026-11-30T14:35:39+00:00",
+        "localTxHookA": "0x7dba94eb4bcf9cd76a4b360b7d7c7eadc865025b2da89fbc1fff6cd54c10b83b",
+        "localGasHookA": 423915
+      },
+      "premium": [
+        24880448,
+        19904359
+      ],
+      "markUSDG": "105.353611",
+      "openUSDG": "92.993808",
+      "strikeUSDG": "94.933343",
+      "markAboveStrike": true,
+      "failTxPrestateDiff": "empty ({} from anvil)",
+      "proof": {
+        "focalTx": "0x1d8ae5fc162f27812a64ec1232aca69a6135760b9ed41ba4cb55ee004216543e",
+        "focalGas": 300926,
+        "stock": 25000000000034488518,
+        "strike": 2373333567,
+        "claim": 235447371,
+        "controlTx": "0xbacfeddb9274ae8ff89dd8ee7fcd9ce5e47a6f464761c0bfc7d151c5cf0004a6",
+        "failTx": "0x5a6e0bc88019531df3d3ab6b4b8630b0891eeb64c0303a391f12551baff30a55",
+        "pendingRedeemTx": "0x92265edf415b6ac23acaa0fbc794b3876b1b6c19585f87f5e82aa99d5c46a496",
+        "holderAminusBAtMark": "260.506718",
+        "afterPremiums": "255.530629"
+      },
+      "lifecycleTransferLogs": 176,
+      "holderA": "471.073641",
+      "holderB": "215.543012",
+      "writerA": "-474.269228",
+      "writerB": "-218.738598",
+      "floorDelivered": 25000000000034488518,
+      "outcome": "knockOut"
+    },
+    "2026-12-01": {
+      "hookRuntimeBytes": 23576,
+      "realSwapImplied": "knockOut",
+      "knockOutEvents": [
+        [
+          "path.21.capSwap.A",
+          "0x600b4824e2145e31f8710da3c82f40f44b422040"
+        ],
+        [
+          "path.21.capSwap.B",
+          "0xb7a0a86626237b5e010f7257d1b78fc3abb02040"
+        ]
+      ],
+      "rangeEnteredEvents": [],
+      "knockOut": {
+        "realBlock": 127574088,
+        "realLogIndex": 7,
+        "realTx": "0x7f1365832f557f734caa5ada550530e16fa7596f241d2d547b192c2f2a861570",
+        "realUtc": "2026-12-01T19:11:22+00:00",
+        "localTxHookA": "0x6572bf2ab1f87b62b510c4788738090012522722163b5aab8067f67326836de1",
+        "localGasHookA": 407221
+      },
+      "premium": [
+        28193065,
+        22554452
+      ],
+      "markUSDG": "108.996906",
+      "openUSDG": "105.399787",
+      "strikeUSDG": "107.572898",
+      "markAboveStrike": true,
+      "failTxPrestateDiff": "empty ({} from anvil)",
+      "proof": {
+        "focalTx": "0x6cb7be59537848ceccfc44285fefb2e59765aa5b374f99d1b68f6afed6926b4f",
+        "focalGas": 287246,
+        "stock": 25000000000034316297,
+        "strike": 2689322453,
+        "claim": 266795155,
+        "controlTx": "0x89159fb344de5381eaa7730cc314ff691043af4cd578eb3b2911a9e3de31d2d5",
+        "failTx": "0xe04e49142076d7219823c9ece5530b787b3d2a053356feca5d2b9b525e94b606",
+        "pendingRedeemTx": "0xae0a0c34e5e203da3eddcae07db1c1232e86ab01910edd8dd4fd54ecc3ea4da0",
+        "holderAminusBAtMark": "35.600192",
+        "afterPremiums": "29.961579"
+      },
+      "lifecycleTransferLogs": 176,
+      "holderA": "274.202282",
+      "holderB": "244.240703",
+      "writerA": "-134.781729",
+      "writerB": "-104.820149",
+      "floorDelivered": 25000000000034316297,
+      "outcome": "knockOut"
+    },
+    "2026-12-02": {
+      "hookRuntimeBytes": 23576,
+      "realSwapImplied": "lapse",
+      "knockOutEvents": [],
+      "rangeEnteredEvents": [],
+      "premium": [
+        29168061,
+        23334450
+      ],
+      "markUSDG": "110.626659",
+      "openUSDG": "109.077282",
+      "strikeUSDG": "111.293075",
+      "markAboveStrike": false,
+      "lifecycleTransferLogs": 167,
+      "holderA": "-29.168061",
+      "holderB": "-23.334450",
+      "writerA": "29.168061",
+      "writerB": "23.334450",
+      "floorDelivered": 0,
+      "outcome": "lapse"
+    }
+  },
+  "numbers": {
+    "official": {
+      "contracts": {
+        "PoolManager": {
+          "address": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "runtimeBytes": 24009,
+          "codeKeccak": "0xbd3881180b547f5fe817545743cfb4343e96b1bc6640dcd70c106b0066e95626"
+        },
+        "StateView": {
+          "address": "0xf3334192d15450cdd385c8b70e03f9a6bd9e673b",
+          "runtimeBytes": 3531,
+          "codeKeccak": "0x7d9c591e0956fd89d98feb4ffcfe8bf1f7a62bd485edd979fa21d104b49878a6"
+        },
+        "UniswapV3Factory": {
+          "address": "0x1f7d7550b1b028f7571e69a784071f0205fd2efa",
+          "runtimeBytes": 24535,
+          "codeKeccak": "0xec72b1abd1f2faee020cfea9c646bd8994f9fb389054f6e574f103a895091739"
+        },
+        "USDG": {
+          "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "runtimeBytes": 170,
+          "codeKeccak": "0x864cc9ad53b338b82da1f7cab85ab0b3d5c8861acb422b6fec63cf36234f36a6"
+        },
+        "ANT": {
+          "address": "0xbbb6c29bcc3a1028a2b54310df73f4f7a3bcb373",
+          "runtimeBytes": 283,
+          "codeKeccak": "0x6c1fdd40002dcb440c7fff6a84171404d279ccb057803b65826f7546acd65630"
+        },
+        "pool": {
+          "address": "0x75ae79fd767a7cc410ab4eed13f8d3498e878d6a",
+          "runtimeBytes": 22142,
+          "codeKeccak": "0x9532c74a6356020037e79419d54e1f8074ac25be382433b06aead43090a6217a"
+        },
+        "SafeL2": {
+          "address": "0x29fcb43b46531bca003ddc8fcb67ffe91900c762",
+          "runtimeBytes": 24421,
+          "codeKeccak": "0xb1f926978a0f44a2c0ec8fe822418ae969bd8c3f18d61e5103100339894f81ff"
+        },
+        "SafeProxyFactory": {
+          "address": "0x4e1dcf7ad4e460cfd30791ccc4f9c8a4f820ec67",
+          "runtimeBytes": 3054,
+          "codeKeccak": "0x50c3cdc4074750a7a974204a716c999edd37482f907608d960b2b025ee0b3317"
+        },
+        "MultiSendCallOnly": {
+          "address": "0x9641d764fc13c8b624c04430c7356c1c7c8102e2",
+          "runtimeBytes": 410,
+          "codeKeccak": "0xecd5bd14a08c5d2122379900b2f272bdf107a7e92423c10dd5fe3254386c9939"
+        }
+      },
+      "decimals": {
+        "ANT": 18,
+        "USDG": 6
+      },
+      "names": {
+        "ANT": [
+          "ANT",
+          "Anthropic, PBC Class A Common Stock \u2022 Robinhood Token"
+        ],
+        "USDG": [
+          "USDG",
+          "Global Dollar"
+        ]
+      },
+      "proxySlots": {
+        "ANT": {
+          "impl": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "beacon": "0x000000000000000000000000e10b6f6b275de231345c20d14ab812db62151b00",
+          "codeKeccak": "0x6c1fdd40002dcb440c7fff6a84171404d279ccb057803b65826f7546acd65630"
+        },
+        "NVDA": {
+          "impl": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "beacon": "0x000000000000000000000000e10b6f6b275de231345c20d14ab812db62151b00",
+          "codeKeccak": "0x6c1fdd40002dcb440c7fff6a84171404d279ccb057803b65826f7546acd65630"
+        }
+      },
+      "sources": [
+        "developers.uniswap.org/deployments.json records chainId 4663",
+        "docs.robinhood.com/chain/contracts (USDG)",
+        "api.robinhood.com/rhj/assets: ANT -> 0xbbb6c29bcc3a1028a2b54310df73f4f7a3bcb373, 18 decimals"
+      ]
+    },
+    "daysHighAbove714": [
+      "2026-11-27",
+      "2026-11-30",
+      "2026-12-01"
+    ],
+    "summaryRecomputed": {
+      "outcomes": {
+        "lapse": 8,
+        "void": 2,
+        "liveExercise": 1,
+        "knockOut": 2
+      },
+      "floorMattered": [
+        "2026-11-25",
+        "2026-11-30",
+        "2026-12-01"
+      ],
+      "allDays": {
+        "holderA": "56.585245",
+        "holderB": "33.918304",
+        "writerA": "-46.106402",
+        "writerB": "-23.439461"
+      },
+      "soldDays": {
+        "holderA": "66.873472",
+        "holderB": "40.085269",
+        "writerA": "-54.489384",
+        "writerB": "-27.701181"
+      },
+      "allDaysBp": {
+        "holderA": "60.408103",
+        "holderB": "35.737522",
+        "writerA": "-50.497220",
+        "writerB": "-25.826638"
+      }
+    },
+    "meansFromRoundedRows": {
+      "holderA": "56.585245"
+    },
+    "rerunVsClaimed": {
+      "2026-11-20.json": {
+        "localBlockHashDiffs": 105,
+        "anvilPortDiffs": 0,
+        "other": []
+      },
+      "2026-11-21.json": {
+        "localBlockHashDiffs": 105,
+        "anvilPortDiffs": 0,
+        "other": []
+      },
+      "2026-11-22.json": {
+        "localBlockHashDiffs": 105,
+        "anvilPortDiffs": 0,
+        "other": []
+      },
+      "2026-11-23.json": {
+        "localBlockHashDiffs": 106,
+        "anvilPortDiffs": 0,
+        "other": []
+      },
+      "2026-11-24.json": {
+        "localBlockHashDiffs": 105,
+        "anvilPortDiffs": 0,
+        "other": []
+      },
+      "2026-11-25.json": {
+        "localBlockHashDiffs": 105,
+        "anvilPortDiffs": 0,
+        "other": []
+      },
+      "2026-11-26.json": {
+        "localBlockHashDiffs": 105,
+        "anvilPortDiffs": 0,
+        "other": []
+      },
+      "2026-11-27.json": {
+        "localBlockHashDiffs": 109,
+        "anvilPortDiffs": 0,
+        "other": []
+      },
+      "2026-11-28.json": {
+        "localBlockHashDiffs": 105,
+        "anvilPortDiffs": 0,
+        "other": []
+      },
+      "2026-11-29.json": {
+        "localBlockHashDiffs": 105,
+        "anvilPortDiffs": 0,
+        "other": []
+      },
+      "2026-11-30.json": {
+        "localBlockHashDiffs": 123,
+        "anvilPortDiffs": 0,
+        "other": []
+      },
+      "2026-12-01.json": {
+        "localBlockHashDiffs": 123,
+        "anvilPortDiffs": 0,
+        "other": []
+      },
+      "2026-12-02.json": {
+        "localBlockHashDiffs": 105,
+        "anvilPortDiffs": 0,
+        "other": []
+      },
+      "fork.json": {
+        "localBlockHashDiffs": 0,
+        "anvilPortDiffs": 13,
+        "other": []
+      },
+      "sample.json": {
+        "localBlockHashDiffs": 0,
+        "anvilPortDiffs": 0,
+        "other": []
+      },
+      "summary.json": {
+        "localBlockHashDiffs": 0,
+        "anvilPortDiffs": 0,
+        "other": []
+      }
+    },
+    "archiveHead": 129349928
+  },
+  "summary": {
+    "checks": 514,
+    "failed": 0
+  }
+}
