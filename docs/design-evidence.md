@@ -265,6 +265,15 @@ corresponding RangeCall field test is a funded bid with an explicit minimum deli
 
 ## Could the LP just keep more quote?
 
+For a 1,000 USDC position, we tried every allowed fixed share of earned fees against two stated
+decisions. A fully funded writer needed to recover payouts, carry and gas on average. An LP
+concerned with downside needed its worst three days in each fortnight to average at least as much
+wealth as ordinary liquidity with 3.414368% kept in cash. In the first fortnight the writer needed
+62.15%–65.28% of fees, above the contract's 50% cap. In the second it needed 27.19%–28.55%, while
+the LP could give up only 0.24%–0.25%. No permitted fee share met both criteria in either
+fortnight. The LP comparison excludes each portfolio's own gas. Different LP
+preferences or costs could change its decision. [28-day fee-share calculation](../research/floorrange-share/README.md).
+
 A plain LP can also buy a put. Below the floor, its v4 range holds a maximum BASE quantity known
 at entry. A put on that exact quantity and strike, exercisable at the same exit, matches the
 gross downside protection. FloorRange's practical difference is the LP's ability to deliver its
