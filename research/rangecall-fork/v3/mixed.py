@@ -60,3 +60,24 @@ def state(core, safe, wallet, hook):
             PERMIT2, "allowance(address,address,address)", safe.address, core.USDC, ROUTER
         ),
     )
+
+
+def verify_open(demo, sample, tx):
+    item = sample["seriesOpen"]
+    deposit = sample["sellerProof"]["writer.deposit"]
+    assert item["blockHash"] == deposit["parentHash"] and item["block"] + 1 == deposit["block"]
+    assert int(tx["value"], 16) == 0 and tx["to"].lower() == sample["hook"].lower()
+    assert tx["signer"].lower() not in {sample["owner"].lower(), deposit["signer"].lower()}
+    signature = "openSeries(int24,int24,uint40,uint40,uint40,uint16,uint128)"
+    topic = demo.cast(
+        "keccak", "SeriesOpened(uint256,address,int24,int24,uint40,uint40,uint40,uint16,uint128)"
+    )
+    (opened,) = item["receipt"]["logs"]
+    assert opened["address"].lower() == sample["hook"].lower() and opened["topics"][0] == topic
+    assert [int(t, 16) for t in opened["topics"][1:]] == [1, int(tx["signer"], 16)]
+    args = demo.words(opened["data"])
+    assert tx["input"] == demo.calldata(signature, *args)
+    lower, upper, start, end, expiry, bps, max_base = args
+    assert (lower, upper, bps, max_base) == (200840, 201330, 134, 2 * 10**18)
+    assert end == start + 3600 and expiry == start + 82800
+    assert sample["bid"]["timestamp"] == start + 3551

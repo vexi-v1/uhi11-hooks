@@ -185,6 +185,7 @@ class VenueStudy:
             return item
 
         seller_proof = {k: capture(k) for k in ("writer.deposit", "plain.deposit")}
+        opening = capture("series.open") if self.hybrid and self.reserve_bps == 134 else None
 
         def observed(label, receipt, name, prev, expected_weth, expected_usdc, right):
             addr = safe.address
@@ -351,6 +352,7 @@ class VenueStudy:
         )
         return dict(
             **({"mixedRoutes": routes, "preBidState": start_state} if routes else {}),
+            **({"seriesOpen": opening} if opening else {}),
             chainId=31337,
             anchor=anchors["close"],
             sellerProof=seller_proof,
@@ -617,6 +619,19 @@ def verify(sample):
         print(
             f"1-gwei interval {floor1:.6f} to {ceiling1:.6f} USDC; executable reserve-bps choices at the fixed second {grid}"
         )
+        if sample["premium"] == 24_484_533:
+            opening = sample["seriesOpen"]
+            mixed.verify_open(d, sample, envelope(opening))
+            units = opening["gasUsed"]
+            for regime, low, high, bill in (
+                ("1 gwei", floor1, ceiling1, D(units) * mark / 10**9),
+                ("Opening P50", floor50, ceiling50, median("open", units)),
+            ):
+                print(
+                    f"{regime}: buyer ceiling {high:.6f}, writer floor {low:.6f}, "
+                    f"two-party surplus {high - low:.6f}, opening bill {bill:.6f}, "
+                    f"remaining {high - low - bill:.6f} USDC"
+                )
     print(
         "Verified signed Safe bid, ordinary full spot and RangeCall plus top-up, both seller exits, and buyer gas costs."
     )

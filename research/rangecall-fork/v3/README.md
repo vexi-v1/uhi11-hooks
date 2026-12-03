@@ -11,6 +11,18 @@ The cheapest way to buy 0.75 WETH outright was Ethereum v3 at 500 ppm (1,377.076
 
 At the higher premium the bid, mixed close and direct full purchase used 324,123, 569,831 and 179,725 gas. The ordinary LP received no fee from the competing full purchase on v3. The independent twin earned the option holder's top-up fee. At 1 gwei the covered writer needed 23.437366 USDC and the buyer could pay 23.525328 USDC. All allowed integer reserve settings at the fixed auction second missed this interval. The adjacent premiums were 23.415512 and 23.593682 USDC. [Original mixed receipts](hybrid-original.json) · [Repriced mixed receipts](hybrid-repriced.json)
 
+## Can this lot pay for opening its own auction?
+
+The curator signed a separate `openSeries` transaction consuming **147,834 gas**. Its block immediately precedes the writer’s deposit in the 134 bps mixed run. An ordinary LP and a spot buyer need no series. This single-writer lot pays no opening fee to the curator. An independent sponsor therefore spends **0.271167 USDC** at 1 gwei and the common closing mark, or **0.134556 USDC** using the historical opening block’s 0.514215617 gwei and 1,770.035495 USDC/WETH. The sponsor leaves the two parties’ payoffs above unchanged. [Signed opening and both branches](hybrid-repriced.json) · [Historical fees](../fees/README.md)
+
+| Ordinary alternative | Buyer ceiling less writer floor, 1 gwei | After paying curator | Two-party room, historical P50 | After paying curator |
+| --- | ---: | ---: | ---: | ---: |
+| Best direct venue for each leg | 0.087963 | **−0.183204** | 0.861049 | **+0.726493** |
+| Matched v4, buyer swaps first | 1.434506 | +1.163339 | 2.196144 | +2.061589 |
+| Matched v4, LP withdraws first | 1.935107 | +1.663940 | 2.699008 | +2.564453 |
+
+All figures are USDC for one lot and assume existing approvals. At 1 gwei **no premium can cover all three parties** in the mixed comparison if the measured fills, closing mark and gas units stay fixed. Changing only the premium transfers USDC between buyer and writer. At historical P50, if the writer covers the opening bill, both can gain at premiums strictly between **23.650478** and **24.376971** (rounded). The executed 24.484533 still exceeds the buyer’s ceiling. Both equal-depth orderings at that premium can cover the opening bill even if one party pays it in full. Another bidding second can change eligibility, inclusion fees, gas and execution. The continuous bounds are an accounting sensitivity on the signed path. [Both signed equal-depth orderings](../joint/repriced.json)
+
 ## Using v3 for both legs
 
 **On this November 15 fork, the 24.484533 USDC premium lost to direct v3 spot after gas.** A Safe that held 2,000 USDC until close spent **1,377.076157 USDC** for 0.75 WETH. The other branch paid the premium, exercised for 0.683634796190046459 WETH and bought the remaining 0.066365203809953541 WETH in that transaction, spending **1,376.757241 USDC** across bid and close. Its 0.318916 USDC token saving became a **0.999204 USDC loss at 1 gwei** or a **0.140935 USDC loss** at historical median inclusion fees. The original 3.760085 premium still saved the buyer 19.725314 USDC at 1 gwei, while the writer gave up 19.677281 USDC against the ordinary LP. [Repriced signed branches](repriced.json) · [Original signed branches](original.json)

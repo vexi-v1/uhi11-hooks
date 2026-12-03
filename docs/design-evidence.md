@@ -239,6 +239,13 @@ or 0.107562 more at the historical median fees. At the original premium the buye
 The equal-depth v4 control isolates the hook, and the outside venues test a buyer's choice.
 [Six pool quotes and signed purchases on the private fork](../research/rangecall-fork/v3/README.md).
 
+Opening that series also cost the curator 147,834 gas. At 1 gwei, the six-pool buyer's maximum
+premium exceeded the writer's minimum by only 0.087963 USDC. Opening cost 0.271167 USDC, leaving
+a **0.183204 USDC shortfall** however the parties split that bill. At historical median fees,
+0.726493 USDC remained to split. If the writer covered opening, its minimum was 23.650478 USDC
+and the buyer's maximum was 24.376971. The actual 24.484533 USDC premium exceeded that ceiling.
+[Opening transaction and fee assumptions](../research/rangecall-fork/v3/README.md).
+
 We kept the 134 bp reserve as an experiment. Excluding the date used to fit it, a 0.75 WETH
 buyer accepting all offers lost **22.958104 USDC per offer** at 134 bps versus **1.044422 USDC**
 at 20 bps. Twenty-four of the 27 rights lapsed. With the fitted Safe's 24.484533 USDC bid limit,
@@ -252,6 +259,14 @@ more per offer** than late spot before gas. On 25 dates both strategies bought t
 at the same time. Only the two physical exercises changed the spot order size. The quotes
 improved the modeled buyer outcome by just 0.039599 USDC per offer. These are archived contract
 quotes for this order size. [All 140 quotes and the 27-day cost comparison](../research/rangecall-reserve/finite/README.md).
+
+**Keep the original 200-tick opening distance.** We tried 100 ticks to give a 0.75 WETH buyer
+more opportunities for delivery. Across the two fortnights, including the filmed date, lapses
+fell from 24 to 20. Both distances still produced only three physical deliveries, one in full.
+The closer range sold more WETH into the market before exercise, leaving **1.656742 WETH** for
+buyers across all offers versus **2.065480 WETH** under the original terms. Three offers also
+lost bid eligibility. Each writer was compared with a plain LP at its own identical ticks and
+liquidity. [Preselected distances, ordinary LP balances and daily outcomes](../research/rangecall-distance/README.md).
 
 In the **100 BASE offline trade**, we executed the
 spot buyer and ordinary LP together on one hookless pool, reversing their transaction order in a
