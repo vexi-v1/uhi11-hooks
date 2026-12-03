@@ -4,8 +4,8 @@ This note goes with the RangeCall prototype (`RESULT.md` in this folder). It ans
 the prototype's: **can a Uniswap v4 hook make passive liquidity providers better off, so that more capital is
 willing to sit in a pool?** We spent most of the hookathon measuring that question on real pools. The short
 answer is no, not with any in-pool mechanism we could test, and we say so plainly. One pre-registered test did
-pass, and it points at pool selection rather than at a mechanism (see "The one test that passed"). RangeCall is
-submitted as a working, well-tested primitive, not as an answer to that question.
+pass, and it points at pool selection rather than at a mechanism (see "The one test that passed"). The RangeCall prototype takes a different starting point: an LP can sell a right over the inventory
+it has already committed to its range.
 
 ## How we measured
 

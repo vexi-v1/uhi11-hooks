@@ -20,13 +20,13 @@ mechanisms that failed, and what RangeCall does and does not claim.
 
 | Hook | Tests | Hook permissions | Runtime size |
 | --- | ---: | --- | ---: |
-| RangeCall | 291 passing | `beforeInitialize`, `afterSwap` (0x2040) | 24,416 B |
+| RangeCall | 300 passing | `beforeInitialize`, `afterSwap` (0x2040) | 24,495 B |
 | FloorRange | 230 passing | `beforeInitialize`, `afterSwap` (0x2040) | 23,772 B |
 
 Both run against the real `PoolManager`, in both token orders, with a static fee, no return-delta permission,
 no owner and no price oracle.
 
-The full suite has 530 tests, including three shared fixture tests and six V4Quoter integration tests.
+The full suite has 539 tests, including three shared fixture tests and six V4Quoter integration tests.
 The latter compare exact-input and exact-output quotes to executed swaps in both directions and token
 orders. They also exercise the swap that closes a RangeCall series at its cap.
 
@@ -39,6 +39,12 @@ writer redemption and an equally funded plain LP withdrawal against mined local 
 ```sh
 python3 demo/rangecall/run.py
 ```
+
+The buyer receives 100 BASE for 97.1666 QUOTE in the highlighted transaction. With the 6.1111 QUOTE
+premium already paid, total cost is 103.2777. Buying the same 100 BASE in the control pool costs
+104.1114 including the swap fee and price impact. Gas can reverse this difference. At 3,000 QUOTE per native token, the measured break-even on the complete purchase is
+0.4565 gwei. A holder who already owns the right also has a second alternative: take the cash claim and buy on spot. That route uses
+two transactions and costs 99.2580 QUOTE after the cash claim. See the receipts for the gas of each path.
 
 [Four-minute presentation guide](docs/finalist-demo.md) ·
 [RangeCall receipt and checks](demo/rangecall/README.md) ·
@@ -55,6 +61,8 @@ local EVM tests, run the following command after initializing the submodules:
 python3 scripts/compare_scenarios.py --downside-weight 0.05
 ```
 
+RangeCall buyers can [find the first affordable auction second](docs/rangecall/BID-WINDOW.md) for a
+signed maximum premium. The read-only tool uses a pinned fork and the actual hook quote.
 RangeCall holders can [preview exercise and prepare a transaction](docs/rangecall/RESULT.md#preparing-an-exercise-from-a-wallet).
 FloorRange LPs can [preview wallet proceeds](src/floorrange/FloorRangeLens.sol), including fees earned on the
 account before a partial exit. Both previews use current pool state.
