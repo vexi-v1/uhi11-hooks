@@ -360,6 +360,9 @@ bid timestamp with knowledge of the price path. The result shows a feasible auct
 path. It leaves the real participants' advance willingness to pay unmeasured.
 [Both transaction orders, signed scale test and thresholds](../research/rangecall-sizing/JOINT-PREMIUM.md).
 
+The prospective market check records the buyer's maximum and the writer's minimum before either
+sees the price path, along with the ordinary trade each would actually choose. [Questions and matching rule](market-questions.md).
+
 **When would each participant actually choose this?**
 
 - A FloorRange LP that needs quote on a drawdown can pay with a fraction of *earned* fees, keep the

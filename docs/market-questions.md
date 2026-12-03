@@ -1,0 +1,39 @@
+# What would a buyer and an LP actually quote?
+
+The missing observation for RangeCall is a buyer and a writer willing to take opposite sides
+of the **same future auction**. Both see the same terms and ordinary spot prices. Each gives
+its answer before seeing the other side's response or the subsequent price path. No participant
+quotes have been collected.
+
+## RangeCall
+
+Use one prospective WETH/USDC series with one writer initially supplying approximately 1 WETH
+and a buyer who may need 0.75 WETH. Record the source block and time, pool fee and depth, exact
+deposited liquidity, strike, cap, withdrawal cutoff, auction schedule, expiry and who pays each
+transaction fee. Record how much the ordinary pool currently charges for the whole 0.75 WETH.
+Both participants should see that an exercise consumes the right, that only unsold WETH can be
+delivered and that a cap crossing converts the holder's remaining entitlement to cash.
+
+| Participant | Response to record privately before auction | Ordinary choice to price at the same time |
+| --- | --- | --- |
+| Buyer | Maximum total upfront premium in USDC, or pass. How much can you spend now? When will you know whether you need the WETH? How much must arrive on time? Can you fund the strike and purchase any shortfall? | Buy all 0.75 WETH now, buy as much as your entry budget allows, or wait. Record the reason for your choice. |
+| Writer | Minimum premium in USDC to enroll this lot, or pass. Would you commit the WETH through the cutoff even if the auction fails or a later bid pays less? When would you otherwise withdraw or move these ticks? | Keep the same WETH in an ordinary v4 range with the same liquidity and retain its fees and withdrawal flexibility. |
+
+Use the buyer's and writer's limits after their own stated costs. Count an overlap only if an
+eligible auction second quotes an amount both would accept on the same terms. If neither covers
+the curator's opening cost, record the unpaid amount. With multiple LPs, compare each LP's
+minimum with its own pro-rata premium. A writer's stated minimum is a decision about enrolling
+the lot. Once it is committed, the contract allows a later valid bid at the lower Dutch price.
+A written overlap is an indication of interest. A funded auction receipt provides separate
+evidence of execution. [Buyer comparisons](../tools/rangecall-holder/README.md#compare-purchases-before-paying-the-auction-premium) · [Writer premium window](rangecall/WRITER-WINDOW.md).
+
+## What would reopen the FloorRange decision?
+
+Give a fully funded underwriter and an LP one proposed term with the same floor, range, capital,
+fee tier and expiry. The LP reports the largest **share of earned post-funding swap fees** it
+would give up and whether it could instead keep USDC aside or withdraw and sell its WETH.
+The underwriter reports the smallest share it would accept, the quote collateral it can lock,
+its financing cost and whether buying WETH at the floor is desirable. Compare the two shares
+within the hook's auction bounds. Record a pass on either side and the ordinary choice that
+participant preferred. On terms that expire without exercise, the LP still gives up its agreed
+share of earned fees. [Tested fee-share thresholds](../research/floorrange-share/README.md) · [Underwriter's standing spot alternative](../research/floorrange-standing-bid/README.md).
