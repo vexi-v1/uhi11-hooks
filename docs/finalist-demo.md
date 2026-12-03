@@ -39,3 +39,6 @@ python3 research/rangecall-fork/run.py --verify safe-demo.json
 ```
 
 The published sample leaves the Safe with 0.75 WETH in both branches. The exercise route spends 1,352.240743 USDC and the same-depth alternative spends 1,374.270822 USDC. The difference is 22.030079 USDC before gas. The inventory-route writer is 19.777109 USDC behind the ordinary LP at the common mark. [Verified receipt and limits](../research/rangecall-fork/SAFE.md) · [Offline 100 BASE demonstration](../demo/rangecall/PRESENT.md).
+
+Two fresh runners executed each audience choice first. Their signed JSON files can be verified
+offline with the same command. [Inventory-first and cash-first receipts](../research/rangecall-fork/hosted/README.md).
