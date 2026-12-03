@@ -77,6 +77,11 @@ these steps in two transactions and spends 99.2580 QUOTE after the cash claim. A
 [FloorRange alternative and its signed exercise](demo/floorrange/README.md) ·
 [Why RangeCall leads](docs/design-evidence.md#finalist-decision).
 
+The [Ethereum state-fork replay](research/rangecall-fork/README.md) uses the deployed v4 PoolManager,
+WETH and USDC at block 26,423,850. On the sole physical exercise day in a 14-day window, buying
+0.08347133 WETH cost 150.124154 USDC including the right or 153.213527 in the matched ordinary pool,
+before gas. Both spot controls matched the official Quoter exactly. All replay transactions ran locally.
+
 ## Compare an LP's choices
 
 [Design and evidence](docs/design-evidence.md) compares the mechanisms with earlier UHI prize recipients

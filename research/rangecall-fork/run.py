@@ -1,0 +1,392 @@
+#!/usr/bin/env python3
+"""Mine the November 15 RangeCall exercise and an executable historical spot control on a private Anvil fork."""
+import argparse
+from contextlib import contextmanager
+from decimal import Decimal
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.request import Request, urlopen
+
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "demo/rangecall"))
+import run as demo
+
+HISTORICAL_RPC = os.getenv("UHI_ARCHIVE_RPC", "https://gateway.tenderly.co/public/mainnet")
+CLOSE_HASH = "0x3c3a891689e8301ba3b6a5995866e59f2e89e89962ffc5aae5c4babe254c9c3a"
+MANAGER = "0x000000000004444c5dc75cb358380d2e3de08a90"
+STATE = "0x7ffe42c4a5deea5b0fec41c94c136cf115597227"
+QUOTER = "0x99bd42B2B22e531f283b7F8a86dFf631EB16A9D1"
+USDC = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
+WETH = "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2"
+V3_ROUTER = "0x68b3465833fb72A70ecDF485E0e4C7bD8665Fc45"
+HISTORICAL_POOL_ID = "0x4f88f7c99022eace4740c6898f59ce6a2e798a1e64ce54589720b7153eb224a7"
+RECEIPT_BASE_WEI = 1_198_016_133_099_329_708_316
+GAS_PRICE = 1_000_000_000
+
+
+def key(spacing, hook):
+    return f"({USDC},{WETH},500,{spacing},{hook})"
+
+
+def pool_id(k):
+    return demo.cast("keccak", demo.cast("abi-encode", f"pool({demo.KEY})", k))
+
+
+def archive(method, *params):
+    if method not in ("eth_call", "eth_getBlockByNumber"):
+        raise ValueError("Historical transport only accepts block and contract reads")
+    payload = json.dumps(dict(jsonrpc="2.0", id=1, method=method, params=params)).encode()
+    try:
+        with urlopen(Request(HISTORICAL_RPC, data=payload, headers={"Content-Type": "application/json"}), timeout=30) as r:
+            return json.load(r)["result"]
+    except Exception:
+        raise RuntimeError(f"Archive {method} failed. Check that the endpoint serves November 2026 state.") from None
+
+
+def verify_envelope(item):
+    raw = item["rawSigned"]
+    decoded = json.loads(demo.cast("decode-transaction", "--json", raw))
+    demo.check(demo.cast("keccak", raw) == decoded["hash"] == item["hash"] and
+               decoded["signer"].lower() == item["signer"].lower() and
+               int(decoded["chainId"], 16) == item["chainId"] == 31337,
+               "Offline transaction hash, signer or chain ID mismatch")
+    return decoded
+
+
+class LocalFork(demo.Node):
+    """Transactions go exclusively over the Unix socket our child Anvil created in a private directory."""
+    def __init__(self, path):
+        super().__init__(path)
+        self.receipts = {}
+        self.actors = self.rpc("eth_accounts")[:4]
+
+    def rpc(self, method, *params):
+        if method in ("eth_sendTransaction", "evm_setNextBlockTimestamp", "evm_snapshot", "evm_revert"):
+            demo.check(super().rpc("eth_chainId") == "0x7a69", "Expected disposable Anvil chain ID 31337")
+        return super().rpc(method, *params)
+
+    def mine(self, label, actor, to, data, value=0):
+        demo.check(actor in self.actors, "Invalid local signer")
+        self.timestamp += 1
+        self.rpc("evm_setNextBlockTimestamp", self.timestamp)
+        tx = dict(data=data, gas=hex(15_000_000), gasPrice=hex(GAS_PRICE), value=hex(value))
+        tx["from"] = actor
+        if to is not None:
+            tx["to"] = to
+        tx_hash = self.rpc("eth_sendTransaction", tx)
+        for _ in range(300):
+            receipt = self.rpc("eth_getTransactionReceipt", tx_hash)
+            if receipt:
+                break
+            time.sleep(0.1)
+        demo.check(receipt and receipt["status"] == "0x1", f"Local transaction failed at {label}: {tx_hash}")
+        signed = self.rpc("eth_getTransactionByHash", tx_hash)
+        demo.check(int(signed["r"], 16) and int(signed["s"], 16) and int(signed["chainId"], 16) == 31337,
+                   f"Expected a chain-31337 signature at {label}")
+        block = self.rpc("eth_getBlockByHash", receipt["blockHash"], False)
+        actual_time = int(block["timestamp"], 16)
+        demo.check(actual_time == self.timestamp and block["transactions"] == [tx_hash],
+                   f"Unexpected local receipt block or timestamp at {label}")
+        item = dict(hash=tx_hash, gasUsed=int(receipt["gasUsed"], 16), block=int(receipt["blockNumber"], 16),
+                    blockHash=receipt["blockHash"], parentHash=block["parentHash"], timestamp=actual_time,
+                    chainId=int(signed["chainId"], 16), signer=actor, status=1)
+        if label in ("control.spot", "control.twinSpot", "buyer.exercise"):
+            item["rawSigned"] = self.rpc("eth_getRawTransactionByHash", tx_hash)
+            item["receipt"] = receipt
+            recovered = verify_envelope(item)
+            demo.check(recovered["input"] == data and recovered["to"].lower() == to.lower(),
+                       "Signed destination or calldata changed")
+        self.receipts[label] = item
+        return receipt
+
+    def invoke(self, label, actor, to, signature, *args):
+        return self.mine(label, actor, to, demo.calldata(signature, *args))
+
+
+@contextmanager
+def fork(close_block):
+    with tempfile.TemporaryDirectory(prefix="uhi-eth-fork-", dir="/tmp") as work:
+        ipc = Path(work) / "node.ipc"
+        # Resolve the endpoint from Foundry's environment interpolation without putting it in the process arguments.
+        (Path(work) / "foundry.toml").write_text('[rpc_endpoints]\nuhi_archive = "${UHI_ARCHIVE_RPC}"\n')
+        args = ["anvil", "--fork-url", "uhi_archive", "--fork-block-number", str(close_block), "--chain-id", "31337",
+                "--host", "127.0.0.1", "--port", "0", "--ipc", str(ipc), "--mnemonic-random", "12", "--quiet"]
+        with subprocess.Popen(args, cwd=work, env={**os.environ, "UHI_ARCHIVE_RPC": HISTORICAL_RPC},
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as process:
+            try:
+                for _ in range(300):
+                    if process.poll() is not None:
+                        raise RuntimeError("Anvil could not start. Check archive access and Foundry version.")
+                    if ipc.exists():
+                        break
+                    time.sleep(0.1)
+                else:
+                    raise RuntimeError("Timed out waiting for Anvil IPC")
+                yield LocalFork(ipc)
+            finally:
+                if process.poll() is None:
+                    process.terminate()
+
+
+def sqrt_even_tick(tick):
+    # TickMath uses a ceiling for the Q96 boundary. Here both ticks are positive and even.
+    demo.check(tick > 0 and tick % 2 == 0, "Expected fixed positive, even ticks")
+    denominator = 10_000 ** (tick // 2)
+    return (demo.Q96 * 10_001 ** (tick // 2) + denominator - 1) // denominator
+
+
+def run(n, row):
+    admin, writer, buyer, plain_lp = n.actors
+    head = n.rpc("eth_getBlockByNumber", "latest", False)
+    close_block = row["closeBlock"]
+    demo.check(n.rpc("eth_chainId") == "0x7a69" and int(head["number"], 16) == close_block and head["hash"] == CLOSE_HASH,
+               "Fork did not start at the pinned Ethereum block")
+    n.timestamp = int(head["timestamp"], 16)
+    addresses = dict(manager=MANAGER, stateView=STATE, quoter=QUOTER, USDC=USDC, WETH=WETH,
+                     factory=demo.FACTORY, v3Router=V3_ROUTER)
+    contracts = {name: {"address": addr, "codeBytes": (len(n.rpc("eth_getCode", addr, "latest")) - 2) // 2}
+                 for name, addr in addresses.items()}
+    demo.check(all(v["codeBytes"] > 0 for v in contracts.values()), "Missing canonical contract")
+
+    def read(address, signature, *args):
+        return demo.words(n.call(buyer, address, signature, *args))
+
+    def wallet(actor):
+        return [read(token, "balanceOf(address)", actor)[0] for token in (WETH, USDC)]
+
+    def slot(k):
+        return read(STATE, "getSlot0(bytes32)", pool_id(k))
+
+    def quote(k, quantity):
+        return read(QUOTER, f"quoteExactOutputSingle(({demo.KEY},bool,uint128,bytes))", f"({k},true,{quantity},0x)")
+
+    for address in (STATE, QUOTER):
+        demo.check(read(address, "poolManager()")[0] == int(MANAGER, 16), "Unexpected immutable PoolManager")
+    demo.check([read(x, "decimals()")[0] for x in (WETH, USDC)] == [18, 6], "Token decimals differ")
+    original = key(10, demo.ZERO)
+    demo.check(pool_id(original) == HISTORICAL_POOL_ID, "Incorrect historical currencies, fee or spacing")
+    anchors = {}
+    for label, number in [("open", row["openingBlock"]), ("bid", row["bidBlock"]), ("close", close_block)]:
+        tag = hex(number)
+        block = archive("eth_getBlockByNumber", tag, False)
+        data = demo.calldata("getSlot0(bytes32)", HISTORICAL_POOL_ID)
+        state = demo.words(archive("eth_call", {"to": STATE, "data": data}, tag))
+        anchors[label] = dict(block=number, hash=block["hash"], timestamp=int(block["timestamp"], 16), slot0=state)
+    opening, bid_mark, closing = (anchors[name]["slot0"] for name in ("open", "bid", "close"))
+    demo.check(anchors["close"]["hash"] == CLOSE_HASH and slot(original) == closing, "Archive and fork disagree")
+    depth = read(STATE, "getLiquidity(bytes32)", HISTORICAL_POOL_ID)[0]
+
+    lo, hi = row["far"], row["near"]
+    span = sqrt_even_tick(hi) - sqrt_even_tick(lo)
+    lot_liquidity = 10**18 * demo.Q96 // span
+    opening_base = (lot_liquidity * span + demo.Q96 - 1) // demo.Q96
+    request = 100 * 10**18 * opening_base // RECEIPT_BASE_WEI
+    initial_quote = quote(original, request)
+
+    def deploy(name, constructor, *args):
+        return n.mine("deploy." + name, admin, None, demo.initcode(name, constructor, *args))["contractAddress"]
+
+    modify = deploy("PoolModifyLiquidityTest", "address", MANAGER)
+    swaps = deploy("PoolSwapTest", "address", MANAGER)
+    lens = deploy("RangeCallExerciseLens", "")
+
+    def approve(label, owner, token, spender):
+        n.invoke("approval." + label, owner, token, "approve(address,uint256)", spender, demo.MAX)
+
+    for label, owner, amt in [("admin", admin, 200), ("writer", writer, 2), ("plainLP", plain_lp, 2)]:
+        n.mine("wrap." + label, owner, WETH, demo.calldata("deposit()"), amt * 10**18)
+    approve("v3", admin, WETH, V3_ROUTER)
+    n.invoke("fund.v3Swap", admin, V3_ROUTER, "exactInputSingle((address,address,uint24,address,uint256,uint256,uint160))",
+             f"({WETH},{USDC},500,{admin},{100 * 10**18},{100_000 * 10**6},0)")
+    usdc_proceeds = wallet(admin)[1]
+    n.invoke("fund.buyer", admin, USDC, "transfer(address,uint256)", buyer, 1_000 * 10**6)
+
+    spacing = next(s for s in (5, 1, 2) if slot(key(s, demo.ZERO))[0] == 0)
+    plain = key(spacing, demo.ZERO)
+    code = demo.initcode("RangeCallHook", "address,address,address,uint24,int24,uint160,bool,address,uint256",
+                         MANAGER, USDC, WETH, 500, spacing, opening[0], "false", admin, 10**6)
+    mined = demo.cast("create2", "--no-random", "--threads", 1, "--deployer", demo.FACTORY,
+                      "--ends-with", "2040", "--init-code-hash", demo.cast("keccak", code))
+    hook = re.search(r"Address:\s*(0x[0-9a-fA-F]{40})", mined).group(1)
+    salt = re.search(r"Salt:\s*(0x[0-9a-fA-F]{64})", mined).group(1)
+    demo.check(n.rpc("eth_getCode", hook, "latest") == "0x", "Hook target already occupied")
+    n.mine("deploy.RangeCallHook", admin, demo.FACTORY, salt + code[2:])
+    managed = key(spacing, hook)
+    n.invoke("setup.plainPool", admin, MANAGER, f"initialize({demo.KEY},uint160)", plain, opening[0])
+    demo.check(slot(managed) == slot(plain) and slot(managed)[0] == opening[0], "Opening states diverged")
+    new_open = slot(managed)
+    demo.check(read(hook, "poolManager()")[0] == int(MANAGER, 16), "Hook used an unexpected PoolManager")
+    for label, who, token, dest in [
+        ("backgroundUSDC", admin, USDC, modify), ("backgroundWETH", admin, WETH, modify),
+        ("pathUSDC", admin, USDC, swaps), ("pathWETH", admin, WETH, swaps), ("writer", writer, WETH, hook),
+        ("plainLP", plain_lp, WETH, modify), ("buyerHook", buyer, USDC, hook), ("buyerSpot", buyer, USDC, swaps)
+    ]:
+        approve(label, who, token, dest)
+
+    def position(label, owner, k, low, high, liquidity):
+        return n.invoke(label, owner, modify, demo.MODIFY, k, f"({low},{high},{liquidity},{demo.ZERO_WORD})", "0x")
+
+    before = wallet(admin)
+    position("seed.hook", admin, managed, 200000, 202000, 10 * lot_liquidity)
+    after = wallet(admin)
+    position("seed.plain", admin, plain, 200000, 202000, 10 * lot_liquidity)
+    background = [a - b for a, b in zip(before, after)]
+    demo.check(background == [a - b for a, b in zip(after, wallet(admin))], "Background deposits diverged")
+    epoch = n.timestamp
+    n.invoke("series.open", admin, hook, "openSeries(int24,int24,uint40,uint40,uint40,uint16,uint128)",
+             lo, hi, epoch + 3600, epoch + 7200, epoch + 86400, 20, 2 * 10**18)
+    before = wallet(writer)
+    n.invoke("writer.deposit", writer, hook, "deposit(uint256,uint128,uint256)", 1, lot_liquidity, demo.MAX)
+    deposited = [a - b for a, b in zip(before, wallet(writer))]
+    before = wallet(plain_lp)
+    position("plain.deposit", plain_lp, plain, lo, hi, lot_liquidity)
+    demo.check(deposited == [a - b for a, b in zip(before, wallet(plain_lp))] == [opening_base, 0], "LP deposits diverged")
+
+    topic = demo.cast("keccak", "Swap(bytes32,address,int128,int128,uint160,uint128,int24,uint24)")
+
+    def move_twins(label, target, zero_for_one, budget):
+        deltas = []
+        for which, k in (("hook", managed), ("plain", plain)):
+            receipt = n.invoke(f"path.{label}.{which}", admin, swaps, demo.SWAP, k,
+                               f"({str(zero_for_one).lower()},{-budget},{target})", "(false,false)", "0x")
+            log = next(log for log in receipt["logs"] if log["address"].lower() == MANAGER and log["topics"][0] == topic)
+            deltas.append(demo.words(log["data"]))
+        demo.check(deltas[0] == deltas[1] and deltas[0][2] == target and slot(plain) == slot(managed),
+                   "Matched path or quantities diverged")
+        # Currency0 and currency1 deltas are signed ABI words from the manager's Swap event.
+        return [x - 2**256 if x >= 2**255 else x for x in deltas[0][:2]]
+
+    # Move both hypothetical pools to the archived bid mark before the buyer decides.
+    bid_offset = anchors["bid"]["timestamp"] % 86400
+    demo.check(bid_offset == row["bidTimeUTC"], "Incorrect archived bid second")
+    n.timestamp = epoch + bid_offset - 3
+    bid_move = move_twins("bid", bid_mark[0], False, 100 * 10**18)
+    new_bid = slot(managed)
+    close_offset = anchors["close"]["timestamp"] % 86400
+    demo.check(slot(original) == closing and quote(original, request) == initial_quote,
+               "Local initialization moved the historical spot market")
+
+    # Branch before the bid. Both alternatives begin with the same balance and two existing allowances.
+    snapshot = n.rpc("evm_snapshot")
+    saved_time = n.timestamp
+    parent_hash = n.rpc("eth_getBlockByNumber", "latest", False)["hash"]
+    initial = wallet(buyer)
+    initial_nonce = n.rpc("eth_getTransactionCount", buyer, "latest")
+    n.timestamp = epoch + close_offset - 1
+    offer = quote(original, request)
+    n.invoke("control.spot", buyer, swaps, demo.SWAP, original, f"(true,{request},4295128740)", "(false,false)", "0x")
+    spot_after = wallet(buyer)
+    debit = initial[1] - spot_after[1]
+    demo.check(spot_after[0] - initial[0] == request and debit == offer[0], "Quoted and paid spot amounts diverged")
+    post_spot = slot(original)
+    demo.check(n.rpc("evm_revert", snapshot), "Could not restore the pre-bid branch")
+    n.timestamp = saved_time
+    demo.check(n.rpc("eth_getBlockByNumber", "latest", False)["hash"] == parent_hash and
+               wallet(buyer) == initial and n.rpc("eth_getTransactionCount", buyer, "latest") == initial_nonce
+               and slot(original) == closing, "Pre-bid portfolio or historical spot changed")
+    n.invoke("buyer.bid", buyer, hook, "bid(uint256,uint256,address)", 1, initial[1], buyer)
+    premium = initial[1] - wallet(buyer)[1]
+
+    n.timestamp = epoch + close_offset - 3
+    close_move = move_twins("close", closing[0], True, 100_000 * 10**6)
+    new_close = slot(managed)
+    twin_depth = read(STATE, "getLiquidity(bytes32)", pool_id(plain))[0]
+    demo.check(twin_depth == read(STATE, "getLiquidity(bytes32)", pool_id(managed))[0] and
+               new_close == slot(plain), "Pre-exercise managed and ordinary liquidity or price differs")
+    # Price an exact-output buy on the ordinary twin from the very same pre-exercise parent.
+    comparison_parent = n.rpc("eth_getBlockByNumber", "latest", False)["hash"]
+    comparison_time = n.timestamp
+    snapshot = n.rpc("evm_snapshot")
+    twin_before = wallet(buyer)
+    twin_quote = quote(plain, request)
+    n.invoke("control.twinSpot", buyer, swaps, demo.SWAP, plain, f"(true,{request},4295128740)", "(false,false)", "0x")
+    twin_after = wallet(buyer)
+    twin_debit = twin_before[1] - twin_after[1]
+    demo.check(twin_after[0] - twin_before[0] == request and twin_debit == twin_quote[0],
+               "Twin quote or exact-output debit diverged")
+    twin_after_price = slot(plain)
+    demo.check(n.rpc("evm_revert", snapshot), "Could not restore pre-exercise fork")
+    n.timestamp = comparison_time
+    demo.check(n.rpc("eth_getBlockByNumber", "latest", False)["hash"] == comparison_parent and
+               wallet(buyer) == twin_before and slot(plain) == new_close, "Twin swap affected the option branch")
+    encoded = n.call(buyer, lens, "prepareExerciseWithMinBase(address,uint256,uint128,uint128,uint16,bytes)",
+                     hook, 1, request, request, 0, "0x")
+    values = demo.words(encoded)
+    raw = bytes.fromhex(encoded[2:])
+    offset = values[7]
+    length = int.from_bytes(raw[offset:offset + 32], "big")
+    data = "0x" + raw[offset + 32:offset + 32 + length].hex()
+    before = wallet(buyer)
+    n.mine("buyer.exercise", buyer, hook, data)
+    after = wallet(buyer)
+    bought, claim, strike = values[:3]
+    demo.check(bought == after[0] - before[0] == request and before[1] - after[1] == strike - claim,
+               "Signed delivery or transfer disagrees with the exercise lens")
+    buyer_after = after
+    demo.check(n.receipts["buyer.exercise"]["timestamp"] == n.receipts["control.spot"]["timestamp"] == epoch + close_offset
+               and n.receipts["buyer.bid"]["timestamp"] == epoch + bid_offset, "Decision timestamps diverged")
+    demo.check(n.receipts["buyer.exercise"]["parentHash"] == n.receipts["control.twinSpot"]["parentHash"] and
+               n.receipts["control.twinSpot"]["timestamp"] == epoch + close_offset, "Twin decision blocks diverged")
+    before = wallet(writer)
+    n.invoke("writer.redeem", writer, hook, "redeem(uint256)", 1)
+    redemption = [a - b for a, b in zip(wallet(writer), before)]
+    before = wallet(plain_lp)
+    position("plain.withdraw", plain_lp, plain, lo, hi, -lot_liquidity)
+    ordinary = [a - b for a, b in zip(wallet(plain_lp), before)]
+    demo.check(redemption == [ordinary[0] - request, ordinary[1] + premium + strike - claim],
+               "Matched LP principal, swap fees and option transfer failed to reconcile")
+    spot_gas = n.receipts["control.spot"]["gasUsed"]
+    option_gas = sum(n.receipts[label]["gasUsed"] for label in ("buyer.bid", "buyer.exercise"))
+    mark = Decimal(10)**12 * (Decimal(demo.Q96) / closing[0])**2
+    advantage = (Decimal(debit) - (initial[1] - buyer_after[1])) / 10**6
+    additional_gas = option_gas - spot_gas
+    return dict(chainId=31337, anchors=anchors, contracts=contracts, historicalPoolId=HISTORICAL_POOL_ID,
+                historicalLiquidity=depth, hookedPool=managed, plainPool=plain, newPoolOpen=new_open,
+                newPoolBid=new_bid, newPoolClose=new_close, localEpoch=epoch, spotAfterPurchase=post_spot, twinActiveLiquidity=twin_depth, twinAfterPurchase=twin_after_price, lotTicks=[lo, hi], lotLiquidity=lot_liquidity,
+                pricePathSwapDeltasUSDC_WETH=dict(bid=bid_move, close=close_move), rawUnits="WETH 18 / USDC 6",
+                localFunding=dict(adminWrapETH=200, eachLPWrapETH=2, v3InputETH=100, v3OutputUSDC=usdc_proceeds,
+                                  buyerWallet=initial, perPoolBackgroundDepositWETH_USDC=background, eachLPDeposit=deposited),
+                buyer=dict(requestWETH=request, spotFinalWalletWETH_USDC=spot_after, optionFinalWalletWETH_USDC=buyer_after,
+                           twinSpotQuoteUSDC=twin_quote[0], twinSpotPaidUSDC=twin_debit,
+                           twinSpotGas=n.receipts["control.twinSpot"]["gasUsed"],
+                           historicalMinusTwinSpotUSDC=debit-twin_debit, twinSpotMinusFullOptionUSDC=twin_debit-premium-strike+claim,
+                           spotQuoteUSDC=offer[0], spotPaidUSDC=debit, quoterGasEstimate=offer[1],
+                           premiumUSDC=premium, grossStrikeUSDC=strike, cashClaimUSDC=claim, exerciseDebitUSDC=strike-claim,
+                           bidAndExerciseUSDC=initial[1]-buyer_after[1], spotGas=spot_gas, bidAndExerciseGas=option_gas,
+                           markUSDCperWETH=str(mark), advantageBeforeGasUSDC=str(advantage),
+                           advantageAt1GweiUSDC=str(advantage-Decimal(additional_gas)*mark/10**9),
+                           breakEvenGasGwei=str(advantage*10**9/(additional_gas*mark))),
+                writer=dict(hookOutputWETH_USDC=redemption, plainOutputWETH_USDC=ordinary),
+                gasPriceWei=GAS_PRICE, receipts=n.receipts)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--verify", type=Path, metavar="JSON", help="verify the three signed envelopes offline with cast")
+    options = parser.parse_args()
+    if options.verify:
+        sample = json.loads(options.verify.read_text())
+        for label in ("control.spot", "control.twinSpot", "buyer.exercise"):
+            item = sample["receipts"][label]
+            verify_envelope(item)
+            demo.check(item["receipt"]["blockHash"] == item["blockHash"] and
+                       item["receipt"]["transactionHash"] == item["hash"], "Receipt identifiers differ")
+            print(f"{label}  {item['hash']}  {item['signer']}  chain {item['chainId']}")
+        return
+    data = json.loads((ROOT / "research/v4-holdout/results.json").read_text())
+    physical = next(day["call"]["119"] for day in data["daily"] if day["call"]["119"]["exactOutcome"] == "exercise")
+    demo.check(physical["date"] == "2026-11-15" and physical["closeBlock"] == 26423850, "Holdout selection changed")
+    subprocess.run(["forge", "build", "--quiet"], cwd=ROOT, env={**os.environ, "FOUNDRY_PROFILE": "default"}, check=True)
+    with fork(physical["closeBlock"]) as node:
+        print(json.dumps(run(node, physical), indent=2))
+
+
+if __name__ == "__main__":
+    main()

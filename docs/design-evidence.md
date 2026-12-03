@@ -135,6 +135,13 @@ financing and gas. The fee share needed to cover its marginal expected payout an
 that sample was **36.24%–38.03%**, before gas. Those rates would also cost the covered LP more.
 [Prespecified holdout and pricing assumptions](../research/v4-holdout/README.md).
 
+We exercised the November 15 right on a private fork of the existing Ethereum v4 PoolManager.
+For 0.08347133 WETH, the buyer paid **150.124154 USDC** including the premium. Two signed spot
+alternatives cost **153.213527** in the same-depth ordinary twin and **153.374330** in the
+historical Ethereum pool. Both debits matched the official Quoter. The writer finished **2.984426
+USDC behind** the matched plain LP before gas. This was the only physical exercise in that holdout.
+[Fork and three signed receipts](../research/rangecall-fork/README.md).
+
 Would a higher minimum entry price help a FloorRange underwriter choose better terms? Requiring
 WETH to hold its opening price admitted 10 of 28 offers. At a fixed 1,000 USDC position size,
 those fills lost the writer an average **0.7871–0.8120 USDC each** after financing and its own gas.
@@ -259,6 +266,14 @@ RangeCall route and **104.111354** for buying spot after the rally. The early bu
 93.958957 more quote upfront than the option premium and took the full price risk. The unresolved
 customer question is how much a buyer would pay to defer that decision when its future need is uncertain.
 [Three executed procurement alternatives](../demo/rangecall/README.md#if-the-buyer-already-knows-it-will-need-100-base).
+
+An ordinary wallet can also spend just the **same premium-sized cash** at the bid and buy the rest
+later. That signed two-swap strategy costs 0.584536 QUOTE more before gas on the demo path, but
+0.829478 less after gas at 1 gwei and 3,000 QUOTE per native token. On the 365 late-bid ETH paths
+the right reduced days more than 5% over the bid-time purchase budget from 35 to 8 versus split
+spot, while increasing days more than 2% over budget from 85 to 160. Its worst late-bid overrun
+was 17.91%. In the later 14-day window the right had the larger average overrun on its worst two
+days. [Budget distributions and equal-capital controls](../research/requested-quantity/README.md#what-happens-to-the-buyers-budget-on-expensive-days).
 
 Selling the right over a smaller part of the same total LP liquidity trades a lower premium for less
 available inventory. At the original close, rights over all, half and one-sixth of the range all
