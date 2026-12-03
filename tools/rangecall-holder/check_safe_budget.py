@@ -28,6 +28,7 @@ class BudgetBuilder(unittest.TestCase):
         status=None,
         simulation="success",
         v3=False,
+        entry_kind=None,
     ):
         base, quote = (TOKEN1, TOKEN0) if reverse else (TOKEN0, TOKEN1)
         quantity, strike, cash = (0, 0, 27) if cap else (45, 34, 7)
@@ -101,6 +102,16 @@ class BudgetBuilder(unittest.TestCase):
                     builder.PERMIT2: {"allowance(address,address,address)": [spot_in, 300, 0]},
                 }
             )
+        if entry_kind:
+            name = "bidPlusSpot"
+            entry_route = dict(status=status or "quoted", swapKind=entry_kind,
+                               maxBidPremiumRaw=7, maxCombinedQuoteSpendRaw=80,
+                               quoteSpendRaw=73, baseReceivedRaw=63)
+            if v3:
+                entry_route.update(spotVenue=route["spotVenue"], spotCandidates=route["spotCandidates"])
+            decision.update(mode="beforeBid", phase="Auction", holderRight=0, entryBudgetRaw=80,
+                            requestedBaseRaw=63 if entry_kind == "exactOutput" else 100,
+                            bid=dict(status="simulated", premiumRaw=7), spotWithBidChange=entry_route)
         selectors = {
             (addr, compare.cast("sig", sig)): encoded(*values)
             for addr, calls in read.items()
@@ -136,6 +147,31 @@ class BudgetBuilder(unittest.TestCase):
         with patch.object(builder, "cast", mock_cast):
             result = builder.prepare(rpc, decision, name, minimum_supplied=explicit is not None)
         return decision, result, requests
+
+    def test_entry_caps_bid_and_spot_in_one_safe_envelope(self):
+        for reverse in (False, True):
+            for v3 in (False, True):
+                for kind in ("exactInput", "exactOutput"):
+                    with self.subTest(reverse=reverse, v3=v3, kind=kind):
+                        decision, plan, _ = self.prepare(reverse=reverse, v3=v3, entry_kind=kind)
+                        self.assertEqual(plan["status"], "prepared")
+                        self.assertEqual(plan["maximumCombinedQuoteRaw"], "80")
+                        bid, spot = plan["innerCalls"]
+                        self.assertEqual(bid["to"], HOOK)
+                        self.assertEqual(bid["data"], compare.calldata("bid(uint256,uint256,address)", 1, 7, HOLDER))
+                        self.assertEqual(spot["to"], builder.ROUTER)
+                        self.assertEqual(spot["data"][:10], compare.cast("sig", "execute(bytes,bytes[],uint256)"))
+                        self.assertEqual(plan["safeTransaction"]["data"], builder.multisend([bid, spot]))
+                        self.assertEqual(plan["safeTransaction"]["operation"], 1)
+                        self.assertEqual(plan["authorizations"]["hookDueRaw"], "7")
+                        self.assertEqual(plan["authorizations"]["routerMaximumQuoteRaw"], "73")
+                        self.assertEqual(plan["routerAuthorizationUntil"], 199)
+        for outcome in ("failure", "unknown"):
+            _, plan, _ = self.prepare(entry_kind="exactInput", simulation=outcome)
+            self.assertEqual(plan["status"], "unavailable")
+            self.assertNotIn("safeTransaction", plan)
+        _, hold, _ = self.prepare(entry_kind="exactInput", status="hold")
+        self.assertEqual(hold["status"], "unavailable")
 
     def test_budget_and_minimum_for_both_token_orders(self):
         for reverse in (False, True):

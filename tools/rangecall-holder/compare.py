@@ -823,7 +823,7 @@ def main():
     )
     parser.add_argument("--spot-venues", choices=("v4", "v3-and-v4"), default="v4",
                         help="compare one-hop purchases on the specified v4 pool and optionally four Ethereum v3 fee tiers")
-    parser.add_argument("--safe-route", choices=("physical", "partialPlusSpot", "cashPlusSpot", "inventoryPlusSpot", "cashOnly", "exerciseAndSell"),
+    parser.add_argument("--safe-route", choices=("physical", "partialPlusSpot", "cashPlusSpot", "inventoryPlusSpot", "cashOnly", "exerciseAndSell", "bidPlusSpot"),
                         help="prepare one unsigned standard Safe transaction from this comparison")
     parser.add_argument("--deadline-seconds", type=int, default=120,
                         help="router deadline in seconds from the pinned block (default 120)")
@@ -840,8 +840,10 @@ def main():
         parser.error("A minimum BASE requires a fixed closing QUOTE budget")
     if options.entry_budget_raw is not None and not options.before_bid:
         parser.error("--entry-budget-raw requires --before-bid")
-    if options.before_bid and (options.safe_route or options.liquidate):
-        parser.error("--before-bid requires a BASE target and prices entry choices only")
+    if options.safe_route == "bidPlusSpot" and (not options.before_bid or options.entry_budget_raw is None):
+        parser.error("bidPlusSpot requires --before-bid and an explicit --entry-budget-raw")
+    if options.before_bid and (options.safe_route not in (None, "bidPlusSpot") or options.liquidate):
+        parser.error("--before-bid requires a BASE target and supports the bidPlusSpot route")
     if options.safe_route and options.liquidate != (options.safe_route in ("cashOnly", "exerciseAndSell")):
         parser.error("Use --liquidate for cashOnly or exerciseAndSell, and a BASE target for purchase routes")
     if not options.rpc or not options.rpc.startswith(("https://", "http://")):

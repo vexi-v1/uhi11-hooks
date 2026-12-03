@@ -266,6 +266,7 @@ def check_order(n, url, base0):
             result.get("spotFull", {}),
             result.get("spotAtPremium", {}),
             result.get("spotAtEntryBudget", {}),
+            result.get("spotWithBidChange", {}),
         ):
             for key, value in group.items():
                 if key.endswith("Raw"):
