@@ -16,7 +16,7 @@ read = QUOTES["STUDY"]["read"]
 encode = QUOTES["calldata"]
 
 
-def capture(url, day, mark, orders, addresses):
+def capture(url, day, mark, orders, addresses, *, sell_weth=False):
     pin = {"blockHash": mark["hash"], "requireCanonical": True}
     requests = {}
 
@@ -35,12 +35,14 @@ def capture(url, day, mark, orders, addresses):
         call(f"pool-{tier}", V3["FACTORY"], "getPool(address,address,uint24)", F.USDC, F.WETH, tier)
     key = F.key(10, F.demo.ZERO)
     assert F.pool_id(key) == F.HISTORICAL_POOL_ID
+    token_in, token_out = (F.WETH, F.USDC) if sell_weth else (F.USDC, F.WETH)
+    direction = "false" if sell_weth else "true"
     for label, method, amount in orders:
         call(f"{label}:v4-500", F.QUOTER, f"{method}(({F.demo.KEY},bool,uint128,bytes))",
-             f"({key},true,{amount},0x)")
+             f"({key},{direction},{amount},0x)")
         for tier in V3["TIERS"]:
             call(f"{label}:v3-{tier}", V3["QUOTER"], f"{method}((address,address,uint256,uint24,uint160))",
-                 f"({F.USDC},{F.WETH},{amount},{tier},0)")
+                 f"({token_in},{token_out},{amount},{tier},0)")
 
     answers = []
     calls = list(requests.values())

@@ -444,6 +444,15 @@ order was one ETH against an LP needing 0.582 WETH. The prints establish time va
 mismatch. They leave the executable cost comparison open.
 [Same-position comparison and actual put trades](../research/floorrange-put/README.md).
 
+An ordinary LP can also withdraw on the same signal and sell all its WETH. We priced the ordinary
+principal and both LPs' WETH fees on five existing pools, and signed the spot exits for the three
+trigger dates. On November 5 the ordinary LP could sell its WETH principal for 945.356267 USDC,
+above the 939.579861 USDC available from escrow. The floor paid more on November 14 and 20.
+Across 28 terms, including fees given up on the 25 untriggered dates, the covered LP lost
+0.314–0.334 USDC per 1,000 USDC term before gas. Letting the LP surrender protection and take the
+WETH on November 5 would improve its cash outcome by 5.7764 USDC and cost the writer essentially
+the same amount. We kept the existing contract. [Three signed all-cash exits, fee bounds and exercise costs](../research/floorrange-spot/README.md).
+
 In the original same-liquidity comparison, the covered LP starts with 82.2564 quote of value and
 exits with 78.4836 in the 25% drawdown. A full plain LP exits with 64.6918. A second investor could
 start with the same 82.2564, own only **21.48%** of that plain position and keep **78.52%** in quote.
