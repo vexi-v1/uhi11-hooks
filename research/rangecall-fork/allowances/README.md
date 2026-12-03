@@ -33,3 +33,18 @@ python3 research/rangecall-fork/allowances/replay.py --verify research/rangecall
 python3 research/rangecall-fork/allowances/reverse.py fresh-base0.json
 python3 research/rangecall-fork/allowances/reverse.py --verify research/rangecall-fork/allowances/base0-example.json
 ```
+
+## An order covered entirely by the range
+
+For a 0.5 WETH order with 0.683634796190046459 WETH available, the WETH/USDC Safe filled the whole order from the range. It spent **898.733686 USDC** after its cash claim and used **536,960 gas**. The owner signed the read-only CLI's exact transaction. The Safe cleared its hook allowance in that batch, with no router funding or spot swap. The signed controls lowered the gross strike ceiling by one USDC atom or left available funding one atom short. Both reverted and preserved the right, nonce, balances and all three allowances. [Signed WETH/USDC fills and controls](range-only-weth.json)
+
+The reverse-order fixture signs two alternatives from the same parent. Taking the entire inventory delivers 715.107539176110524758 BASE. Taking only 0.75 BASE lets the buyer receive a net 4.088243116252956446 QUOTE, since the claim exceeds the gross strike. This second batch contains a single guarded exercise and emits zero approvals. These amounts use mock tokens on the private fork. [Both BASE0 transactions and failures](range-only-base0-example.json)
+
+A holder can exercise a right only once. Choosing a smaller BASE target still consumes that whole right. The terminal `KnockedOut` state has a funded cash claim and no remaining range inventory. The existing holder tool prepares that cash claim with `--liquidate --safe-route cashOnly`. Buying BASE afterward requires a fresh spot quote. Combining that claim and purchase would test a separate cash-and-spot decision.
+
+```sh
+python3 research/rangecall-fork/allowances/range_only.py fresh-range.json
+python3 research/rangecall-fork/allowances/range_only.py --verify research/rangecall-fork/allowances/range-only-weth.json
+python3 research/rangecall-fork/allowances/range_only_reverse.py fresh-range-base0.json
+python3 research/rangecall-fork/allowances/range_only_reverse.py --verify research/rangecall-fork/allowances/range-only-base0-example.json
+```
