@@ -1,0 +1,323 @@
+{
+  "sources": [
+    "https://github.com/Uniswap/v3-core/blob/v1.0.0/contracts/libraries/Tick.sol",
+    "https://github.com/Uniswap/v3-core/blob/v1.0.0/contracts/libraries/Position.sol",
+    "https://github.com/Uniswap/v3-core/blob/v1.0.0/contracts/UniswapV3Pool.sol"
+  ],
+  "scope": "Ethereum v3 USDC/WETH fee 500. All token pairs below are raw [USDC atoms, WETH wei]. One selected addition, 24 hours. End mark excludes sale costs and gas.",
+  "method": "Apply canonical Tick.getFeeGrowthInside at each pinned block. Per token, take floor(liquidity * ((endInside - startInside) modulo 2^256) / 2^128). The mint receipt and unchanged post-mint watermarks validate the initial reference. The position uses a shared core key. The new units are attributed their own rounded-down share.",
+  "pool": "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640",
+  "owner": "0x00000000000005e4693adc8ec0f12d686f728198",
+  "lower": 198340,
+  "upper": 199060,
+  "liquidityAdded": 9487318795229879,
+  "mint": {
+    "block": 26352093,
+    "blockHash": "0xb2ce31f6115a705cb3c23985557ea3a72cebae3881c56e8142f9787017712f88",
+    "log": 207,
+    "tx": "0x52061c68f56cd6bdfb0d1d8264921a35165d48ab719becdc118361038286558e",
+    "paid": [
+      0,
+      7046081896204048869
+    ]
+  },
+  "collectionInMintTransaction": {
+    "event": {
+      "block": 26352093,
+      "blockHash": "0xb2ce31f6115a705cb3c23985557ea3a72cebae3881c56e8142f9787017712f88",
+      "log": 210,
+      "tx": "0x52061c68f56cd6bdfb0d1d8264921a35165d48ab719becdc118361038286558e"
+    },
+    "oldLiquidity": 10512681204926136,
+    "amounts": [
+      200661150,
+      86178170816491077
+    ],
+    "recipient": "0x00000000000e98f6c5ae16835badf2f7cc0d49d7",
+    "transfers": [
+      {
+        "log": 208,
+        "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+        "amount": 200661150
+      },
+      {
+        "log": 209,
+        "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+        "amount": 86178170816491077
+      }
+    ]
+  },
+  "firstEntry": {
+    "event": {
+      "block": 26354830,
+      "blockHash": "0x8233ab4b180ab6eca0d072934c94c33d06d572033ed5b35a82392a603d60cdc9",
+      "log": 68,
+      "tx": "0xa1bffe52319ed314550eb6b96d43370425a218e0a9ff99f5e47eb0e4e8b5c712"
+    },
+    "postSwapTick": 198839,
+    "secondsAfterMint": 32916,
+    "postMintSwapsBeforeEntry": 1705,
+    "postMintSameBlockLogAndTick": [
+      [
+        213,
+        199172
+      ],
+      [
+        231,
+        199171
+      ],
+      [
+        250,
+        199171
+      ],
+      [
+        269,
+        199170
+      ],
+      [
+        288,
+        199170
+      ],
+      [
+        307,
+        199170
+      ],
+      [
+        333,
+        199170
+      ]
+    ],
+    "addedFeesThroughPreviousBlock": [
+      0,
+      0
+    ],
+    "addedFeesThroughWholeEntryBlock": [
+      1920410,
+      837787337771356
+    ]
+  },
+  "cutoff": {
+    "newUnitsFees": [
+      1984960,
+      866255992674615
+    ],
+    "oldUnitsFees": [
+      2199489,
+      959878474561622
+    ],
+    "wholeKeyNewAccrual": [
+      4184449,
+      1826134467236238
+    ],
+    "wholeKeyMinusOldUnits": [
+      1984960,
+      866255992674616
+    ],
+    "wholeKeyStoredTokensOwed": [
+      5,
+      2
+    ],
+    "wholeKeyCollectableAfterFeeUpdate": [
+      4184454,
+      1826134467236240
+    ],
+    "newUnitsFeesCollected": [
+      0,
+      0
+    ],
+    "newUnitsPrincipalOnRemoval": [
+      0,
+      7046081896204048868
+    ],
+    "markUSDCPerWETH": "2236.79031146068731105252904099857182634283774208530058226889",
+    "newUnitsFeesAtMarkUSDC": "3.92259301165933895160367267886472838700511817299341568788839",
+    "newUnitsPrincipalAtMarkUSDC": "15760.6077191877647091310662531165111468028090745547023416233",
+    "newUnitsPrincipalPlusFeesAtMarkUSDC": "15764.5303121994240480826699257953758751898141927276957573112"
+  },
+  "coreKeyUpdatesInWindow": [
+    {
+      "block": 26352093,
+      "blockHash": "0xb2ce31f6115a705cb3c23985557ea3a72cebae3881c56e8142f9787017712f88",
+      "log": 207,
+      "tx": "0x52061c68f56cd6bdfb0d1d8264921a35165d48ab719becdc118361038286558e"
+    },
+    {
+      "block": 26352093,
+      "blockHash": "0xb2ce31f6115a705cb3c23985557ea3a72cebae3881c56e8142f9787017712f88",
+      "log": 210,
+      "tx": "0x52061c68f56cd6bdfb0d1d8264921a35165d48ab719becdc118361038286558e"
+    }
+  ],
+  "states": {
+    "preMintBlock": {
+      "height": 26352092,
+      "hash": "0x374b4fbf1c4bef1b677289a96c105b90a0dc569e1c7c63c8ba7d2302c23f8e01",
+      "time": 1793923367,
+      "tick": 199176,
+      "sqrtPriceX96": 1673909150135657888919689606484532,
+      "globalGrowth": [
+        4918394577518998430476492978491240,
+        2094493082411240865391425534494868509538071
+      ],
+      "lowerOutside": [
+        3080523757702939083005007095171952,
+        1000785668528193999584239194346757887827949
+      ],
+      "upperOutside": [
+        4487351610068653227386084381872556,
+        1866799203426294145783277665403548861876920
+      ],
+      "inside": [
+        1406827852365714144381077286700604,
+        866013534898100146199038471056790974048971
+      ],
+      "position": [
+        10512681204926136,
+        1400332701425205442445745489299501,
+        863224055090740329078990003341872735975071,
+        5,
+        2
+      ],
+      "initialized": [
+        1,
+        1
+      ]
+    },
+    "mintBlock": {
+      "height": 26352093,
+      "hash": "0xb2ce31f6115a705cb3c23985557ea3a72cebae3881c56e8142f9787017712f88",
+      "time": 1793923379,
+      "tick": 199170,
+      "sqrtPriceX96": 1673384272036160130964729601391505,
+      "globalGrowth": [
+        4918396635033988119325700328273321,
+        2094493154734544181215086908960446275999389
+      ],
+      "lowerOutside": [
+        3080523757702939083005007095171952,
+        1000785668528193999584239194346757887827949
+      ],
+      "upperOutside": [
+        4487351610068653227386084381872556,
+        1866799203426294145783277665403548861876920
+      ],
+      "inside": [
+        1406827852365714144381077286700604,
+        866013534898100146199038471056790974048971
+      ],
+      "position": [
+        20000000000156015,
+        1406827852365714144381077286700604,
+        866013534898100146199038471056790974048971,
+        5,
+        2
+      ],
+      "initialized": [
+        1,
+        1
+      ]
+    },
+    "beforeEntryBlock": {
+      "height": 26354829,
+      "hash": "0x4cb99d35071591932e92f2f28c43c6dc29b51b33a97574b421b044a8825d5d1d",
+      "time": 1793956283,
+      "tick": 199194,
+      "sqrtPriceX96": 1675409882680937242227925764626311,
+      "globalGrowth": [
+        4918836743492915906995327715942160,
+        2094693755054206228469055715362129742215696
+      ],
+      "lowerOutside": [
+        3080523757702939083005007095171952,
+        1000785668528193999584239194346757887827949
+      ],
+      "upperOutside": [
+        4487351610068653227386084381872556,
+        1866799203426294145783277665403548861876920
+      ],
+      "inside": [
+        1406827852365714144381077286700604,
+        866013534898100146199038471056790974048971
+      ],
+      "position": [
+        20000000000156015,
+        1406827852365714144381077286700604,
+        866013534898100146199038471056790974048971,
+        5,
+        2
+      ],
+      "initialized": [
+        1,
+        1
+      ]
+    },
+    "entryBlock": {
+      "height": 26354830,
+      "hash": "0x8233ab4b180ab6eca0d072934c94c33d06d572033ed5b35a82392a603d60cdc9",
+      "time": 1793956295,
+      "tick": 199185,
+      "sqrtPriceX96": 1674666292714122680669678334678746,
+      "globalGrowth": [
+        4918946648849352655230541649967979,
+        2094740829249826597160488924250592027371741
+      ],
+      "lowerOutside": [
+        3080523757702939083005007095171952,
+        1000785668528193999584239194346757887827949
+      ],
+      "upperOutside": [
+        4487420489558412165838377924733443,
+        1866829252406878266796158962338344850585573
+      ],
+      "inside": [
+        1406896731855473082833370829561491,
+        866043583878684267211919767991586962757624
+      ],
+      "position": [
+        20000000000156015,
+        1406827852365714144381077286700604,
+        866013534898100146199038471056790974048971,
+        5,
+        2
+      ],
+      "initialized": [
+        1,
+        1
+      ]
+    },
+    "cutoffBlock": {
+      "height": 26359268,
+      "hash": "0x931f265f11950f57e2ed62cc4aaea7b7995af40506c09680b7298d1f2d5e6377",
+      "time": 1794009779,
+      "tick": 199192,
+      "sqrtPriceX96": 1675201091360632265949073261130630,
+      "globalGrowth": [
+        4919810096320483592386345605095748,
+        2095128615794007112535564115271285507187302
+      ],
+      "lowerOutside": [
+        3080523757702939083005007095171952,
+        1000785668528193999584239194346757887827949
+      ],
+      "upperOutside": [
+        4487422804790803574121492794596452,
+        1866830273494235256123276719749731188614064
+      ],
+      "inside": [
+        1406899047087864491116485699424500,
+        866044604966041256539037525402973300786115
+      ],
+      "position": [
+        20000000000156015,
+        1406827852365714144381077286700604,
+        866013534898100146199038471056790974048971,
+        5,
+        2
+      ],
+      "initialized": [
+        1,
+        1
+      ]
+    }
+  }
+}

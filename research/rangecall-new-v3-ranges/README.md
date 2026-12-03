@@ -36,6 +36,14 @@ direct core owner did not use the official NFT manager in the selected transacti
 [First range entry](https://etherscan.io/tx/0xa1bffe52319ed314550eb6b96d43370425a218e0a9ff99f5e47eb0e4e8b5c712)
 · [Range and NFT reconciliations](following-day.json).
 
+The 7.046082 WETH addition earned **1.984960 USDC plus 0.000866255992674615 WETH** in
+24 hours, worth **3.922593 USDC** at the end-of-window pool mark. Its fees were zero through
+the block immediately before the first range entry. None of these new fees were collected
+in this period. A 200.661150 USDC and 0.086178170816491077 WETH collection in the original
+deposit receipt belongs to the LP's earlier liquidity. The calculation reconciles the prior
+fee record, per-tick fee growth and both token transfers. A writer moving to a new pool would
+need trading volume there to earn comparable fees. [Fee-growth reconstruction, integer rounding and receipts](v3-fees.json).
+
 After selecting the primary deposit, we also traced all three eligible additions made through
 the official NFT manager. The two 0.017 WETH additions were to NFT 1406933 in the same block.
 NFT 1409991 retained its entire liquidity for 24 hours. A different NFT in that core range
@@ -62,4 +70,6 @@ python3 research/rangecall-new-v3-ranges/deposits.py --cache /tmp/uhi-new-v3-ran
 cmp research/rangecall-new-v3-ranges/mints.json /tmp/uhi-v3-mints.json
 python3 research/rangecall-new-v3-ranges/follow.py /tmp/uhi-v3-mints.json --cache /tmp/uhi-new-v3-ranges > /tmp/uhi-v3-day.json
 cmp research/rangecall-new-v3-ranges/following-day.json /tmp/uhi-v3-day.json
+python3 research/rangecall-new-v3-ranges/v3-fees.py --cache /tmp/uhi-new-v3-ranges > /tmp/uhi-v3-fees.json
+cmp research/rangecall-new-v3-ranges/v3-fees.json /tmp/uhi-v3-fees.json
 ```
