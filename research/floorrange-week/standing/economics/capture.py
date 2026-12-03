@@ -15,8 +15,9 @@ old = runpy.run_path(str(WEEK / "capture.py"))
 V, N, A = [old[k] for k in ("V", "N", "A")]
 
 
-def capture(chain):
-    schedule = json.loads(gzip.decompress((WEEK / "observations.json.gz").read_bytes()))
+def capture(chain, schedule=None, *, first_exercise_minute=94, compare_entries=None):
+    if schedule is None:
+        schedule = json.loads(gzip.decompress((WEEK / "observations.json.gz").read_bytes()))
     standing = json.loads((HERE.parent / "results.json").read_text())["weeks"]
     events = {}
     for span in schedule["digests"]:
@@ -78,27 +79,34 @@ def capture(chain):
         floor = N["floor_x96"](sh)
         escrow = N["escrow"](lot, sl, sh)
         assert escrow == c["escrowUsdcAtoms"]
-        below = fund if slot(fund)[0] > sh else None
-        signal = None
-        for h in heights[bisect_right(heights, fund) : bisect_right(heights, end - 1)] + [end]:
-            lower = h < end and swaps[h][-1][2] > sh
-            if lower and below is None:
-                below = h
-            if below is None or lower:
-                continue
-            stamp = max(midnight + 94 * 60, (chain.block(below)[0] // 60 + 1) * 60)
-            if stamp < expiry and stamp <= chain.block(h)[0]:
-                parent = chain.before(stamp)
-                if parent + 1 < h:
-                    assert below <= parent and slot(parent)[0] > sh and slot(parent + 1)[0] > sh
-                    signal = dict(
-                        firstBelow=anchor(below),
-                        minute=stamp,
-                        parent=anchor(parent),
-                        eligible=anchor(parent + 1),
-                    )
-                    break
-            below = None
+
+        def first_signal(funding, first_minute):
+            below = funding if slot(funding)[0] > sh else None
+            recoveries = []
+            for h in heights[bisect_right(heights, funding) : bisect_right(heights, end - 1)] + [end]:
+                lower = h < end and swaps[h][-1][2] > sh
+                if lower and below is None:
+                    below = h
+                if below is None or lower:
+                    continue
+                stamp = max(midnight + first_minute * 60, (chain.block(below)[0] // 60 + 1) * 60)
+                if stamp < expiry and stamp <= chain.block(h)[0]:
+                    parent = chain.before(stamp)
+                    if parent + 1 < h:
+                        assert below <= parent and slot(parent)[0] > sh and slot(parent + 1)[0] > sh
+                        return dict(
+                            firstBelow=anchor(below),
+                            minute=stamp,
+                            parent=anchor(parent),
+                            eligible=anchor(parent + 1),
+                        ), recoveries
+                if h < end:
+                    # End-of-block price recovered before the first still-eligible decision.
+                    recoveries.append([below, h])
+                below = None
+            return None, recoveries
+
+        signal, recoveries = first_signal(fund, first_exercise_minute)
         exit_h = signal["eligible"]["block"] if signal else end
 
         def point(h):
@@ -174,6 +182,11 @@ def capture(chain):
             exitIndex=aave(exit_h, escrow),
             approvalGas=rate(fund - 1),
         )
+        if compare_entries is not None:
+            early = compare_entries[seed["date"]]
+            early_signal, early_recoveries = first_signal(early["funding"]["block"], 94)
+            assert early_signal == early["signal"]
+            wh["recoveredBeforeEligibleDecision"] = {"early": early_recoveries, "late": recoveries}
         wh["intervalVerification"] = certifications
         if signal:
             wh.update(nextGas=rate(exit_h + 1), nextIndex=aave(exit_h + 1, escrow))

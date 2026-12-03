@@ -120,6 +120,7 @@ jobs:
           python3 "$week/standing/migration/verify.py"
           python3 "$week/standing/economics/compare.py" | cmp - <(gzip -dc "$week/standing/economics/results.json.gz")
           python3 "$week/standing/economics/tenure/compare.py" | cmp - "$week/standing/economics/tenure/results.json"
+          python3 "$week/standing/economics/late/study.py" compare | cmp - <(gzip -dc "$week/standing/economics/late/results.json.gz")
 
       - name: Mine both local demos
         run: |

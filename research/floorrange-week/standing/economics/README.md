@@ -2,6 +2,8 @@
 
 At the posted **26.5916% of post-funding fees**, a writer accepting all eight preselected 1,000-USDC lots lost **1.63–1.65 USDC per offer** after gas and Aave carry. The protected LP's worst weekly wealth improved by 15.09 USDC against a 3.414368% cash sleeve held to the common close, but mean weekly wealth fell by 13.29–13.41 USDC. None of the three groups met all criteria in both four-week halves. [Frozen protocol](PROTOCOL.md) · [Opening selection](../README.md)
 
+Waiting for the [last auction minute](late/README.md) improved the writer’s mean but still left all eight native offers below break-even. The [prior-week liquidity rule](tenure/README.md) selected five offers using only information the parties could have known at opening.
+
 Each cell below shows the writer's mean net at release and the protected LP's mean difference versus the cash sleeve, in USDC per offer. Both controls held their original allocations until the common weekly close. A pass also requires the protected LP to match or exceed the ordinary LP mean and both controls' own worst wealth. The table uses the low fee estimate and high carry. The fee and carry endpoints give the same decisions.
 
 | Observed ordinary liquidity | October | November | Pooled |
