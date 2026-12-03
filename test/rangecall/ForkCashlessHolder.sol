@@ -52,7 +52,7 @@ contract ForkCashlessHolder is IRangeCallCallback {
         if (net != 0) quote.transfer(owner, net);
     }
 
-    function onExercise(uint256 id, uint256 amount, uint256 owed, uint256, bytes calldata data) external {
+    function onExercise(uint256 id, uint256 amount, uint256 owed, uint256, bytes calldata data) external virtual {
         require(msg.sender == address(hook) && abi.decode(data, (uint256)) == id && amount != 0);
         BalanceDelta delta = manager.swap(
             ordinary,

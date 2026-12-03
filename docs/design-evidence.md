@@ -543,6 +543,8 @@ calculation uses the measured plain position pro rata, assumes an existing alloc
 with zero interest on cash, and excludes entry and execution costs. Reproduce it with
 `python3 scripts/compare_scenarios.py`.
 
+An option-holding solver that lost the historical customer order could still close with zero WETH and zero USDC. It transferred its right to a callback holder, exercised, sold the received WETH to v3 and paid the hook from those proceeds in one signed transaction. It retained 19.356184 USDC, or 14.636917 after the original premium and dated bid and close gas. The matched writer gave up 15.529221 USDC over ordinary liquidity. After valuing both sides and the curator, the solver's highest sustainable premium still fell short by 0.955970 USDC. [Four sibling receipts, writer withdrawals and the cost of first use](../research/rangecall-fork/observed-order/solver/no-order/README.md).
+
 ## What the underwriter can do with purchased base
 
 An underwriter wanting WETH could put the same USDC into an ordinary narrow v4 buy range. Across

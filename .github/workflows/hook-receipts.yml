@@ -81,6 +81,7 @@ jobs:
           cmp research/rangecall-fork/observed-order/solver/results.json "$RUNNER_TEMP/solver.json"
           python3 research/rangecall-fork/observed-order/solver/operator/direct.py --verify research/rangecall-fork/observed-order/solver/operator/receipts.json.gz
           python3 research/rangecall-fork/observed-order/solver/order-funded/funded.py --verify research/rangecall-fork/observed-order/solver/order-funded/receipts.json.gz
+          python3 research/rangecall-fork/observed-order/solver/no-order/study.py --verify research/rangecall-fork/observed-order/solver/no-order/receipts.json.gz
           python3 research/rangecall-fork/entry-budget/replay.py
           python3 research/rangecall-fork/order/holdout.py
           python3 research/rangecall-fork/safe_order_proof.py research/rangecall-fork/safe-order-example.json
