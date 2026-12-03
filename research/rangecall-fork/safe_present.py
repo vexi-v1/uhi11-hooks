@@ -17,7 +17,7 @@ def wallet(balances):
     return f"{weth(balances[0])} WETH + {usdc(balances[1])} USDC"
 
 
-def before_sign(initial, target, at_strike, on_spot, claim, strike, spot_limit, chain_id, anchor):
+def before_sign(initial, target, at_strike, on_spot, claim, strike, spot_limit, cash_spend, chain_id, anchor):
     if chain_id != 31337 or initial["right"] != 1 or at_strike + on_spot != target:
         raise ValueError("Safe decision requires a local live right and an exact fill")
     print(f"My Safe owns a RangeCall and needs {weth(target)} WETH.")
@@ -25,6 +25,9 @@ def before_sign(initial, target, at_strike, on_spot, claim, strike, spot_limit, 
     print(f"Safe now       {wallet(initial['wallet'])} | {initial['right']} right")
     print(f"One Safe batch {weth(at_strike)} WETH from the LP range + {weth(on_spot)} WETH from ordinary v4 spot")
     print(f"Payment limits {usdc(strike)} strike + {usdc(spot_limit)} spot - {usdc(claim)} claim, in USDC")
+    split_spend = strike + spot_limit - claim
+    print(f"Same-block quotes for {weth(target)} WETH, before gas")
+    print(f"  Range + spot {usdc(split_spend)} USDC | Cash + all spot {usdc(cash_spend)} USDC")
     try:
         answer = input("Press Enter to authorize and mine this Safe batch on the local fork: ")
     except (EOFError, KeyboardInterrupt):

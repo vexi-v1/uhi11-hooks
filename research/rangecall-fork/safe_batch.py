@@ -199,33 +199,33 @@ class SafeHolder:
         writer_before = wallet(writer)
         result = {}
         spreads = {}
+        exercises = {}
+        for buy in (inventory, 0):
+            encoded = n.call(
+                safe, lens, "prepareExerciseWithMinBase(address,uint256,uint128,uint128,uint16,bytes)",
+                hook, 1, buy, buy, 0, "0x",
+            )
+            words = d.words(encoded)
+            assert words[0] == buy
+            raw = bytes.fromhex(encoded[2:])
+            offset = words[7]
+            length = int.from_bytes(raw[offset : offset + 32], "big")
+            calldata = "0x" + raw[offset + 32 : offset + 32 + length].hex()
+            exercises[buy] = (words[1], words[2], calldata)
         for venue, key in markets.items():
+            full_spot = quote(key, quantity)
             for route, buy in [("split", inventory), ("cashSpot", 0)]:
                 label = f"safe.{venue}.{route}"
                 snapshot = n.rpc("evm_snapshot")
-                encoded = n.call(
-                    safe,
-                    lens,
-                    "prepareExerciseWithMinBase(address,uint256,uint128,uint128,uint16,bytes)",
-                    hook,
-                    1,
-                    buy,
-                    buy,
-                    0,
-                    "0x",
-                )
-                amount, claim, strike = d.words(encoded)[:3]
-                assert amount == buy
-                raw = bytes.fromhex(encoded[2:])
-                off = d.words(encoded)[7]
-                length = int.from_bytes(raw[off : off + 32], "big")
-                exercise = "0x" + raw[off + 32 : off + 32 + length].hex()
+                claim, strike, exercise = exercises[buy]
                 rem = quantity - buy
-                maximum, quoter_gas = quote(key, rem)
+                maximum, quoter_gas = full_spot if buy == 0 else quote(key, rem)
                 focal = presenter is not None and label == presenter.FOCAL
                 if focal:
+                    cash_claim, cash_strike, _ = exercises[0]
+                    cash_spend = full_spot[0] + cash_strike - cash_claim
                     presenter.before_sign(initial, quantity, buy, rem, claim, strike, maximum,
-                                          int(n.rpc("eth_chainId"), 16), anchors["close"]["block"])
+                                          cash_spend, int(n.rpc("eth_chainId"), 16), anchors["close"]["block"])
                 receipt = self.batch(
                     label, [(hook, exercise), (ROUTER, self.router(key, rem, maximum, parent_time + 120))]
                 )

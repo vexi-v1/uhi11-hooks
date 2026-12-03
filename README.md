@@ -76,12 +76,12 @@ redemption pays it 1,810.333464 USDC and zero WETH, including premium and fees. 
 received 0.683635 WETH and 576.142859 USDC. November 15 was the only physical exercise in the
 14-day historical sample. We chose the larger 0.75 WETH request to exercise the shortfall route.
 
-Two anonymous public clones on an Apple Silicon Mac with Foundry 1.3.5 and solc already installed
-took **113 and 129 seconds** from clone through build, signed replay and offline verification.
-The second run disabled Anvil’s RPC storage cache. Measurements cover the four successful branches
-at [revision 0dd1bea](https://github.com/vexi-v1/uhi11-hooks/tree/0dd1bea913d7a31f06dace15d8d86b5eb433a92b).
-The current runner also mines a rejected order. A spot limit one USDC atom too low rolls back the
-whole batch and leaves the right in the Safe. [Matched receipts, limits and gas](research/rangecall-fork/SAFE.md) · [Presenter guide](docs/finalist-demo.md).
+An anonymous public clone on an Apple Silicon Mac with Foundry 1.3.5 and solc already installed
+took **131.5 seconds** with Anvil’s RPC storage cache disabled. Checkout took 53.9 seconds, build
+31.9, the signed replay with an immediate Enter 45.0, and offline verification 0.6. This run
+verified four purchases and one rejected order. A spot limit one USDC atom too low rolled back the
+whole batch and left the right in the Safe. Archive and download speeds affect the time.
+[Measured revision](https://github.com/vexi-v1/uhi11-hooks/tree/ea37a61b6b55ac1dcced9313a85fa85242b521f3) · [Matched receipts, limits and gas](research/rangecall-fork/SAFE.md) · [Presenter guide](docs/finalist-demo.md).
 
 ### Offline alternative
 
