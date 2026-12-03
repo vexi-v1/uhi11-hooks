@@ -16,6 +16,26 @@ Drop `--human` for JSON. The series ID and fields ending in `Raw` are decimal st
 
 On Ethereum the tool uses the canonical PoolManager and V4Quoter. Elsewhere, pass the trusted official `--quoter` deployment for that network. It must report the same immutable PoolManager as the hook. The ordinary PoolKey always uses the hook's two sorted currencies and a zero hook address. Fee and spacing default to the series pool's values. Specify the fee and spacing of the independent ordinary pool you want to compare. Pass its expected bytes32 ID with `--spot-pool-id` to reject a mismatched pair, fee or spacing. The cash-only exercise can remove liquidity from the hooked pool, so its pre-exercise depth cannot price this second route. [Ethereum deployments](https://developers.uniswap.org/docs/protocols/v4/deployments)
 
+## Compare purchases before paying the auction premium
+
+A buyer who needs another 0.75 WETH can price three entry choices at one block. The CLI simulates a bid from the buyer with the current whole-lot ask as its ceiling. It also asks the ordinary v4 Quoter for the full exact output and for the exact input equal to that premium. Each spot row shows the additional BASE acquired now, the amount still needed and whether the buyer's QUOTE balance covers the spend. A bid acquires one right and delivers zero BASE immediately. The buyer may owe strike at exercise, and the lot can lose physical inventory or close. Future acquisition costs are unknown.
+
+```sh
+python3 tools/rangecall-holder/compare.py --before-bid --chain-id 1 --block latest \
+  --buyer "$BUYER" --hook "$RANGECALL_HOOK" --series "$SERIES_ID" \
+  --base 0.75 --spot-pool-id "$ORDINARY_POOL_ID" --human
+```
+
+Each alternative starts from the same wallet, block, and ordinary pool. The comparator shows token affordability before gas. A spot swap still requires an authorized router and a current inclusion price. An auction quote also checks the buyer's existing hook allowance and simulates the actual bid. After the auction, the full spot quote remains available. A missing ordinary pool produces an unavailable spot route. The ordinary pool ID fixes the comparator; equal liquidity in the finalist experiment comes from seeding both pools alike. [Pool construction and signed control](../../research/rangecall-fork/SAFE-ENTRY.md)
+
+The finalist Safe held 2,000 USDC and zero WETH before placing its bid. In the common parent block the whole-lot ask was **3.763095 USDC**. Buying all **0.75 WETH** immediately cost **1,305.171413 USDC**. Spending the ask on spot acquired **0.002166257839964270 WETH**, leaving **0.747833742160035730 WETH** to source. Both spot quantities and costs matched signed Safe fills on sibling fork snapshots. The next block's bid cleared at **3.760085 USDC** as the Dutch ask decayed. This is the entry size used by the separate equal-realized-outlay control. The fork verifies each transaction and reads the buyer's balances. Both BASE currency orders are also exercised locally with matched v4 liquidity.
+
+```sh
+python3 tools/rangecall-holder/check.py
+python3 research/rangecall-fork/safe_entry.py fresh-entry.json
+python3 research/rangecall-fork/run.py --verify fresh-entry.json
+```
+
 ## Exit when an order is cancelled
 
 Use `--liquidate` when the holder wants **zero additional BASE**. It compares the cash claim with exercising for every available BASE and selling that exact quantity in the specified ordinary pool. The sale uses the official exact-input quote at the same block. The JSON reports each consumed right's net QUOTE cost in `netQuoteRaw`. A negative cost is a payment to the holder. Holding the right takes no action and pays nothing immediately. Either exit can cost more than waiting.

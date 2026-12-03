@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare a RangeCall holder's exercise and spot routes for the same exact base amount at one block."""
+"""Compare RangeCall and ordinary v4 choices at one block, before a bid or while holding the right."""
 
 import argparse
 import json
@@ -97,7 +97,11 @@ def decision(rpc, options):
     if chain != 1 and not options.quoter:
         raise ValueError("Specify the trusted V4Quoter deployment with --quoter on this chain")
     quoter = address(options.quoter or MAINNET_QUOTER)
-    hook, lens, holder = map(address, (options.hook, options.lens, options.holder))
+    before_bid = getattr(options, "before_bid", False)
+    hook, holder = map(address, (options.hook, options.holder))
+    lens = address(options.lens) if options.lens else None
+    if not before_bid and not lens:
+        raise ValueError("Supply --lens for holder decisions")
     if chain == 1 and quoter != MAINNET_QUOTER:
         raise ValueError("Ethereum mainnet uses the canonical v4 Quoter")
     if options.series < 1 or options.series >= 2**256:
@@ -128,7 +132,7 @@ def decision(rpc, options):
         return address(f"0x{value:040x}")
 
     for role, addr in [("hook", hook), ("lens", lens), ("quoter", quoter)]:
-        if rpc("eth_getCode", addr, pin) == "0x":
+        if addr and rpc("eth_getCode", addr, pin) == "0x":
             raise ValueError(f"Missing {role} code at requested block")
     manager = decoded_address(uint(hook, "poolManager()"))
     if decoded_address(uint(quoter, "poolManager()")) != manager or (
@@ -200,6 +204,8 @@ def decision(rpc, options):
         out["walletExecution"] = (
             "Holder has code. Simulation uses its address as caller. Verify the wallet's signing and execution path separately."
         )
+    if before_bid:
+        return compare_entry(out, read, uint)
     if right != 1 or phase not in ("Live", "KnockedOut"):
         reason = "Wallet does not own this series right" if right != 1 else f"Series phase is {phase}"
         if liquidate:
@@ -403,6 +409,48 @@ def decision(rpc, options):
     return out
 
 
+def compare_entry(out, read, uint):
+    """Price three independent actions from the same pre-bid wallet and block."""
+    hook, buyer, series, target = out["hook"], out["holder"], out["series"], out["requestedBaseRaw"]
+    quote, spot = out["quoteToken"], out["spot"]
+    balance = uint(quote, "balanceOf(address)", buyer)
+    out.update(mode="beforeBid", holderQuoteBalanceRaw=balance)
+    out.pop("comparison")
+
+    def spot_quote(exact_input, amount):
+        method = "quoteExactInputSingle" if exact_input else "quoteExactOutputSingle"
+        if not 0 < amount < 2**127:
+            return unavailable("Swap amount is outside the v4 signed delta range")
+        try:
+            other, _ = read(spot["quoter"], f"{method}(({KEY},bool,uint128,bytes))",
+                            f"({spot['poolKey']},{str(spot['zeroForOne']).lower()},{amount},0x)")
+        except Reverted:
+            return unavailable("Ordinary v4 pool could not quote this amount")
+        if other == 0:
+            return unavailable("Ordinary v4 pool returned zero for this trade")
+        spent, received = (amount, other) if exact_input else (other, amount)
+        return dict(status="quoted", quoteSpendRaw=spent, baseReceivedRaw=received,
+                    targetRemainingRaw=max(0, target - received), balanceCoversSpend=balance >= spent)
+
+    out["spotFull"] = spot_quote(False, target)
+    if out["phase"] != "Auction":
+        reason = f"Series phase is {out['phase']}; no current auction ask"
+        return dict(out, bid=unavailable(reason), spotAtPremium=unavailable(reason))
+    premium, _, lot, _, _ = read(hook, "quote(uint256)", series)
+    allowance = uint(quote, "allowance(address,address)", buyer, hook)
+    bid = dict(premiumRaw=premium, currentLotBaseRaw=lot, baseReceivedNowRaw=0, targetRemainingRaw=target,
+               balanceCoversSpend=balance >= premium, allowanceCoversSpend=allowance >= premium)
+    try:
+        paid = uint(hook, "bid(uint256,uint256,address)", series, premium, buyer)
+    except Reverted:
+        bid.update(unavailable("Bid simulation reverted at the quoted ask"))
+    else:
+        if paid != premium:
+            raise ValueError("Auction quote and pinned bid simulation disagree")
+        bid["status"] = "simulated"
+    return dict(out, bid=bid, spotAtPremium=spot_quote(True, premium))
+
+
 def present(result):
     print(f"Block {result['block']['number']}  {result['block']['hash']}  |  chain {result['chainId']}")
     print(f"Series {result['series']}  {result['phase']}  |  right balance {result['holderRight']}")
@@ -412,6 +460,29 @@ def present(result):
     print(f"QUOTE  {result['quoteToken']}")
     if "walletExecution" in result:
         print(result["walletExecution"])
+    if result.get("mode") == "beforeBid":
+        def amount(value, side):
+            return human_amount(value, result[side + "Decimals"], side.upper())
+        print(f"Wallet balance  {amount(result['holderQuoteBalanceRaw'], 'quote')}")
+        bid = result["bid"]
+        if "premiumRaw" in bid:
+            print(f"Whole-lot right  {amount(bid['premiumRaw'], 'quote')} premium, "
+                  f"{amount(bid['currentLotBaseRaw'], 'base')} in range now, zero BASE received at bid")
+            print(f"  Balance covers premium: {bid['balanceCoversSpend']}. Hook allowance covers premium: "
+                  f"{bid['allowanceCoversSpend']}. Bid simulation: {bid['status']}.")
+        if "reason" in bid:
+            print("  " + bid["reason"])
+        for key, label in (("spotFull", "Buy full target now"), ("spotAtPremium", "Spend the premium on spot now")):
+            route = result[key]
+            if route["status"] == "quoted":
+                print(f"{label}  {amount(route['quoteSpendRaw'], 'quote')} buys "
+                      f"{amount(route['baseReceivedRaw'], 'base')}, "
+                      f"{amount(route['targetRemainingRaw'], 'base')} still needed. "
+                      f"Balance covers spend: {route['balanceCoversSpend']}.")
+            else:
+                print(f"{label}  {route['reason']}")
+        print("Spot quotes exclude gas and router authorization. Future inventory and top-up cost depend on the path.")
+        return
     if result.get("mode") == "liquidate":
         print(result["hold"])
         for key, label in (("cashOnly", "Claim cash"), ("exerciseAndSell", "Exercise and sell all delivered BASE")):
@@ -478,8 +549,10 @@ def main():
         "--block", default="latest", help="block hash, decimal/hex height, or latest (resolved once)"
     )
     parser.add_argument("--chain-id", type=int, help="require this chain")
-    for arg in ("holder", "hook", "lens"):
-        parser.add_argument("--" + arg, required=True)
+    parser.add_argument("--lens", help="exercise lens required for holder routes")
+    parser.add_argument("--before-bid", action="store_true", help="compare the whole-lot ask with two ordinary spot purchases")
+    parser.add_argument("--holder", "--buyer", required=True, help="wallet evaluated at the pinned block")
+    parser.add_argument("--hook", required=True)
     parser.add_argument("--series", type=int, required=True)
     amt = parser.add_mutually_exclusive_group(required=True)
     amt.add_argument("--base-raw", type=int, help="exact amount in smallest token units")
@@ -501,6 +574,8 @@ def main():
                         help="router deadline in seconds from the pinned block (default 120)")
     parser.add_argument("--human", action="store_true", help="print a wallet summary instead of JSON")
     options = parser.parse_args()
+    if options.before_bid and (options.safe_route or options.liquidate):
+        parser.error("--before-bid requires a BASE target and prices entry choices only")
     if options.safe_route and options.liquidate != (options.safe_route in ("cashOnly", "exerciseAndSell")):
         parser.error("Use --liquidate for cashOnly or exerciseAndSell, and a BASE target for purchase routes")
     if not options.rpc or not options.rpc.startswith(("https://", "http://")):
@@ -531,7 +606,10 @@ def main():
             result.get("cashOnly", {}),
             result.get("exerciseAndSell", {}),
             result.get("partialPlusSpot", {}),
-            result["comparison"],
+            result.get("comparison", {}),
+            result.get("bid", {}),
+            result.get("spotFull", {}),
+            result.get("spotAtPremium", {}),
         ):
             for key, value in group.items():
                 if key.endswith("Raw"):

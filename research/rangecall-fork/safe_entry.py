@@ -11,12 +11,14 @@ import sys
 from types import SimpleNamespace
 
 from safe_batch import ROUTER, SafeHolder
+from safe_plans import CLI, read_endpoint
 
 TARGET = 750_000_000_000_000_000
 BUDGET = 2_000_000_000
 # The finalist receipt fixes this amount before the alternative runs. Recheck the actual auction bid.
 PREMIUM = 3_760_085
 SPOT_FULL = "safe.entry.fullSpot"
+SPOT_ASK = "safe.entry.pinnedAskSpot"
 SPOT_SMALL = "safe.entry.budgetSpot"
 SPOT_REST = "safe.close.budgetTopUp"
 BID = "safe.bid"
@@ -59,6 +61,21 @@ def measure(safe, hook, managed, plain, swaps, wallet, quote, close_time, close_
         assert before["ownerWei"] - after["ownerWei"] == item["gasUsed"] * f.GAS_PRICE
         early["legs"][label] = dict(base=quantity, quote=cost, deadline=deadline, before=before, after=after)
         receipts[label], signatures[label] = item, safe.envelopes[label]
+
+    # Observe the actual Dutch ask before signing. Its next-block fill can be cheaper.
+    with read_endpoint(n) as url:
+        args = [sys.executable, str(CLI), "--before-bid", "--rpc", url, "--chain-id", "31337",
+                "--buyer", safe.address, "--hook", hook, "--series", "1", "--base-raw", str(TARGET),
+                "--quoter", f.QUOTER, "--block", parent, "--spot-pool-id", pool_ids["plain"]]
+        early["preBid"] = json.loads(subprocess.check_output(args, text=True))
+    snapshot = n.rpc("evm_snapshot")
+    spot(SPOT_ASK, int(early["preBid"]["spotAtPremium"]["baseReceivedRaw"]))
+    assert early["legs"][SPOT_ASK]["quote"] == int(early["preBid"]["bid"]["premiumRaw"])
+    assert n.rpc("evm_revert", snapshot)
+    n.timestamp = parent_time
+    n.receipts.pop(SPOT_ASK)
+    safe.envelopes.pop(SPOT_ASK)
+    assert account() == initial and pools() == bid_pools
 
     # The full early spot trade moves its own pool. Reprice each pool independently to the same external close.
     def to_close(branch):
@@ -212,8 +229,28 @@ def verify_spot(f, sample):
 
 def verify_totals(sample):
     c, items = sample["control"], sample["receipts"]
-    assert set(items) == set(sample["safeSignatures"]) == {BID, SPLIT, SPOT_FULL, SPOT_SMALL, SPOT_REST}
-    assert set(c["legs"]) == {SPOT_FULL, SPOT_SMALL, SPOT_REST}
+    entry_labels = {BID, SPOT_FULL, SPOT_SMALL}
+    if "preBid" in c:
+        entry_labels.add(SPOT_ASK)
+        proposed = c["preBid"]
+        assert proposed["block"]["hash"] == c["parent"] and proposed["block"]["timestamp"] + 1 == c["bidTime"]
+        assert proposed["mode"] == "beforeBid" and proposed["phase"] == "Auction"
+        assert proposed["chainId"] == sample["chainId"] == 31337
+        assert proposed["holder"].lower() == sample["safe"].lower() and proposed["holderRight"] == 0
+        assert proposed["hook"].lower() == sample["hook"].lower() and proposed["series"] == "1"
+        assert proposed["spot"]["poolId"] == c["poolIds"]["plain"]
+        assert proposed["bid"]["status"] == "simulated" and proposed["bid"]["allowanceCoversSpend"]
+        assert int(proposed["holderQuoteBalanceRaw"]) == c["initial"]["wallet"][1]
+        assert int(proposed["bid"]["premiumRaw"]) == c["legs"][SPOT_ASK]["quote"] >= sample["premiumUSDC"]
+        assert int(proposed["bid"]["baseReceivedNowRaw"]) == 0 and int(proposed["requestedBaseRaw"]) == TARGET
+        for key, label in (("spotFull", SPOT_FULL), ("spotAtPremium", SPOT_ASK)):
+            route, leg = proposed[key], c["legs"][label]
+            assert route["status"] == "quoted" and route["balanceCoversSpend"]
+            assert leg["before"] == c["initial"]
+            assert int(route["quoteSpendRaw"]) == leg["quote"] and int(route["baseReceivedRaw"]) == leg["base"]
+            assert int(route["targetRemainingRaw"]) == max(0, TARGET - leg["base"])
+    assert set(items) == set(sample["safeSignatures"]) == entry_labels | {SPLIT, SPOT_REST}
+    assert set(c["legs"]) == (entry_labels - {BID}) | {SPOT_REST}
     assert c["initial"]["wallet"] == [0, BUDGET] and c["initial"]["right"] == 0
     assert sample["target"] == TARGET and sample["premiumUSDC"] == c["legs"][SPOT_SMALL]["quote"] == PREMIUM
     bid, close = (sample["reference"][name] for name in ("bid", "close"))
@@ -223,7 +260,7 @@ def verify_totals(sample):
     for path in c["closePaths"].values():
         assert path["pools"]["hook"] == path["pools"]["plain"]
         assert path["pools"]["plain"]["slot0"] == [*close["slot0"][:2], 0, 500]
-    for label in (BID, SPOT_FULL, SPOT_SMALL):
+    for label in entry_labels:
         assert items[label]["timestamp"] == c["bidTime"] and items[label]["parentHash"] == c["parent"]
         assert sample["safeSignatures"][label]["nonce"] == c["initial"]["safeNonce"]
     for label in (SPLIT, SPOT_REST):

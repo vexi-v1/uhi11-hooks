@@ -121,6 +121,9 @@ python3 scripts/compare_scenarios.py --downside-weight 0.05
 
 RangeCall buyers can [find the first affordable auction second](docs/rangecall/BID-WINDOW.md) for a
 signed maximum premium. The read-only tool uses a pinned fork and the actual hook quote.
+Before bidding they can also compare that premium with buying the whole order now or spending
+just the premium on spot. The tool reports how much WETH each choice leaves to buy and whether
+the wallet can fund it. [Pre-bid wallet comparison](tools/rangecall-holder/README.md#compare-purchases-before-paying-the-auction-premium).
 Before committing inventory, an LP can compare its own premium for keeping or adding liquidity. The
 planner shows how late a bid can arrive and still meet the LP's minimum. An unsold lot pays zero.
 [Writer planner and two executed LP claims](docs/rangecall/WRITER-WINDOW.md).

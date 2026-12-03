@@ -40,4 +40,10 @@ python3 research/rangecall-fork/safe_entry.py fresh-entry.json
 python3 research/rangecall-fork/run.py --verify research/rangecall-fork/safe-entry-example.json
 ```
 
+Fresh replays also run the [pre-bid wallet comparison](../../tools/rangecall-holder/README.md#compare-purchases-before-paying-the-auction-premium) at the common parent. A separate signed spot fill spends the whole-lot ask visible then, 3.763095 USDC. The archived five-transaction sample uses the next-block bid payment, 3.760085 USDC, to size its equal-realized-outlay control.
+
+The Quoter's exact-input result sized the separate purchase. The Safe then executed an exact-output
+order for those 0.002166257839964270 WETH, spending exactly the quoted 3.763095 USDC.
+[Six signed transactions and pre-bid wallet quotes](before-bid-example.json).
+
 The finalist presentation covers a later decision by a Safe that already owns the right. [Same-holder closing comparison](SAFE.md)
