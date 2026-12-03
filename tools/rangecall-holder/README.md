@@ -170,3 +170,19 @@ When the live range covers the full order, omit `--spot-pool-id`. The closing pl
 ## Move a slice of a Safe-owned v3 NFT
 
 A Safe LP with an ordinary Ethereum USDC/WETH 0.05% NFT can preview the least liquidity needed to leave a requested WETH amount at the range midpoint. The planner checks both pool prices and an open, matching-tick RangeCall series at one block, then simulates a capped v3 decrease, collection and hook deposit as one Safe batch. It reports any one-wei funding need and the fees that will remain on the NFT. [Command, historical selection and signed comparison](../../research/rangecall-new-v3-ranges/nft-migration/README.md)
+
+## Recover an unfilled series as a Safe writer
+
+Use the trusted RangeCall hook address, the Safe that owns the LP shares, and a canonical Ethereum or Ethereum-fork block. The CLI resolves `latest` once when `--block` is omitted. It requires the Ethereum Safe 1.4.1 singleton/proxy, MultiSendCallOnly and official v4 PoolManager runtimes. It sends only read-only RPC requests. [RangeCall redemption rules](../../src/rangecall/RangeCallHook.sol)
+
+```sh
+python3 tools/rangecall-holder/recover_unsold.py \
+  --rpc "$ETH_RPC_URL" --safe "$WRITER_SAFE" --hook "$RANGECALL_HOOK" \
+  --series 1 --block "$BLOCK_HASH" --json
+```
+
+- In **Void**, the unsigned batch calls `close(series)` and then `redeem(series)` atomically. Expected BASE and QUOTE are the writer's pro-rata share after a separate, temporary `eth_call` that closes and reads the receipt. If that preview is unavailable, the expected amounts are `null`. The full Safe batch must simulate successfully regardless. The pre-close zero receipt is still unsettled. The preview requires the verified Ethereum Multicall3 runtime. [Multicall3 deployment](https://etherscan.io/address/0xca11bde05977b3631167028862be2a173976ca11#code)
+- In **Unsold**, the batch contains only `redeem(series)`. Its projected return is checked against an `eth_call` from the Safe and the stored receipt. If someone closes the series before the Void batch is included, its first call reverts. Prepare again at a new canonical block and sign the new payload. A Safe with zero remaining shares, an earlier phase, or an already sold series gets no payload.
+- Outputs include BASE/QUOTE token addresses in the hook's original currency order, raw expected amounts, the pinned block, Safe nonce, inner calls and Safe transaction hash. Estimates apply at that block. The contract exposes no minimum-output or deadline parameter for redemption. A changed pool price before a Void close can change proceeds. The simulation covers the inner calls with the Safe as caller. Future inclusion, owner signatures and Safe guards are outside that simulation.
+
+The callable is `prepare_recovery(rpc, safe, hook, series, block="latest")` in [recover_unsold.py](recover_unsold.py). Run the offline regression checks with `python3 tools/rangecall-holder/check_recover_unsold.py`.

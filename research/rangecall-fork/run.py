@@ -183,7 +183,9 @@ def sqrt_even_tick(tick):
     return (demo.Q96 * 10_001 ** (tick // 2) + denominator - 1) // denominator
 
 
-def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid=None, fund_setup=None, safe_funding=2_000 * 10**6, lot_weth=1, expected_fork_hash=CLOSE_HASH):
+def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid=None, fund_setup=None, safe_funding=2_000 * 10**6, lot_weth=1, expected_fork_hash=CLOSE_HASH, writer_study=None):
+    if writer_study is not None and (not safe_batch or study is not None or before_safe_bid is not None):
+        raise ValueError("The writer comparison requires its own Safe fork run")
     admin, writer, buyer, plain_lp = n.actors
     head = n.rpc("eth_getBlockByNumber", "latest", False)
     close_block = row["closeBlock"]
@@ -281,7 +283,7 @@ def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid
     ]:
         if not safe_batch or who != buyer:
             approve(label, who, token, dest)
-    if safe_batch:
+    if safe_batch and writer_study is None:
         if study:
             study.measure_spot_approval(safe, n.timestamp + 2 * 86400)
         safe.approve(hook, n.timestamp + 2 * 86400, 2_000 * 10**6 * lot_weth)
@@ -298,12 +300,15 @@ def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid
     epoch = n.timestamp
     n.invoke("series.open", admin, hook, "openSeries(int24,int24,uint40,uint40,uint40,uint16,uint128)",
              lo, hi, epoch + 3600, epoch + 7200, epoch + 86400, study.reserve_bps if study else 20, 2 * lot_weth * 10**18)
-    before = wallet(writer)
-    n.invoke("writer.deposit", writer, hook, "deposit(uint256,uint128,uint256)", 1, lot_liquidity, demo.MAX)
-    deposited = [a - b for a, b in zip(before, wallet(writer))]
-    before = wallet(plain_lp)
-    position("plain.deposit", plain_lp, plain, lo, hi, lot_liquidity)
-    demo.check(deposited == [a - b for a, b in zip(before, wallet(plain_lp))] == [opening_base, 0], "LP deposits diverged")
+    if writer_study is not None:
+        writer_study.deposit(n, safe, wallet, hook, modify, plain, lo, hi, lot_liquidity, opening_base, epoch)
+    else:
+        before = wallet(writer)
+        n.invoke("writer.deposit", writer, hook, "deposit(uint256,uint128,uint256)", 1, lot_liquidity, demo.MAX)
+        deposited = [a - b for a, b in zip(before, wallet(writer))]
+        before = wallet(plain_lp)
+        position("plain.deposit", plain_lp, plain, lo, hi, lot_liquidity)
+        demo.check(deposited == [a - b for a, b in zip(before, wallet(plain_lp))] == [opening_base, 0], "LP deposits diverged")
 
     topic = demo.cast("keccak", "Swap(bytes32,address,int128,int128,uint160,uint128,int24,uint24)")
 
@@ -329,6 +334,8 @@ def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid
     demo.check(slot(original) == closing and quote(original, request) == initial_quote,
                "Local initialization moved the historical spot market")
 
+    if writer_study is not None:
+        return writer_study.finish(anchors)
     if before_safe_bid is not None:
         before_safe_bid(safe, hook, managed, plain, swaps, wallet, quote, epoch + close_offset, closing[0])
     if study:
