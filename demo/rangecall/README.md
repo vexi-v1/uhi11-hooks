@@ -21,6 +21,8 @@ python3 demo/rangecall/run.py --present --evidence rangecall-receipt.json
 
 Both Uniswap v4 pools start at the same price with the same 0.05% swap fee, identical background liquidity and identical 1,198.016133099329708316 BASE deposits in ticks 200–690. The buyer pays the auction premium. A trader then moves both pools to approximately 1.0404 QUOTE per BASE. The runner checks the two Swap events agree on input, output, active liquidity and ending price.
 
+The buyer's bid leaves the writer's sell range in the pool. The runner reads the **same position from PoolManager storage** before the bid, after the bid, after the trader's swap and after exercise. Its liquidity is respectively `50000e18`, `50000e18`, `50000e18` and `0`. The swap ends with `550000e18` active liquidity across the writer and background positions. The writer receives **0.248882889122647102 QUOTE** in trading fees from that post-bid swap. A fee-only collection preview on the ordinary twin returns exactly the same amount. The JSON result's `workingRange` records the deposit transaction, pool and position IDs, storage slot and fees. [Pinned v4 position storage layout](https://github.com/Uniswap/v4-core/blob/59d3ecf53afa9264a16bba0e38f4c5d2231f80bc/src/libraries/StateLibrary.sol#L279-L286)
+
 | Buyer pays for 100 BASE | QUOTE |
 | --- | ---: |
 | Actual exact-output spot purchase on the hookless pool, including fee and price impact | 104.111353946834373219 |

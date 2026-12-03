@@ -22,6 +22,9 @@ SWAP = f"swap({KEY},(bool,int256,uint160),(bool,bool),bytes)"
 MAX = 2**256 - 1
 GENESIS = 1800000000
 MAX_SQRT_PRICE_MINUS_ONE = 1461446703485210103287273052203988822378723970341
+POOLS_SLOT = 6
+POSITIONS_OFFSET = 6
+UINT128_MASK = 2**128 - 1
 
 
 def cast(*args):
@@ -181,11 +184,21 @@ def exercise_demo(n, present=False):
            200, 690, start, start + 3600, start + 86400, 20, 10_000 * UNIT)
     lp_start = balances(writer)
     control_start = balances(control)
-    n.send(writer, hook, "deposit(uint256,uint128,uint256)", 1, liquidity, MAX)
+    deposit_tx = n.send(writer, hook, "deposit(uint256,uint128,uint256)", 1, liquidity, MAX)
     position(control, twin, 200, 690, liquidity)
     deposit = lp_start[0] - balances(writer)[0]
     check(deposit == control_start[0] - balances(control)[0], "Initial base deposits diverged")
     check(lp_start[1] == balances(writer)[1] and control_start[1] == balances(control)[1], "Unexpected quote deposit")
+
+    # Match v4 Position.calculatePositionKey and StateLibrary.getPositionLiquidity on the pinned core.
+    pool_id = cast("keccak", cast("abi-encode", f"pool({KEY})", key))
+    position_id = cast("keccak", cast("abi-encode", "--packed", "position(address,int24,int24,bytes32)",
+                                      hook, 200, 690, f"0x{1:064x}"))
+    pool_slot = int(cast("index", "bytes32", pool_id, POOLS_SLOT), 16)
+    position_slot = cast("index", "bytes32", position_id, pool_slot + POSITIONS_OFFSET)
+
+    def range_liquidity():
+        return words(n.call(writer, manager, "extsload(bytes32)", position_slot))[0] & UINT128_MASK
 
     amount, minimum = 100 * UNIT, 100 * UNIT
     target = Q96 * 102 // 100
@@ -256,7 +269,9 @@ def exercise_demo(n, present=False):
     restore_pre_bid(no_bid_snapshot)
 
     n.timestamp = start + 1800 - 1
+    liquidity_before_bid = range_liquidity()
     bid = n.send(holder, hook, "bid(uint256,uint256,address)", 1, MAX, holder)
+    liquidity_after_bid = range_liquidity()
     bid_block = n.rpc("eth_getBlockByHash", bid["blockHash"], False)
     check(early_block["timestamp"] == bid_block["timestamp"] and bid_block["parentHash"] == pre_bid["hash"],
           "The early spot fill and auction purchase must share a decision state and timestamp")
@@ -265,6 +280,9 @@ def exercise_demo(n, present=False):
     plain_swap, plain_spot = advance(twin)
     check(spot == plain_spot == no_bid_hook_move == no_bid_plain_move and spot[2] == target,
           "Swap paths, liquidity or final prices diverged between the purchased and skipped rights")
+    liquidity_after_swap = range_liquidity()
+    check(liquidity_before_bid == liquidity_after_bid == liquidity_after_swap == liquidity and spot[3] == 11 * liquidity,
+          "The same sell range must stay deposited and contribute to active liquidity after the auction")
 
     lens_result = n.call(holder, lens, "prepareExerciseWithMinBase(address,uint256,uint128,uint128,uint16,bytes)",
                          hook, 1, amount, minimum, 0, "0x")
@@ -407,6 +425,19 @@ def exercise_demo(n, present=False):
     check((bought, strike, claim, close_price) == (amount, values[2], values[1], target), "Exercise event disagrees with quote")
     check(after == [before[0] + bought, before[1] + claim - strike], "Holder settlement mismatch")
     check(lp_after == lp_before, "The LP's wallet changed before redemption")
+    liquidity_after_exercise = range_liquidity()
+    fee_base, fee_quote = words(n.call(writer, hook, "receipt(uint256)", 1))[15:17]
+    # A zero-liquidity change on the plain twin collects only fees. eth_call leaves its withdrawal intact.
+    plain_fee_delta = words(n.call(control, router, MODIFY, twin, f"(200,690,0,{ZERO_WORD})", "0x"))[0]
+    plain_fee_base, plain_fee_quote = plain_fee_delta >> 128, plain_fee_delta & UINT128_MASK
+    check(liquidity_after_exercise == 0 and fee_base == plain_fee_base == 0 and fee_quote == plain_fee_quote > 0,
+          "Exercise must release the position and credit the same post-bid trading fees as the plain range")
+    working_range = dict(poolId=pool_id, positionId=position_id, poolManagerPositionSlot=position_slot,
+                         depositTx=deposit_tx["transactionHash"], beforeBid=liquidity_before_bid,
+                         afterBid=liquidity_after_bid, afterSwap=liquidity_after_swap,
+                         afterExercise=liquidity_after_exercise, activeLiquidityAfterSwap=spot[3],
+                         writerFeeBase=fee_base, writerFeeQuote=fee_quote,
+                         plainFeeBase=plain_fee_base, plainFeeQuote=plain_fee_quote)
     redeemable = words(n.call(writer, hook, "redeem(uint256)", 1))
     redeem = n.send(writer, hook, "redeem(uint256)", 1)
     lp_final = balances(writer)
@@ -474,6 +505,7 @@ def exercise_demo(n, present=False):
                 hook=hook, deployTx=hook_deploy["transactionHash"], poolManager=manager, quoteLens=lens,
                 roles=dict(holder=holder, lp=writer, plainLP=control),
                 range=dict(lowerTick=200, upperTick=690, liquidity=liquidity, baseDeposited=deposit),
+                workingRange=working_range,
                 bidTx=bid["transactionHash"], premium=premium, lpClaimablePremiumBefore=claimable_premium,
                 hookSwapTx=hooked_swap, plainSwapTx=plain_swap,
                 finalSqrtPriceX96=target, block=int(exercise["blockNumber"],16), exerciseTx=exercise["transactionHash"],

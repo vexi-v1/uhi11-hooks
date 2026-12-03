@@ -42,8 +42,9 @@ RangeCall's distinct behavior is visible **after the bid**. The same sell range 
 earns ordinary position fees when price trades inside it, and those swaps determine how much base
 remains deliverable. The holder can buy that base and collect the cash claim on inventory already sold.
 If a swap finishes through the far bound, the hook closes the position inside that swap and funds the
-cap claim even if a later swap reverses. The signed demo and cap-crossing tests demonstrate that
-combination. [Executed purchase against spot](../demo/rangecall/README.md) ·
+cap claim even if a later swap reverses. Four reads of the same PoolManager position show its
+liquidity surviving both the bid and an ordinary trader's swap. It earns the same **0.248883 QUOTE**
+as the matched plain range and closes on exercise. [Position reads, fees and executed purchase](../demo/rangecall/README.md#the-buyers-decision) ·
 [Cap and plain-pool checks](../test/rangecall/RangeCallLatch.t.sol).
 
 ## RangeCall — deciding whether to sell the right
@@ -134,6 +135,13 @@ financing and gas. The fee share needed to cover its marginal expected payout an
 that sample was **36.24%–38.03%**, before gas. Those rates would also cost the covered LP more.
 [Prespecified holdout and pricing assumptions](../research/v4-holdout/README.md).
 
+Would a higher minimum entry price help a FloorRange underwriter choose better terms? Requiring
+WETH to hold its opening price admitted 10 of 28 offers. At a fixed 1,000 USDC position size,
+those fills lost the writer an average **0.7871–0.8120 USDC each** after financing and its own gas.
+Of the 18 declined terms, one LP gave up 0.5142–0.5176 USDC of net protection and the other 17
+kept their fees. The guard gives the underwriter control over entry. It did not identify profitable
+fills in these windows. [Both entry rules and all 28 offers](../research/floorrange-entry/README.md).
+
 **Could both parties have beaten their alternatives on the demo trade?** We actually executed the
 spot buyer and ordinary LP together on one hookless pool, reversing their transaction order in a
 second run. At a common closing mark, the buyer's maximum and LP's minimum premium overlapped by
@@ -141,7 +149,12 @@ just **0.0649–0.0733 QUOTE** before gas. The 6.1111 QUOTE paid in the demo was
 minimums. At 1 gwei and 3,000 QUOTE per native token each interval disappeared. For a sale before
 the price move, the buyer and LP must value the possible outcomes differently enough to cover their
 costs. The field test is to obtain independent bid and ask prices for the same quantity, lot,
-expiry and gas terms. [Both transaction orders, receipts and thresholds](../research/rangecall-sizing/JOINT-PREMIUM.md).
+expiry and gas terms. Scaling both liquidity and target quantity by 10× still left a gap. At 100×,
+a signed bid of **690.348587 QUOTE** and subsequent 10,000 BASE delivery left the buyer and writer
+ahead by at least **2.2967 and 2.3993 QUOTE**, respectively, after their own gas. We selected the
+bid timestamp with knowledge of the price path. The result shows a feasible auction price on that
+path. It leaves the real participants' advance willingness to pay unmeasured.
+[Both transaction orders, signed scale test and thresholds](../research/rangecall-sizing/JOINT-PREMIUM.md).
 
 | Official criterion | How the team weighs the evidence |
 | --- | --- |
