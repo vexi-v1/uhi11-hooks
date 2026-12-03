@@ -1,5 +1,7 @@
 # How often must the writer find a buyer?
 
+The follow-up prices opening, auction recovery and each sold exit at its historical block. Its November non-calibration threshold is **5.08%**, or **19.58%** including the pilot, under an equal fill probability. October did not break even even if every eligible offer sold. The 21.77% estimate below isolates the earlier pilot-fee assumption. [Dated costs and measured exits](dated/README.md)
+
 A writer listing the original one-WETH RangeCall each day needed a buyer on **21.77% of November's 27 non-calibration offers** to cover the measured listing and unfilled-exit costs at pilot gas prices, assuming equally likely eligible fills and zero incremental sold-exit cost. The early half needed 50.94%, the late half 14.21%. In the preceding October cohort, equal-probability participation lost money at every fill rate. The auctions were modeled. Neither cohort observed a paying bidder or estimates how often one would arrive. [Prespecified experiment](PROTOCOL.md) · [October daily transfers](../../v4-october/call/results.json) · [November terms and pilot](../../rangecall-reserve/README.md)
 
 ## What an unfilled listing costs
