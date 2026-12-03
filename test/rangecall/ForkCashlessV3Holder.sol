@@ -13,6 +13,7 @@ interface IFixtureV3Router {
         uint256 amountOutMinimum;
         uint160 sqrtPriceLimitX96;
     }
+
     function exactInputSingle(Sale calldata params) external payable returns (uint256);
 }
 
@@ -22,16 +23,13 @@ contract ForkCashlessV3Holder is ForkCashlessHolder {
 
     constructor(address solver, RangeCallHook seriesHook) ForkCashlessHolder(solver, seriesHook) {}
 
-    function onExercise(uint256 id, uint256 amount, uint256 owed, uint256, bytes calldata data)
-        external override
-    {
+    function onExercise(uint256 id, uint256 amount, uint256 owed, uint256, bytes calldata data) external override {
         require(msg.sender == address(hook) && abi.decode(data, (uint256)) == id && amount != 0);
         address tokenIn = Currency.unwrap(base);
         address tokenOut = Currency.unwrap(quote);
         require(IERC20Minimal(tokenIn).approve(address(ROUTER), amount));
-        uint256 received = ROUTER.exactInputSingle(
-            IFixtureV3Router.Sale(tokenIn, tokenOut, 100, address(this), amount, owed, 0)
-        );
+        uint256 received =
+            ROUTER.exactInputSingle(IFixtureV3Router.Sale(tokenIn, tokenOut, 100, address(this), amount, owed, 0));
         if (owed != 0) require(IERC20Minimal(tokenOut).approve(address(hook), owed));
         emit Sale(amount, received, owed);
     }
