@@ -17,6 +17,20 @@ permissions:
 
 jobs:
   replay:
+    name: Replay ${{ matrix.choice }} first
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - choice: inventory
+            answer: ''
+            route: safe.twin.split
+          - choice: cash
+            answer: cash
+            route: safe.twin.cashSpot
+    env:
+      PRESENT_INPUT: ${{ matrix.answer }}
+      EXPECTED_ROUTE: ${{ matrix.route }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -40,7 +54,7 @@ jobs:
           mkdir "$RUNNER_TEMP/finalist"
           forge build --quiet
           python3 research/rangecall-fork/run.py --safe --present \
-            --evidence "$RUNNER_TEMP/finalist/receipt.json" <<< '' | tee "$RUNNER_TEMP/finalist/rehearsal.txt"
+            --evidence "$RUNNER_TEMP/finalist/receipt.json" <<< "$PRESENT_INPUT" | tee "$RUNNER_TEMP/finalist/rehearsal.txt"
 
       - name: Verify both signatures, balances and the rollback offline
         shell: bash
@@ -49,19 +63,25 @@ jobs:
           python3 research/rangecall-fork/run.py --verify "$RUNNER_TEMP/finalist/receipt.json" \
             | tee "$RUNNER_TEMP/finalist/verification.txt"
           python3 - <<'PY'
-          import json, os, time
+          import hashlib, json, os, time
           from pathlib import Path
 
           folder = Path(os.environ['RUNNER_TEMP']) / 'finalist'
-          sample = json.loads((folder / 'receipt.json').read_text())
-          tx = sample['receipts']['safe.twin.split']
+          raw = (folder / 'receipt.json').read_bytes()
+          sample = json.loads(raw)
+          route = os.environ['EXPECTED_ROUTE']
+          choice = sample['presentationSelection']
+          tx = sample['receipts'][route]
+          assert choice['route'] == choice['settlementOrder'][0] == route
+          assert choice['transactionHash'] == tx['hash']
           local_time = int(time.time()) - int(os.environ['REHEARSAL_START'])
           assert tx['chainId'] == 31337 and tx['status'] == 1 and sample['rejection']['signed']['status'] == 0
           report = (f"A fresh Ubuntu runner spent {local_time} seconds on checkout, toolchain installation, build, "
                     f"a locally signed fork replay and offline verification.\n\n"
                     f"Source commit `{os.environ['GITHUB_SHA']}`. Historical Ethereum block {sample['reference']['close']['block']:,}.\n\n"
                     f"Focal transaction `{tx['hash']}` on private Anvil chain 31337, {tx['gasUsed']:,} gas. "
-                    "The runner supplied Enter at the decision prompt. The receipt and transcript are attached to this run.\n")
+                    f"The runner selected `{route}` first.\n\n"
+                    f"Receipt JSON SHA-256 `{hashlib.sha256(raw).hexdigest()}`. The receipt and transcript are attached to this run.\n")
           (folder / 'summary.md').write_text(report)
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
               summary.write(report)
@@ -69,7 +89,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: finalist-safe-rehearsal
+          name: finalist-safe-${{ matrix.choice }}
           path: ${{ runner.temp }}/finalist/
           if-no-files-found: error
           retention-days: 30

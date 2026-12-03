@@ -211,18 +211,21 @@ class SafeHolder:
             length = int.from_bytes(raw[offset : offset + 32], "big")
             calldata = "0x" + raw[offset + 32 : offset + 32 + length].hex()
             exercises[buy] = (words[1], words[2], calldata)
+        selected = presenter.before_sign(initial, plans, anchors["close"]["block"]) if plans else None
         for venue, key in markets.items():
             full_spot = quote(key, quantity)
-            for route, buy in [("split", inventory), ("cashSpot", 0)]:
+            routes = [("split", inventory), ("cashSpot", 0)]
+            if venue == "twin" and selected == "safe.twin.cashSpot":
+                routes.reverse()
+            for route, buy in routes:
                 label = f"safe.{venue}.{route}"
                 snapshot = n.rpc("evm_snapshot")
                 claim, strike, exercise = exercises[buy]
                 rem = quantity - buy
                 maximum, quoter_gas = full_spot if buy == 0 else quote(key, rem)
-                focal = presenter is not None and label == presenter.FOCAL
+                focal = label == selected
                 if focal:
-                    assert label == next(iter(plans)) and not result
-                    presenter.before_sign(initial, plans, anchors["close"]["block"])
+                    assert not result
                     receipt = execute_plan(self, label, plans[label])
                 else:
                     receipt = self.batch(
@@ -281,7 +284,7 @@ class SafeHolder:
                 )
                 assert wallet(writer) == writer_before
                 if focal:
-                    presenter.after_mined(item, initial, after)
+                    presenter.after_mined(label, item, initial, after)
                 if route == "split":
                     redeemable = d.words(n.call(writer, hook, "redeem(uint256)", 1))
                     n.invoke("writer.redeem." + venue, writer, hook, "redeem(uint256)", 1)
@@ -298,6 +301,8 @@ class SafeHolder:
                 assert n.rpc("evm_revert", snapshot)
                 n.timestamp = parent_time
                 assert n.rpc("eth_getBlockByNumber", "latest", False)["hash"] == parent and start() == initial
+                if focal:
+                    print("Fork restored. Remaining routes and LP withdrawals are comparison controls.", flush=True)
             physical, cash = [result[f"safe.{venue}.{route}"] for route in ("split", "cashSpot")]
             assert physical["claim"] == cash["claim"]
             token_saving = cash["netUSDC"] - physical["netUSDC"]
@@ -326,8 +331,17 @@ class SafeHolder:
         from safe_rollback import measure
 
         rejection = measure(self, hook, markets["twin"], quantity, result["safe.twin.split"], initial, start)
+        presentation = {}
+        if plans is not None:
+            presentation["presentationPlans"] = plans
+            presentation["presentationSelection"] = dict(
+                route=selected,
+                safeTransactionHash=plans[selected]["safeTransactionHash"],
+                transactionHash=n.receipts[selected]["hash"],
+                settlementOrder=list(result),
+            )
         return dict(
-            **({"presentationPlans": plans} if plans is not None else {}),
+            **presentation,
             rejection=rejection,
             chainId=31337,
             reference=anchors,
@@ -360,6 +374,20 @@ def verify(f, sample):
     initial = sample["initial"]
     assert sample["chainId"] == 31337 and initial["right"] == 1
     assert {k: v["keccak"] for k, v in sample["contracts"].items()} == EXPECTED
+    if "presentationSelection" in sample:
+        selection = sample["presentationSelection"]
+        selected = selection["route"]
+        plans = sample["presentationPlans"]
+        from safe_plans import ROUTES
+        assert selected in ROUTES and set(plans) == set(ROUTES)
+        assert set(plans) <= sample["outcomes"].keys()
+        other, = set(ROUTES) - {selected}
+        assert selection["settlementOrder"] == [selected, other, "safe.historical.split", "safe.historical.cashSpot"]
+        assert selection["safeTransactionHash"] == plans[selected]["safeTransactionHash"]
+        assert selection["safeTransactionHash"] == sample["safeSignatures"][selected]["innerHash"]
+        assert selection["safeTransactionHash"] != plans[other]["safeTransactionHash"]
+        item = sample["receipts"][selected]
+        assert item["rawSigned"] and selection["transactionHash"] == item["hash"] == item["receipt"]["transactionHash"]
     type_hash = d.cast("keccak", "SafeTx(" + ",".join(f"{t} {k}" for k, t in SAFE_FIELDS) + ")")
     domain_hash = d.cast("keccak", "EIP712Domain(uint256 chainId,address verifyingContract)")
     domain = d.cast("keccak", d.cast("abi-encode", "d(bytes32,uint256,address)", domain_hash, 31337, safe))
@@ -425,8 +453,11 @@ def verify(f, sample):
                 plan = sample["presentationPlans"][label]
                 unsigned = plan["safeTransaction"]
                 assert plan["block"]["hash"] == sample["parent"] == item["parentHash"]
-                assert plan["safeTransactionHash"] == signed["innerHash"] and int(unsigned["nonce"]) == signed["nonce"]
+                assert plan["safeTransactionHash"] == signed["innerHash"] and plan["chainId"] == sample["chainId"]
+                assert int(unsigned["nonce"]) == int(plan["safeNonce"]) == signed["nonce"] == initial["safeNonce"]
                 assert unsigned["to"].lower() == to and unsigned["data"] == data and unsigned["operation"] == words[3]
+                assert [int(unsigned[k]) for k in ("value", "safeTxGas", "baseGas", "gasPrice")] == [words[i] for i in (1, 4, 5, 6)]
+                assert [int(unsigned[k], 16) for k in ("gasToken", "refundReceiver")] == words[7:9]
             assert [words[i] for i in (1, 4, 5, 6, 7, 8)] == [0] * 6
             encoded = d.cast(
                 "abi-encode",
@@ -538,6 +569,8 @@ def verify(f, sample):
                 result["netUSDC"],
                 "raw USDC; owner and Safe signatures verified",
             )
+    if "presentationSelection" in sample:
+        print(f"Selected {selected} | Safe nonce {initial['safeNonce']} | signed transaction {selection['transactionHash']}")
     if sample.get("kind") == "safe-order-uncertainty":
         from order.replay import verify_routes
         verify_routes(sample)

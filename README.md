@@ -60,7 +60,8 @@ The RangeCall, Safe, orders and receipts are local.
 
 From a fresh directory with Git, Python 3 and Foundry installed, run the following commands. The
 first build obtains Solidity 0.8.26 if needed. The fork reads a public Ethereum archive by default.
-Press Enter to authorize and mine the highlighted Safe transaction.
+Press Enter for range inventory plus spot, type `cash` to buy everything on spot, or type `cancel`.
+The runner signs the chosen Safe batch on the local fork.
 
 ```sh
 git clone --depth 1 --branch codex/uhi11-exercise-and-swap-design \

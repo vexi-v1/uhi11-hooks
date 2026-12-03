@@ -23,6 +23,23 @@ if the ordinary buyer planned to purchase at close. A fully funded buyer with a 
 saved 50.829415 USDC before gas by buying all 0.75 WETH at entry.
 [No-bid Safe and ordinary LP transactions](joint/README.md) · [Buy early or reserve inventory](SAFE-ENTRY.md).
 
+### What moved in the focal transaction
+
+```mermaid
+flowchart LR
+    safe["Holder's Safe"]
+    hook["Exercise through RangeCall"]
+    spot["Ordinary v4 swap through Universal Router"]
+    safe -->|1,230.430520 USDC net| hook
+    hook -->|0.683634796190046459 WETH| safe
+    safe -->|121.810223 USDC| spot
+    spot -->|0.066365203809953541 WETH| safe
+```
+
+The 4.408968 USDC cash claim reduced the 1,234.839488 USDC gross strike before collection.
+Across both legs the Safe spent exactly 1,352.240743 USDC and received exactly 0.75 WETH.
+The writer claimed its proceeds in a later transaction.
+
 ### Where the writer's 1,810.333464 USDC came from
 
 The bid receipt contains no PoolManager liquidity change. At exercise the hook removed the same
