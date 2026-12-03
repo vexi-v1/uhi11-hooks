@@ -20,7 +20,7 @@ delivered and that a cap crossing converts the holder's remaining entitlement to
 | Writer | Minimum premium in USDC to enroll this lot, or pass. Would you commit the WETH through the cutoff even if the auction fails or a later bid pays less? When would you otherwise withdraw or move these ticks? | Keep the same WETH in an ordinary v4 range with the same liquidity and retain its fees and withdrawal flexibility. |
 
 Use the buyer's and writer's limits after their own stated costs. Count an overlap only if an
-eligible auction second quotes an amount both would accept on the same terms. If neither covers
+eligible future block can quote an amount both would accept on the same terms. Before the auction, record the possible Ethereum slots. Afterward, count the slots that actually produced blocks and record whether anyone submitted a bid. [Joint limits and historical block check](../research/rangecall-fork/joint/SLOTS.md). If neither covers
 the curator's opening cost, record the unpaid amount. With multiple LPs, compare each LP's
 minimum with its own pro-rata premium. A writer's stated minimum is a decision about enrolling
 the lot. Once it is committed, the contract allows a later valid bid at the lower Dutch price.

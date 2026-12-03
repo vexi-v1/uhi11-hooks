@@ -77,6 +77,8 @@ The cohort paid 0.369746 WETH in premia plus 0.125714 WETH in protocol fees. The
 to pay for Stryke's optionality. What a RangeCall buyer would pay for physical WETH remains open.
 [Cohort, settlement receipt and verifier](../research/stryke-premium/lifecycle/README.md).
 
+Opyn provides a physical-delivery comparison. Across eleven officially listed Ethereum ETH-call series, seven saw exercise. The first exercising wallet had previously bought its options on Uniswap. It paid 1 USDC, burned one option and received 0.004 native ETH. These transactions establish paid physical exercise. The buyer’s motive and its willingness to accept an LP’s variable remaining inventory are unknown. [Purchases, exercise and wallet balances](../research/physical-call-precedent/README.md).
+
 On the supply side, the same-month Ethereum v3 USDC/WETH 0.05% pool had 21 WETH-only
 additions that met RangeCall's opening geometry. Seventeen could each supply 0.75 WETH at
 deposit. In the first such case, 7.046082 WETH entered an existing ordinary position that

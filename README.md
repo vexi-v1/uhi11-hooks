@@ -19,7 +19,7 @@ against buying a little spot early and the rest later. [Three signed purchase st
 We also built FloorRange, a fee-funded floor for a v4 LP. On two 14-day windows, no allowed fee
 share covered the underwriter’s costs and matched a cash reserve for an LP concerned with its
 worst days. The team's finalist comparison covers both mechanisms and the closest prior winners.
-[Fee-share results](research/floorrange-share/README.md) · [Selection and judging evidence](docs/design-evidence.md#finalist-decision).
+[Observed LP ranges and USDC financing costs](research/floorrange-native-share/aave/README.md) · [Selection and judging evidence](docs/design-evidence.md#finalist-decision).
 
 The project code is MIT-licensed. Pinned dependencies include Uniswap v4 core and periphery,
 Solmate token helpers and Forge Standard Library test utilities.
@@ -137,7 +137,7 @@ just the premium on spot. The tool reports how much WETH each choice leaves to b
 the wallet can fund it. [Pre-bid wallet comparison](tools/rangecall-holder/README.md#compare-purchases-before-paying-the-auction-premium).
 Before committing inventory, an LP can compare its own premium for keeping or adding liquidity. The
 planner shows how late a bid can arrive and still meet the LP's minimum. An unsold lot pays zero.
-[Writer planner and two executed LP claims](docs/rangecall/WRITER-WINDOW.md).
+[Writer planner and two executed LP claims](docs/rangecall/WRITER-WINDOW.md) · [Check whether both price limits fit the same Ethereum block](research/rangecall-fork/joint/SLOTS.md).
 They can also [check how much base a lot could deliver at a chosen price](docs/rangecall/CAPACITY.md)
 and see the exact price boundary for their minimum order before bidding.
 RangeCall holders can [preview exercise and prepare a transaction](docs/rangecall/RESULT.md#preparing-an-exercise-from-a-wallet).

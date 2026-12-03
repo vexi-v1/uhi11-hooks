@@ -68,6 +68,7 @@ jobs:
           cmp research/stryke-premium/lifecycle/results.json "$RUNNER_TEMP/stryke-lifecycle.json"
           python3 research/rangecall-fork/joint/assess.py research/rangecall-fork/joint/original.json --verify
           python3 research/rangecall-fork/joint/assess.py research/rangecall-fork/joint/repriced.json --verify
+          python3 research/rangecall-fork/joint/slots.py example
           python3 research/rangecall-fork/v3/replay.py --verify research/rangecall-fork/v3/hybrid-original.json
           python3 research/rangecall-fork/v3/replay.py --verify research/rangecall-fork/v3/hybrid-repriced.json
           python3 research/rangecall-fork/scale/verify.py
