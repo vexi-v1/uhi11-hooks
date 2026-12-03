@@ -66,6 +66,25 @@ USDC in swap fees**. The covered LP received 575.854788 in sale proceeds, less t
 checks this decomposition against both signed withdrawals and the holder's exercise receipt.
 [Focal and ordinary-pool receipts](safe-example.json).
 
+### Who accounts for the holder's 22.030079 USDC saving?
+
+Compare the same right settled two ways. In the inventory branch the Safe buys less WETH from the ordinary spot pool. The writer receives more USDC and keeps less WETH after redeeming. The following differences are **inventory minus cash**, at the closing price of 1,834.265489 USDC per WETH. They use actual wallet balances, the writer's signed redemptions, and the ordinary pool's Swap event in each local receipt.
+
+| Participant | WETH difference | USDC difference | Change at the common mark (USDC) |
+| --- | ---: | ---: | ---: |
+| Holder | 0 | +22.030079 | **+22.030079** |
+| RangeCall writer after redeeming | −0.683634796190046459 | +1,234.839488 | **−19.128226** |
+| Ordinary spot pool | +0.683634796190046459 | −1,256.869567 | **−2.901853** |
+| Total | **0** | **0** | **0** |
+
+The spot pool supplied less WETH and took in less USDC on the smaller order. Its marked difference includes the fee and execution price of the changed spot flow. The calculation does not attribute it to any individual liquidity provider. The often-quoted **−19.777109 USDC** answers a different question: the inventory-route writer versus leaving the original range in ordinary v4. In the cash branch that writer would also have finished **0.648883 USDC behind** the same ordinary LP. The original premium was the same in both holder choices.
+
+The holder's relayer paid an extra 52,409 gas for the inventory route in this offline fixture. The writer's redemption used 25,401 less gas. At 1 gwei and the common mark those differences cost the relayer 0.096132 USDC and saved the writer 0.046592 USDC. Gas is paid in native ETH, separately from the token transfers. Re-run the signed choices on independent copies of the same checkpoint and verify that both token columns sum to zero down to the atom:
+
+```sh
+python3 research/rangecall-fork/offline/replay.py compare --evidence spread-receipts.json
+```
+
 ## Reproduce
 
 From a checkout with Foundry and recursive submodules, run the commands below. The live run took 28.75 seconds after compilation using cached fork reads; an uncached archive may take longer. The verifier uses a fresh, non-forked loopback Anvil for the EVM signature-recovery precompile. It checks outer signed envelopes, EIP-712 owner signatures, Safe success events, the mint/burn, swap receipts and underlying token transfers. Signatures and exact gas can vary with fresh local addresses.

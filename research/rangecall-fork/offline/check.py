@@ -7,7 +7,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from replay import HERE, f, run
+from replay import HERE, compare_choices, f, run
 
 
 class OfflineChoice(unittest.TestCase):
@@ -44,6 +44,18 @@ class OfflineChoice(unittest.TestCase):
         )
         self.assertNotEqual(inventory["relay"], repeat["relay"])
         self.assertNotEqual(inventory["localTransaction"]["hash"], repeat["localTransaction"]["hash"])
+
+    def test_two_signed_choices_conserve_token_atoms(self):
+        with redirect_stdout(io.StringIO()):
+            result = compare_choices(self.manifest, self.state)
+        changes = result["tokenChanges"]
+        self.assertEqual(changes["holder"]["usdcAtoms"], 22_030_079)
+        self.assertEqual(changes["writer"]["wethWei"], -683_634_796_190_046_459)
+        self.assertEqual(changes["spotPool"]["usdcAtoms"], -1_256_869_567)
+        for unit in ("wethWei", "usdcAtoms"):
+            self.assertEqual(sum(row[unit] for row in changes.values()), 0)
+        self.assertGreater(result["extraGasCostWei"]["holderRelayer"], 0)
+        self.assertLess(result["extraGasCostWei"]["writerRedemption"], 0)
 
     def test_changed_checkpoint_and_wrong_authorization(self):
         with self.assertRaisesRegex(ValueError, "SHA-256"):

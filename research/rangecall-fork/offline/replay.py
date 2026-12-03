@@ -213,6 +213,8 @@ def run(m, state, name):
             ownerAuthorization=auth,
             localTransaction=item,
             gasUsed=gas,
+            # The v4 Swap reports signed deltas for the caller; the ordinary pool holds the opposite side.
+            spotPoolChange=[-delta1, 2**256 - delta0],
             walletBefore=start["wallet"],
             walletAfter=after,
             writerWallet=dict(address=writer, before=writer_before, afterExercise=writer_at_exercise,
@@ -225,9 +227,45 @@ def run(m, state, name):
         )
 
 
+def compare_choices(manifest, state):
+    inventory, cash = (run(manifest, state, name) for name in ("inventory", "cash"))
+    assert inventory["localParent"] == cash["localParent"]
+    assert inventory["walletBefore"] == cash["walletBefore"]
+    assert inventory["ordinaryWallet"] == cash["ordinaryWallet"]
+    assert inventory["writerWallet"]["before"] == cash["writerWallet"]["before"]
+    mark = Decimal(manifest["closingUSDCperWETH"])
+    changes = {}
+    print("\nInventory choice minus cash choice at the common closing price")
+    for account, label, key in (
+        ("holder", "Holder", "walletAfter"),
+        ("writer", "Writer after redemption", "writerProceeds"),
+        ("spotPool", "Ordinary spot pool", "spotPoolChange"),
+    ):
+        weth, usdc = (a - b for a, b in zip(inventory[key], cash[key], strict=True))
+        value = Decimal(weth).scaleb(-18) * mark + Decimal(usdc).scaleb(-6)
+        changes[account] = {"wethWei": weth, "usdcAtoms": usdc, "markedUSDC": str(value)}
+        print(f"{label:<25} {value:+.6f} USDC")
+    for token in ("wethWei", "usdcAtoms"):
+        assert sum(row[token] for row in changes.values()) == 0
+
+    def paid(receipt):
+        return int(receipt["gasUsed"], 16) * int(receipt["effectiveGasPrice"], 16)
+
+    gas = {
+        "holderRelayer": paid(inventory["localTransaction"]["receipt"]) - paid(cash["localTransaction"]["receipt"]),
+        "writerRedemption": paid(inventory["writerReceipt"]) - paid(cash["writerReceipt"]),
+    }
+    print("Gas cost difference for the two paying wallets, valued at the same mark")
+    for label, key in (("Holder's relayer", "holderRelayer"), ("Writer redemption", "writerRedemption")):
+        print(f"{label:<25} {Decimal(gas[key]).scaleb(-18) * mark:+.6f} USDC")
+    return {"inventory": inventory, "cash": cash, "tokenChanges": changes,
+            "extraGasCostWei": gas, "closingUSDCperWETH": str(mark)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("choice", choices=("inventory", "cash"))
+    parser.add_argument("choice", choices=("inventory", "cash", "compare"),
+                        help="execute one choice, or both on independent copies and reconcile who receives the difference")
     parser.add_argument("--fixture", type=Path, default=HERE / "fixture")
     parser.add_argument(
         "--evidence", type=Path, help="New JSON file for the fresh signed envelope, receipt and controls"
@@ -244,11 +282,9 @@ def main():
         and hashlib.sha256(manifest).hexdigest() != PUBLISHED_MANIFEST
     ):
         raise ValueError("Published manifest SHA-256 mismatch")
-    result = run(
-        json.loads(manifest),
-        (fixture / "state.json.gz").read_bytes(),
-        opts.choice,
-    )
+    parsed = json.loads(manifest)
+    state = (fixture / "state.json.gz").read_bytes()
+    result = compare_choices(parsed, state) if opts.choice == "compare" else run(parsed, state, opts.choice)
     if opts.evidence:
         with opts.evidence.open("x") as output:
             output.write(json.dumps(result, indent=2) + "\n")
