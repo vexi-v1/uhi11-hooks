@@ -60,6 +60,7 @@ jobs:
           python3 research/rangecall-fork/observed-order/solver/settle.py --verify research/rangecall-fork/observed-order/solver/settlement.json.gz
           python3 research/rangecall-fork/observed-order/solver/check.py --offline > "$RUNNER_TEMP/solver.json"
           cmp research/rangecall-fork/observed-order/solver/results.json "$RUNNER_TEMP/solver.json"
+          python3 research/rangecall-fork/observed-order/solver/operator/direct.py --verify research/rangecall-fork/observed-order/solver/operator/receipts.json.gz
           python3 research/rangecall-fork/entry-budget/replay.py
           python3 research/rangecall-fork/order/holdout.py
           python3 research/rangecall-fork/safe_order_proof.py research/rangecall-fork/safe-order-example.json
