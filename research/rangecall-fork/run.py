@@ -183,11 +183,11 @@ def sqrt_even_tick(tick):
     return (demo.Q96 * 10_001 ** (tick // 2) + denominator - 1) // denominator
 
 
-def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid=None, fund_setup=None, safe_funding=2_000 * 10**6, lot_weth=1):
+def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid=None, fund_setup=None, safe_funding=2_000 * 10**6, lot_weth=1, expected_fork_hash=CLOSE_HASH):
     admin, writer, buyer, plain_lp = n.actors
     head = n.rpc("eth_getBlockByNumber", "latest", False)
     close_block = row["closeBlock"]
-    demo.check(n.rpc("eth_chainId") == "0x7a69" and int(head["number"], 16) == close_block and head["hash"] == CLOSE_HASH,
+    demo.check(n.rpc("eth_chainId") == "0x7a69" and int(head["number"], 16) == close_block and head["hash"] == expected_fork_hash,
                "Fork did not start at the pinned Ethereum block")
     n.timestamp = int(head["timestamp"], 16)
     addresses = dict(manager=MANAGER, stateView=STATE, quoter=QUOTER, USDC=USDC, WETH=WETH,
@@ -221,7 +221,7 @@ def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid
         state = demo.words(archive("eth_call", {"to": STATE, "data": data}, tag))
         anchors[label] = dict(block=number, hash=block["hash"], timestamp=int(block["timestamp"], 16), slot0=state)
     opening, bid_mark, closing = (anchors[name]["slot0"] for name in ("open", "bid", "close"))
-    demo.check(anchors["close"]["hash"] == CLOSE_HASH and slot(original) == closing, "Archive and fork disagree")
+    demo.check(anchors["close"]["hash"] == expected_fork_hash and slot(original) == closing, "Archive and fork disagree")
     depth = read(STATE, "getLiquidity(bytes32)", HISTORICAL_POOL_ID)[0]
 
     lo, hi = row["far"], row["near"]
@@ -254,7 +254,7 @@ def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid
     usdc_proceeds = wallet(admin)[1]
     if safe_batch:
         from safe_batch import SafeHolder
-        safe = SafeHolder(sys.modules[__name__], n, buyer, read)
+        safe = SafeHolder(sys.modules[__name__], n, buyer, read, reference_block=close_block)
         n.invoke("safe.funding", admin, USDC, "transfer(address,uint256)", safe.address, safe_funding)
     else:
         n.invoke("fund.buyer", admin, USDC, "transfer(address,uint256)", buyer, 1_000 * 10**6)

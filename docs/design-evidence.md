@@ -421,6 +421,15 @@ buyer saved **0.213732 USDC after gas** at 1 gwei. A 0.066365 WETH order still c
 the hook. Public router selection and incremental liquidity remain open market questions.
 [Twelve spot executions and both liquidity controls](../research/rangecall-fork/routing/README.md).
 
+We then replayed the first qualifying historical swap with a reproducible starting state. A trader
+sold 0.035993483884664933 WETH. At that size, the option writer earned 0.000001636067449302 WETH
+in additional fees on the private fork, verified by redemption. Its liquidity improved the trader's
+gross output over background alone by 0.000517 USDC. The extra gas cost more, leaving the trader
+0.007012 USDC worse off at the original fee rate. The local hook still beat the best of five existing
+pools by 0.019241 USDC after gas, but the local pool had 8.65 times the historical pool's active
+liquidity. The original Ethereum transaction contained eleven swaps.
+[Original transaction, exact order and LP redemption](../research/rangecall-fork/routing/observed/README.md).
+
 ## Could the LP just keep more quote?
 
 For a 1,000 USDC position, we tried every allowed fixed share of earned fees against two stated
