@@ -796,7 +796,7 @@ def main():
     )
     parser.add_argument("--chain-id", type=int, help="require this chain")
     parser.add_argument("--lens", help="exercise lens required for holder routes")
-    parser.add_argument("--before-bid", action="store_true", help="compare the whole-lot ask with two ordinary spot purchases")
+    parser.add_argument("--before-bid", action="store_true", help="compare a whole-lot bid and ordinary spot purchases with the current wallet funds")
     parser.add_argument("--entry-budget-raw", type=int,
                         help="optional QUOTE spending limit, in raw units, before bidding")
     parser.add_argument("--holder", "--buyer", required=True, help="wallet evaluated at the pinned block")

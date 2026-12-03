@@ -77,6 +77,14 @@ python3 research/rangecall-fork/run.py --verify fresh-entry.json
 
 With an explicit entry budget the `spotWithBidChange` row first reserves the whole displayed auction ask. It quotes how much spot BASE the remaining wallet funds could buy, caps the spot purchase at the requested target and reports a maximum combined QUOTE payment. A lower execution premium leaves additional QUOTE in the wallet. An unfunded, unapproved or unfillable bid makes this combined choice unavailable. Add `--safe-route bidPlusSpot` to prepare a single unsigned Safe transaction that buys the right and executes the positive spot leg. The bid is capped at the displayed ask. Exact-input spot pays a fixed amount for at least the pinned output, and exact-output spot caps the payment for the requested target. The two calls must simulate successfully together. The router deadline and existing token authorizations apply alongside the requirement that the auction still be open when the transaction lands. A budget exactly equal to the ask leaves only the bid to place. On a 25-USDC wallet, the combined execution saved 59,711 gas. Failing the spot minimum restored the original balance and left the right unsold. [Signed transactions and both failed limits](../../research/rangecall-fork/entry-budget/venues/close/both/entry-batch/README.md).
 
+For the 25-USDC example (six QUOTE decimals), provide the hook, series and Safe at an open auction block. The command also works against the private Ethereum fork with its chain ID and the canonical v4 Quoter supplied explicitly.
+
+```sh
+python3 tools/rangecall-holder/compare.py --rpc "$RPC" --chain-id "$CHAIN_ID" --block "$BLOCK_HASH" \
+  --holder "$SAFE" --hook "$RANGECALL_HOOK" --series "$SERIES_ID" --quoter "$V4_QUOTER" \
+  --base 0.75 --before-bid --entry-budget-raw 25000000 --spot-venues v3-and-v4 --safe-route bidPlusSpot
+```
+
 ## Exit when an order is cancelled
 
 Use `--liquidate` when the holder wants **zero additional BASE**. It compares the cash claim with exercising for every available BASE and selling that exact quantity in the specified ordinary pool. The sale uses the official exact-input quote at the same block. The JSON reports each consumed right's net QUOTE cost in `netQuoteRaw`. A negative cost is a payment to the holder. Holding the right takes no action and pays nothing immediately. Either exit can cost more than waiting.
