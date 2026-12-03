@@ -322,7 +322,7 @@ abstract contract AttacksTest is FloorRangeFixture {
     // ------------------------------------------------------------------------------------------------
 
     /// @dev A second fixture whose quote token calls back into the hook whenever the hook moves it. Every
-    ///      nested call to any of the eight state-changing functions reverts with `Reentrancy`, and the
+    ///      nested call to any state-changing function reverts with `Reentrancy`, and the
     ///      outer call completes. Such tokens are a non-goal; this only shows the lock.
     function test_reentrancy_isBlocked() public {
         ReentrantToken rq = new ReentrantToken();
@@ -407,7 +407,7 @@ abstract contract AttacksTest is FloorRangeFixture {
     // ------------------------------------------------------------------------------------------------
 
     function _nestedCalls(uint256 termId, IFloorRangeHook.TermParams memory p) internal pure returns (bytes[] memory c) {
-        c = new bytes[](8);
+        c = new bytes[](9);
         c[0] = abi.encodeCall(IFloorRangeHook.openTerm, (p));
         c[1] = abi.encodeCall(IFloorRangeHook.deposit, (termId, 1, type(uint256).max, type(uint256).max));
         c[2] = abi.encodeCall(IFloorRangeHook.withdraw, (termId));
@@ -416,6 +416,7 @@ abstract contract AttacksTest is FloorRangeFixture {
         c[5] = abi.encodeCall(IFloorRangeHook.releaseEscrow, (termId));
         c[6] = abi.encodeCall(IFloorRangeHook.settleTerm, (termId));
         c[7] = abi.encodeCall(IFloorRangeHook.claim, (termId));
+        c[8] = abi.encodeCall(IFloorRangeHook.claimPurchasedBase, (termId));
     }
 
     function _assertAllBlocked(ReentrantToken rq, uint256 n) internal view {

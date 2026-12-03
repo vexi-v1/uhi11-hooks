@@ -213,6 +213,9 @@ interface IFloorRangeHook {
         uint256 quoteFromEscrow
     );
 
+    /// @notice Purchased base delivered to the underwriter before final settlement.
+    event PurchasedBaseClaimed(uint256 indexed termId, address indexed underwriter, uint256 basePaid);
+
     /// @notice A term was settled.
     /// @param termId The term.
     /// @param liquidity Liquidity removed at settlement.
@@ -224,7 +227,7 @@ interface IFloorRangeHook {
     /// @param termId The term.
     /// @param underwriter The underwriter.
     /// @param escrowReturned Quote tokens of escrow returned.
-    /// @param baseReceived Base tokens bought by exercises.
+    /// @param baseReceived Base tokens bought by exercises and still held at settlement.
     /// @param fees0 Fee share in currency0.
     /// @param fees1 Fee share in currency1.
     event UnderwriterClaimed(
@@ -332,6 +335,12 @@ interface IFloorRangeHook {
     /// @param termId The term, which must be Live.
     /// @return released Quote tokens paid to the underwriter.
     function releaseEscrow(uint256 termId) external returns (uint256 released);
+
+    /// @notice Pulls all purchased base still held for the calling underwriter during a live term.
+    function claimPurchasedBase(uint256 termId) external returns (uint256 basePaid);
+
+    /// @notice Cumulative purchased base delivered by `claimPurchasedBase`, excluding final settlement.
+    function baseClaimedEarly(uint256 termId) external view returns (uint256);
 
     /// @notice Exercises `liquidity` of the caller's shares while the term is Live: the liquidity is removed,
     ///         its base tokens go to the underwriter's side and the caller receives the quote tokens it held

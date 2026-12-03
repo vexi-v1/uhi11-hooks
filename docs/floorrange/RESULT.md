@@ -22,6 +22,48 @@ The December 3 FloorRange profile passes 214 tests. Hook runtime is 22,824 bytes
 account-aware lens is 4,249 bytes (Solidity 0.8.26, Cancun, optimizer 800). The swap overhead
 table below was remeasured after the directional callback change.
 
+## Underwriter inventory after a partial exercise
+
+An LP exercised 1,000 of the term's 2,000 liquidity units. The underwriter paid the floor and acquired
+84.020495 BASE. The remaining LP continued to hold a fully funded floor. With `claimPurchasedBase`,
+the underwriter received those tokens before expiry and could sell them in a separate v4 pool.
+Following the final-claim route left the same tokens in the hook until settlement.
+
+| Executed sale of the same inventory | Proceeds after venue fees and price impact (QUOTE) |
+| --- | ---: |
+| Collect early and sell near 0.75 | 62.825647 |
+| Wait and sell after a fall to 0.50 | 41.883208 |
+| Wait and sell after a recovery to 1.00 | 83.767732 |
+
+Both token orders produced these amounts. Each branch used an independently funded pool with
+`1e25` raw liquidity, a 0.30% fee and 18-decimal tokens. The tests verify identical remaining-LP
+payouts, quote escrow returns and underwriter fee distributions across branches. A separate test
+exercises successive claims and expiry across two terms. These paths illustrate the underwriter's
+choice of sale time. Actual sale proceeds depend on available liquidity and the market path.
+
+The following measurements compare the same pre-change commit `517b540` with this implementation.
+The signed local Anvil demo used base as currency0. The partial-exercise and early-delivery figures
+come from the isolated Foundry lifecycle with each call priced as a separate transaction.
+
+| Operation | Before (gas) | After (gas) |
+| --- | ---: | ---: |
+| Full LP exercise, Anvil | 449,382 | 449,404 |
+| Settle after full exercise, Anvil | 36,215 | 36,215 |
+| Final underwriter claim after full exercise, no early pull, Anvil | 116,510 | 118,799 |
+| Partial exercise below floor, currency0 / currency1 as base | 268,015 / 267,729 | 268,037 / 267,751 |
+| Partial exercise inside range, currency0 / currency1 as base | 220,510 / 220,501 | 220,532 / 220,523 |
+| First optional delivery, initially empty base wallet, currency0 / currency1 | — | 89,779 / 89,789 |
+| Subsequent delivery into a funded wallet, currency0 / currency1 | — | 55,579 / 55,589 |
+
+For a 1 gwei gas price and a hypothetical exchange rate of 3,000 QUOTE per native token, the largest
+measured delivery costs 0.2694 QUOTE. For this lot that is 0.00321 QUOTE per BASE. At those assumed
+prices the falling-path difference of 20.9424 QUOTE covers the extra delivery cost, while the recovery
+path favors waiting by 20.9421 QUOTE before gas. At the same exchange rate, the illustrated downside
+difference covers the measured delivery up to about 77.7 gwei. Only the early delivery transaction is priced in
+this threshold. Either sale also needs spot execution, and chains that charge separate data fees can
+cost more. To reproduce, run `FOUNDRY_PROFILE=floorrange forge test --match-contract PurchasedBaseTest -vv`
+and `FOUNDRY_PROFILE=floorrange forge test --match-contract GasTest --isolate -vv`.
+
 ## LP exercise receipt
 
 `FloorRangeLens` reports the floor payment, removed principal and both fee currencies in one read. An
@@ -53,7 +95,7 @@ With exact integer assertions, for the base token as `currency0` and as `currenc
    in seven pieces of odd sizes; exercise inside the range; at the last second of the term (succeeds) and one
    second later (`WrongPhase(Expired)`); random sequences of partial exercises at random prices below,
    inside and above the range with releases in between, then full exercises at the lowest price (fuzzed); 5,120 random handler
-   calls over eleven kinds of action and several terms per token order (stateful: a call whose
+   calls over twelve kinds of action and several terms per token order (stateful: a call whose
    precondition does not hold returns without acting, the random runs assert only that deposits and swaps
    happened, and a deterministic companion test shows that every kind of action succeeds through the
    handler). In every case the sum paid stays within the escrow, the remaining escrow covers the floor
@@ -79,7 +121,7 @@ With exact integer assertions, for the base token as `currency0` and as `currenc
    settlement: at least as much less as the LPs gained); the others change no payout. The tests do not
    assert that the loss is at least the attacker's swap fees.
 7. **Reentrancy fails.** A quote token that calls back into the hook on every transfer the hook makes tries
-   all eight state-changing functions during `deposit`, `underwrite`, `exercise`, `withdraw` and `claim`;
+   all nine state-changing functions during `deposit`, `underwrite`, `exercise`, `withdraw` and `claim`;
    every nested call reverts with `Reentrancy` and the outer call completes. Calling the hook from inside
    another contract's PoolManager unlock reverts with `AlreadyUnlocked`.
 8. **The record is the sum of the events.** `termRecord` equals the sums of the term's events after
@@ -120,8 +162,7 @@ With exact integer assertions, for the base token as `currency0` and as `currenc
 - **Behaviour with non-standard tokens** (fee-on-transfer, rebasing, callbacks), native currency, dynamic
   fees, several pools or overlapping terms: all out of scope.
 - **Capital efficiency.** The escrow is idle and about 94% of the value the LPs deposit.
-- **Production safety.** No audit, no formal verification, no gas optimisation, no deployment script (the
-  tests place the hook at a flagged address with `deployCodeTo`; a real deployment mines a CREATE2 salt).
+- **Production safety.** No audit, no formal verification, no gas optimisation, the [local demo](../../demo/floorrange/README.md) deploys the production hook using CREATE2 on Anvil.
   Attack tests cover the manipulations listed in section 4.3 within single blocks; they are not a general
   analysis of transaction ordering.
 - **That the record measures the market.** `floorReached` says a swap ended at that tick; anyone can pay

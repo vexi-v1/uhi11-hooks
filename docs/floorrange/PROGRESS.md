@@ -1,5 +1,12 @@
 # FloorRange: progress
 
+The 2026-12-03 inventory update lets an underwriter collect purchased base while other LPs still
+have live cover. `PurchasedBase.t.sol` compares executed sales in an independent v4 pool against
+waiting until settlement, in falling and recovering markets. `Stateful.t.sol` independently tracks
+base bought, base delivered early and base returned at final settlement. The economic and gas
+measurements are in [the results](RESULT.md#underwriter-inventory-after-a-partial-exercise).
+
+
 Both build stages are done. The hook implements every function of SPEC.md section 5: the skeleton and
 permissions, pool binding, `openTerm` with every hard limit, LP deposits and withdrawals, the escrow target,
 the fee-share auction and activation, the void path, `releaseEscrow`, exercise (partial, at any price, with
@@ -41,7 +48,7 @@ depth 80 per token order, fail on any revert).
 | `test/floorrange/Invariants.t.sol` | One test per invariant, `test_I1_...` to `test_I17_...`, the three fuzz tests of section 10.3 and `test_escrowCoversEveryExercise_largeRelease`. |
 | `test/floorrange/FeeWrap.t.sol` | `test_lpFeeAccumulator_wrapsInEveryCollection`: the LP fee accumulator wraps past `2^256` inside each fee-collecting function (section 6.6). |
 | `test/floorrange/PriceExtremes.t.sol` | I5 on a second deployment around a high base price (`floorPriceX96 >> 96` about 4.8e8) and around the smallest floor price, unit and fuzz. |
-| `test/floorrange/Stateful.t.sol` | `invariant_fundingAndShares` with `FloorRangeHandler` (eleven actions), `afterInvariant` drain, and the deterministic companion `test_stateful_handlerReachesEveryAction`. |
+| `test/floorrange/Stateful.t.sol` | `invariant_fundingAndShares` with `FloorRangeHandler` (twelve actions), `afterInvariant` drain, and the deterministic companion `test_stateful_handlerReachesEveryAction`. |
 | `test/floorrange/Scenario.t.sol` | `test_scenarioTable` (section 10.4). |
 | `test/floorrange/Swaps.t.sol` | Third-party swaps against a twin pool without the hook; gas of a swap with and without the hook. |
 | `test/floorrange/Gas.t.sol` | `test_gas_lifecycle`: gas of every user function in one representative term. |
@@ -69,7 +76,7 @@ Stage 2:
 - `settleTerm` (section 5.8): Expired, or Live with no shares left; the PoolManager is not called when no
   shares are left.
 - `withdraw` in the Settled phase (section 5.5): pro-rata principal, rounded down, plus pending fees.
-- `claim` (section 5.9): exactly the unused escrow, `baseBought` and `feesPaid0/1`, in kind.
+- `claim` (section 5.9): exactly the unused escrow, purchased base still held after optional early deliveries, and `feesPaid0/1`, in kind.
 - The fee split of section 6.6 for activated terms: `toUnderwriter_c = mulDiv(f_c, sharePips, PIPS)`,
   `feesEarned`/`feesPaid` recorded, the LPs' part into the wrapping accumulator.
 - `previewExercise`: the removal amounts of section 6.3 at the current price with the PoolManager's rounding,

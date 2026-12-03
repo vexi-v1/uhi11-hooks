@@ -2,6 +2,8 @@
 pragma solidity ^0.8.26;
 
 import {FloorRangeFixture} from "./FloorRangeFixture.sol";
+import {Currency} from "v4-core/src/types/Currency.sol";
+import {MockERC20} from "solmate/src/test/utils/mocks/MockERC20.sol";
 import {IFloorRangeHook} from "../../src/floorrange/interfaces/IFloorRangeHook.sol";
 
 /// @notice One representative lifecycle of every user function, for gas measurement. Accurate numbers
@@ -57,6 +59,24 @@ abstract contract GasTest is FloorRangeFixture {
         _assertPhase(termId, IFloorRangeHook.Phase.Settled);
         assertTrue(hook.getTerm(termId).underwriterClaimed);
         assertEq(hook.getTerm(termId).sharesExercised, 700e18);
+    }
+
+    function test_gas_optionalPurchasedBase() public {
+        uint256 id = _liveTermChecked(1000e18, 600e18);
+        uint256 openingBase = _bal(base, uw1);
+        vm.prank(uw1);
+        MockERC20(Currency.unwrap(base)).transfer(uw2, openingBase);
+        _moveBase(-1200);
+        vm.prank(lpA);
+        hook.exercise(id, 480e18, 0);
+        vm.prank(uw1);
+        hook.claimPurchasedBase(id);
+        _gas("claimPurchasedBase (first claim, empty wallet)");
+        vm.prank(lpA);
+        hook.exercise(id, 520e18, 0);
+        vm.prank(uw1);
+        hook.claimPurchasedBase(id);
+        _gas("claimPurchasedBase (later claim, funded wallet)");
     }
 
     /// @dev Logs `gasTotalUsed` of the last call. The cheatcode is read with a raw static call because the

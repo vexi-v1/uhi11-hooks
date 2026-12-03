@@ -87,6 +87,8 @@ contract FloorRangeHook is BaseHook, IFloorRangeHook, IUnlockCallback {
     mapping(uint256 termId => Term) internal _terms;
     mapping(uint256 termId => mapping(address lp => LpAccount)) internal _lpAccounts;
     uint256 internal _entered = 1;
+    /// @inheritdoc IFloorRangeHook
+    mapping(uint256 termId => uint256) public baseClaimedEarly;
 
     /// @dev Everything the unlock callback needs; it reads no transient or temporary storage.
     struct ModifyArgs {
@@ -99,7 +101,7 @@ contract FloorRangeHook is BaseHook, IFloorRangeHook, IUnlockCallback {
         uint256 amount1Max;
     }
 
-    /// @dev Reentrancy lock shared by the eight state-changing user functions.
+    /// @dev Reentrancy lock shared by all state-changing user functions.
     modifier nonReentrant() {
         if (_entered != 1) revert Reentrancy();
         _entered = 2;
@@ -395,6 +397,19 @@ contract FloorRangeHook is BaseHook, IFloorRangeHook, IUnlockCallback {
     }
 
     /// @inheritdoc IFloorRangeHook
+    function claimPurchasedBase(uint256 termId) external nonReentrant returns (uint256 basePaid) {
+        Term storage t = _terms[termId];
+        Phase ph = _phaseOf(termId, t);
+        if (ph != Phase.Live) revert WrongPhase(ph);
+        if (msg.sender != t.underwriter) revert NothingToClaim();
+        basePaid = t.baseBought - baseClaimedEarly[termId];
+        if (basePaid == 0) revert NothingToClaim();
+        baseClaimedEarly[termId] = t.baseBought;
+        _send(baseIsCurrency0 ? currency0 : currency1, msg.sender, basePaid);
+        emit PurchasedBaseClaimed(termId, msg.sender, basePaid);
+    }
+
+    /// @inheritdoc IFloorRangeHook
     function settleTerm(uint256 termId) external nonReentrant {
         Term storage t = _terms[termId];
         Phase ph = _phaseOf(termId, t);
@@ -431,6 +446,7 @@ contract FloorRangeHook is BaseHook, IFloorRangeHook, IUnlockCallback {
 
         escrowReturned = t.escrowTotal - t.escrowPaid - t.escrowReleased;
         baseReceived = t.baseBought;
+        if (baseReceived != 0) baseReceived -= baseClaimedEarly[termId];
         fees0 = t.feesPaid0;
         fees1 = t.feesPaid1;
         t.underwriterClaimed = true;
