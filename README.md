@@ -36,9 +36,22 @@ A RangeCall buyer can purchase base still available in an LP's deposited v4 sell
 exercise with a 100-base minimum. The demo reconciles the gross strike, cash claim, wallet balances,
 writer redemption and an equally funded plain LP withdrawal against mined local receipts.
 
+With Git, Python 3 and Foundry installed, start from a fresh directory. The first build obtains
+the configured Solidity 0.8.26 compiler if needed. Subsequent runs build offline. Press Enter at
+the prompt to mine the successful physical exercise.
+
 ```sh
-python3 demo/rangecall/run.py
+git clone --depth 1 --branch codex/uhi11-exercise-and-swap-design \
+  --recurse-submodules --shallow-submodules --jobs 4 https://github.com/vexi-v1/uhi11-hooks.git
+cd uhi11-hooks
+forge build
+python3 demo/rangecall/run.py --present
 ```
+
+On an Apple Silicon Mac with Foundry 1.3.5, Python 3.14 and the configured compiler already installed,
+a fresh public checkout, all 19 nested dependencies, the first project build and the mined receipt took
+**82 seconds** with the presenter pressing Enter immediately. This measured [finalist revision](https://github.com/vexi-v1/uhi11-hooks/tree/45680efdade8f33d528a5f5a8a35665c103de555)
+includes the 100-BASE minimum and spot controls. Network, compiler setup and presentation time vary.
 
 The buyer receives 100 BASE for 97.1666 QUOTE in the highlighted transaction. With the 6.1111 QUOTE
 premium already paid, total cost is 103.2777. Buying the same 100 BASE in the control pool costs
