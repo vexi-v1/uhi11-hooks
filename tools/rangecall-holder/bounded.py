@@ -1,4 +1,4 @@
-"""Unsigned call builders for a RangeCall Safe that starts with zero token allowances."""
+"""Unsigned call builders for a RangeCall Safe that starts with zero allowance to the hook."""
 import argparse
 import json
 import os
@@ -85,9 +85,10 @@ def prepare(rpc, holder, hook, series, bid_cap=None, target=None, lens=None, exp
     c0, c1 = (f"0x{x:040x}" for x in (c0, c1))
     base, quote = (c0, c1) if flag else (c1, c0)
     allowances = [read(quote, "allowance(address,address)", holder, spender)[0] for spender in (hook, PERMIT2)]
-    allowances.append(read(PERMIT2, "allowance(address,address,address)", holder, quote, ROUTER)[0])
-    if any(allowances):
-        raise ValueError("This first-purchase plan starts with all three token allowances at zero")
+    router_amount, router_expiry, router_nonce = read(PERMIT2, "allowance(address,address,address)", holder, quote, ROUTER)
+    allowances.append(router_amount)
+    if allowances[0]:
+        raise ValueError("The scoped plan needs zero allowance to the hook. Use the standing-approval holder flow to retain an existing hook allowance.")
     nonce, = read(holder, "nonce()")
     terms = {}
     if bid_cap is not None:
@@ -137,6 +138,8 @@ def prepare(rpc, holder, hook, series, bid_cap=None, target=None, lens=None, exp
     if rpc("eth_getBlockByNumber", head["number"], False)["hash"] != head["hash"]:
         raise ValueError("Observed block changed while preparing the batch")
     return dict(chainId=chain, blockHash=head["hash"], safe=holder, terms=terms, initialAllowances=allowances,
+                ordinaryGrant=dict(erc20ToPermit2Raw=str(allowances[1]), permit2ToRouterRaw=str(router_amount),
+                                   expiry=router_expiry, nonce=str(router_nonce)),
                 innerCalls=legs, safeTransaction=tx, safeTransactionHash=f"0x{digest:064x}", simulation=result["status"])
 
 

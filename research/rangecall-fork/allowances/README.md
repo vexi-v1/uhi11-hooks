@@ -19,7 +19,7 @@ The existing authorization flow granted 2,000 USDC to the hook, 2,000 USDC to Pe
 
 ## What the buyer signs
 
-At bid the Safe approves at most the buyer's stated maximum for the hook, calls `bid` and clears the unused amount. At close the Safe approves up to the guarded gross strike minus the minimum cash claim, exercises, clears the residual hook allowance and transfers exactly the maximum spot payment to the official Universal Router. The router requests the exact BASE shortfall, settles the prefund from its own balance and returns both the BASE and any QUOTE credit from this unlock to the Safe. The spending cap, deadline and all calls are bound into the Safe digest. The normal CLI uses the Quoter's pinned price as its cap. [Read-only buyer commands](../../../tools/rangecall-holder/README.md#first-purchase-from-a-safe-with-zero-allowances)
+At bid the Safe approves at most the buyer's stated maximum for the hook, calls `bid` and clears the unused amount. At close the Safe approves up to the guarded gross strike minus the minimum cash claim, exercises, clears the residual hook allowance and transfers exactly the maximum spot payment to the official Universal Router. The router requests the exact BASE shortfall, settles the prefund from its own balance and returns both the BASE and any QUOTE credit from this unlock to the Safe. The spending cap, deadline and all calls are bound into the Safe digest. The normal CLI uses the Quoter's pinned price as its cap. [Read-only buyer commands](../../../tools/rangecall-holder/README.md#first-rangecall-purchase-from-a-safe)
 
 The WETH/USDC replay signs the read-only CLI's bid and close, recovers both Safe and Ethereum signatures, and checks logs against balances and the submitted calls. A control with the spot ceiling 13 USDC atoms above the price recovers all 13 atoms. The reverse-order replay uses 18-decimal fixture tokens with BASE as currency0. It buys 800 BASE, returns 17 excess QUOTE atoms and preserves the router's prior 11 BASE and 13 QUOTE atoms. Both orders reject a spot cap one atom too low or a closing wallet one QUOTE atom short. On failure the local owner pays gas, while the Safe keeps its right, nonce, token balances and zero allowances. The WETH/USDC bid also rejects a premium ceiling one USDC atom below the clearing price. [Signed reverse-order controls](base0-example.json)
 
@@ -47,4 +47,26 @@ python3 research/rangecall-fork/allowances/range_only.py fresh-range.json
 python3 research/rangecall-fork/allowances/range_only.py --verify research/rangecall-fork/allowances/range-only-weth.json
 python3 research/rangecall-fork/allowances/range_only_reverse.py fresh-range-base0.json
 python3 research/rangecall-fork/allowances/range_only_reverse.py --verify research/rangecall-fork/allowances/range-only-base0-example.json
+```
+
+## First hook purchase with existing Uniswap grants
+
+Existing ordinary swap permissions can remain in place while a Safe authorizes only the RangeCall payment. The pre-change tool at `e3b216b9` refused the very same Safe because it already had two ordinary grants. The updated tool prepared its bid, its range-only fill and its inventory-plus-spot fill. A Safe with a pre-existing allowance to the hook still receives an explicit direction to the standing-approval flow. [Signed local receipts and call traces](ordinary-grants.json.gz)
+
+| WETH/USDC Safe on the same path | Safe transactions | Gas | Ending ordinary grants |
+| --- | ---: | ---: | --- |
+| Keep grants, bid, then exercise and top up | 2 | 907,867 | Original |
+| Revoke both grants in one batch, then bid and fill | 3 | 990,197 | Zero amounts |
+| Also restore the original grants in one batch | 4 | 1,094,499 | Original amounts, expiry and nonce |
+
+Each choice starts with the same holder and market and ends with **0.75 WETH and 643.999172 USDC**. On the recorded fork, bidding and filling used 336,278 and 571,589 gas in both branches. Revocation cost 82,330 gas. Restoring the original amounts and expiry cost 104,302 gas. At 1 gwei and the finalist closing mark, preserving the grants saves 0.151015 USDC versus revoking, or 0.342333 USDC versus revoking and restoring. The Safe's earlier Uniswap approvals are common sunk costs.
+
+In the WETH/USDC case, the ERC-20 grant to Permit2 was **1,500 USDC** and the Permit2 grant to the router was **11 USDC**, already expired, with nonce 7. The spot leg cost 121.810223 USDC. With BASE as currency0, the fixture used active grants of 1,500 and 900 mock QUOTE, also at nonce 7. Each bid, successful close and one-atom-too-tight strike kept both ordinary grants, expiry and nonce intact. The hook allowance returned to zero. Local call traces showed no Permit2 call in any of these batches. Every QUOTE `transferFrom` with the Safe as source came from the hook. The receipt for the spot route shows a separate direct transfer from the Safe to the router.
+
+Recover the stored Safe and Ethereum signatures, match receipt logs to wallet changes and check the recorded call summaries offline. A live run also checks actual storage and obtains new Anvil call traces. The optional historical script reproduces the former refusal on the same funded wallet.
+
+```sh
+python3 research/rangecall-fork/allowances/existing_grants.py --verify research/rangecall-fork/allowances/ordinary-grants.json.gz
+git show e3b216b9:tools/rangecall-holder/bounded.py > /tmp/uhi-bounded-before-grants.py
+python3 research/rangecall-fork/allowances/existing_grants.py fresh-grants.json.gz --previous-tool /tmp/uhi-bounded-before-grants.py
 ```
