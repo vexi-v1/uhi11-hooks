@@ -1,5 +1,18 @@
 # Would a buyer pay the repriced premium with access to Ethereum v3?
 
+## Best direct venue for each leg
+
+The cheapest way to buy 0.75 WETH outright was Ethereum v3 at 500 ppm (1,377.076157 USDC). For the 0.066365203809953541 WETH top-up, the cheapest was the matched ordinary v4 twin (121.810223 USDC). Its full order cost 1,378.679790 USDC. The historical v4 pool quoted 1,390.447720 and 121.914969 USDC respectively. All four v3 tiers appear below. The same Safe started both alternatives with 2,000 USDC and no right. Its bid and the alternative full purchase used the same Safe nonce. Exercise used the next nonce. Each portfolio ended with 0.75 WETH and no right.
+
+| Signed premium (USDC) | Buyer saving before gas | At 1 gwei | At historical median fees |
+| ---: | ---: | ---: | ---: |
+| 3.760085 | +21.075329 | +19.765247 | +20.616888 |
+| 24.484533 | +0.350881 | −0.959205 | −0.107562 |
+
+At the higher premium the bid, mixed close and direct full purchase used 324,123, 569,831 and 179,725 gas. The ordinary LP received no fee from the competing full purchase on v3. The independent twin earned the option holder's top-up fee. At 1 gwei the covered writer needed 23.437366 USDC and the buyer could pay 23.525328 USDC. All allowed integer reserve settings at the fixed auction second missed this interval. The adjacent premiums were 23.415512 and 23.593682 USDC. [Original mixed receipts](hybrid-original.json) · [Repriced mixed receipts](hybrid-repriced.json)
+
+## Using v3 for both legs
+
 **On this November 15 fork, the 24.484533 USDC premium lost to direct v3 spot after gas.** A Safe that held 2,000 USDC until close spent **1,377.076157 USDC** for 0.75 WETH. The other branch paid the premium, exercised for 0.683634796190046459 WETH and bought the remaining 0.066365203809953541 WETH in that transaction, spending **1,376.757241 USDC** across bid and close. Its 0.318916 USDC token saving became a **0.999204 USDC loss at 1 gwei** or a **0.140935 USDC loss** at historical median inclusion fees. The original 3.760085 premium still saved the buyer 19.725314 USDC at 1 gwei, while the writer gave up 19.677281 USDC against the ordinary LP. [Repriced signed branches](repriced.json) · [Original signed branches](original.json)
 
 ## All direct v3 fee tiers on the pinned block
@@ -23,8 +36,10 @@ This is a single selected historical block with local orders. Acquiring the righ
 
 ```sh
 python3 research/rangecall-fork/v3/replay.py --verify research/rangecall-fork/v3/repriced.json
+python3 research/rangecall-fork/v3/replay.py --verify research/rangecall-fork/v3/hybrid-repriced.json
 forge build
 python3 research/rangecall-fork/v3/replay.py --terms quote
 python3 research/rangecall-fork/v3/replay.py --terms original > /tmp/v3-original.json
 python3 research/rangecall-fork/v3/replay.py --terms repriced > /tmp/v3-repriced.json
+python3 research/rangecall-fork/v3/replay.py --terms repriced --hybrid > /tmp/v3-hybrid-repriced.json
 ```

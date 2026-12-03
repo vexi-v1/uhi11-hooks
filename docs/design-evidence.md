@@ -230,6 +230,15 @@ Both parties paid their own gas. The range reflects whether the spot buyer trade
 after the ordinary LP withdrew. This calibration uses one realized price path. A separate
 LP supplied the pool for the buyer's spot top-up. [Paired transactions and ordinary LP proceeds](../research/rangecall-fork/joint/README.md).
 
+With four existing v3 pools, the historical v4 pool and the local ordinary v4 twin, the Safe could buy the
+full order on the existing v3 0.05% pool for 1,377.076157 USDC. The cheapest shortfall fill
+was still the ordinary v4 twin. At the fitted premium, buying the right and taking that
+v4 top-up saved 0.350881 USDC in tokens but cost **0.959205 USDC more after gas at 1 gwei**,
+or 0.107562 more at the historical median fees. At the original premium the buyer saved
+19.765247 after gas at 1 gwei, while the writer lost roughly 19.68 against ordinary liquidity.
+The equal-depth v4 control isolates the hook, and the outside venues test a buyer's choice.
+[Six pool quotes and signed purchases on the private fork](../research/rangecall-fork/v3/README.md).
+
 We kept the 134 bp reserve as an experiment. Excluding the date used to fit it, a 0.75 WETH
 buyer accepting all offers lost **22.958104 USDC per offer** at 134 bps versus **1.044422 USDC**
 at 20 bps. Twenty-four of the 27 rights lapsed. With the fitted Safe's 24.484533 USDC bid limit,

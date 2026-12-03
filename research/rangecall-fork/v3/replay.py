@@ -14,6 +14,7 @@ f = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = f
 spec.loader.exec_module(f)
 from safe_batch import ROUTER, MULTI, SAFE_FIELDS, SAFE_TX
+import mixed
 
 FACTORY = "0x1F98431c8aD98523631AE4a59f267346ea31F984"
 QUOTER = "0x61fFE014bA17989E743c5F6cB21bF9697530B21e"
@@ -99,8 +100,9 @@ def stable(census_result):
 
 
 class VenueStudy:
-    def __init__(self, pristine, terms):
+    def __init__(self, pristine, terms, hybrid=False):
         self.pristine = pristine
+        self.hybrid = hybrid
         self.reserve_bps, self.limit = (20, 10_000_000) if terms == "original" else (134, 24_484_533)
         self.funding = {}
 
@@ -168,7 +170,9 @@ class VenueStudy:
         unchanged()
         before_bid_time = n.timestamp
         initial = wallet(safe.address)
+        start_state = mixed.state(f, safe, wallet, hook) if self.hybrid else None
         prebid = n.rpc("eth_getBlockByNumber", "latest", False)["hash"]
+        routes = None
         assert initial == [0, 2000 * 10**6] and safe.read(
             hook, "balanceOf(address,uint256)", safe.address, 1
         ) == [0]
@@ -187,19 +191,27 @@ class VenueStudy:
             after = wallet(addr)
             assert [after[0] - prev[0], prev[1] - after[1]] == [expected_weth, expected_usdc]
             assert safe.read(hook, "balanceOf(address,uint256)", addr, 1) == [right]
-            tier = self.pristine["winner"][name]
-            pool = self.pristine["tiers"][str(tier)]
-            amount = pool["quotes"][name]["usdc"]
-            swap = d.cast("keccak", "Swap(address,address,int256,int256,uint160,uint128,int24)")
-            (record,) = [
-                l
-                for l in receipt["logs"]
-                if l["address"].lower() == pool["address"].lower() and l["topics"][0] == swap
-            ]
-            amt0, amt1, end, liq, tick = d.words(record["data"])
-            assert (
-                amt0 == amount and amt1 - 2**256 == -OUTS[name] and end == pool["quotes"][name]["endSqrtX96"]
-            )
+            chosen = routes["winner"][name] if routes else "v3." + str(self.pristine["winner"][name])
+            if chosen.startswith("v4."):
+                mixed.check_v4_fill(f, routes, name, receipt, OUTS[name])
+                tier, address, amount = None, routes["poolIds"][chosen], routes["inputs"][name][chosen]
+            else:
+                tier = self.pristine["winner"][name]
+                pool = self.pristine["tiers"][str(tier)]
+                amount = pool["quotes"][name]["usdc"]
+                swap = d.cast("keccak", "Swap(address,address,int256,int256,uint160,uint128,int24)")
+                (record,) = [
+                    l
+                    for l in receipt["logs"]
+                    if l["address"].lower() == pool["address"].lower() and l["topics"][0] == swap
+                ]
+                amt0, amt1, end, liq, tick = d.words(record["data"])
+                assert (
+                    amt0 == amount
+                    and amt1 - 2**256 == -OUTS[name]
+                    and end == pool["quotes"][name]["endSqrtX96"]
+                )
+                address = pool["address"]
             event = d.cast("keccak", "Transfer(address,address,uint256)")
 
             def net(token):
@@ -221,7 +233,7 @@ class VenueStudy:
                 spotWETH=OUTS[name],
                 netUSDC=expected_usdc,
                 selectedTier=tier,
-                pool=pool["address"],
+                pool=address,
                 signed=n.receipts[label],
                 authorization=safe.envelopes[label],
             )
@@ -229,11 +241,23 @@ class VenueStudy:
         snapshot = n.rpc("evm_snapshot")
         close_twins("v3NoBidClose")
         unchanged()
-        full = self.pristine["tiers"][str(self.pristine["winner"]["full"])]["quotes"]["full"]["usdc"]
+        routes = mixed.quotes(f, plain, quote, self.pristine, OUTS) if self.hybrid else None
+
+        def price_for(name):
+            if routes:
+                return routes["inputs"][name][routes["winner"][name]]
+            return self.pristine["tiers"][str(self.pristine["winner"][name])]["quotes"][name]["usdc"]
+
+        def buyer_call(name, deadline):
+            if routes:
+                return mixed.winning_swap(f, routes, name, safe.address, deadline, OUTS[name], self.router)
+            return self.router(name, safe.address, deadline)
+
+        full = price_for("full")
         label = "v3.full"
         owner_eth = lambda: int(n.rpc("eth_getBalance", safe.owner, "latest"), 16)
         eth = owner_eth()
-        receipt = safe.execute(label, ROUTER, self.router("full", safe.address, n.timestamp + 120))
+        receipt = safe.execute(label, ROUTER, buyer_call("full", n.timestamp + 120))
         control = observed(label, receipt, "full", initial, FULL, full, 0)
         assert eth - owner_eth() == control["signed"]["gasUsed"] * f.GAS_PRICE
         lp_before = wallet(plain_lp)
@@ -248,6 +272,8 @@ class VenueStudy:
             and wallet(safe.address) == initial
         )
         unchanged()
+        if self.hybrid:
+            assert mixed.state(f, safe, wallet, hook) == start_state
         eth = owner_eth()
         safe.execute(
             "safe.bid", hook, d.calldata("bid(uint256,uint256,address)", 1, self.limit, safe.address)
@@ -258,6 +284,8 @@ class VenueStudy:
         assert safe.read(hook, "balanceOf(address,uint256)", safe.address, 1) == [1]
         close_twins("v3OptionClose")
         unchanged()
+        if routes:
+            assert mixed.quotes(f, plain, quote, self.pristine, OUTS) == routes
         data = n.call(
             safe.address,
             lens,
@@ -280,13 +308,11 @@ class VenueStudy:
             strike,
             "0x",
         )
-        tail = self.pristine["tiers"][str(self.pristine["winner"]["tail"])]["quotes"]["tail"]["usdc"]
+        tail = price_for("tail")
         prev = wallet(safe.address)
         eth = owner_eth()
         label = "v3.split"
-        receipt = safe.batch(
-            label, [(hook, hook_leg), (ROUTER, self.router("tail", safe.address, n.timestamp + 120))]
-        )
+        receipt = safe.batch(label, [(hook, hook_leg), (ROUTER, buyer_call("tail", n.timestamp + 120))])
         option = observed(label, receipt, "tail", prev, FULL, strike - claim + tail, 0)
         assert eth - owner_eth() == option["signed"]["gasUsed"] * f.GAS_PRICE
         assert option["signed"]["timestamp"] == control["signed"]["timestamp"]
@@ -324,6 +350,7 @@ class VenueStudy:
             seller_proof["writer.redeem.v3"]["gasUsed"] - seller_proof["v3.ordinaryWithdraw"]["gasUsed"]
         )
         return dict(
+            **({"mixedRoutes": routes, "preBidState": start_state} if routes else {}),
             chainId=31337,
             anchor=anchors["close"],
             sellerProof=seller_proof,
@@ -438,15 +465,38 @@ def verify(sample):
         )
     ]
     for name, row in [("full", full), ("tail", split)]:
-        tier = census_data["winner"][name]
-        pool = census_data["tiers"][str(tier)]
-        assert row["selectedTier"] == tier and row["pool"] == pool["address"]
-        assert row["spotWETH"] == OUTS[name] and row["inputUSDC"] == pool["quotes"][name]["usdc"]
+        routes = sample.get("mixedRoutes")
+        if routes:
+            offers = routes["inputs"][name]
+            assert set(offers) == {"v3." + str(t) for t in TIERS} | {"v4.twin", "v4.historical"}
+            assert all(
+                offers["v3." + str(t)] == census_data["tiers"][str(t)]["quotes"][name]["usdc"] for t in TIERS
+            )
+            winner = min(offers, key=lambda venue: (offers[venue], venue))
+            assert routes["winner"][name] == winner and row["inputUSDC"] == offers[winner]
+            for venue, key in routes["poolKeys"].items():
+                assert f.pool_id(key) == routes["poolIds"][venue]
+        else:
+            winner = "v3." + str(census_data["winner"][name])
+        if winner.startswith("v4."):
+            assert row["selectedTier"] is None and row["pool"] == routes["poolIds"][winner]
+            mixed.check_v4_fill(f, routes, name, row["signed"]["receipt"], OUTS[name])
+        else:
+            tier = census_data["winner"][name]
+            pool = census_data["tiers"][str(tier)]
+            assert row["selectedTier"] == tier and row["pool"] == pool["address"]
+            assert row["inputUSDC"] == pool["quotes"][name]["usdc"]
+        assert row["spotWETH"] == OUTS[name]
         assert row["endRight"] == 0 and row["after"][0] - row["before"][0] == FULL
         receipt = row["signed"]["receipt"]
         assert [net(receipt, t, safe) for t in (f.WETH, f.USDC)] == [FULL, -row["netUSDC"]]
         assert row["before"][1] - row["after"][1] == row["netUSDC"]
-        cmd = code.router(name, safe, row["signed"]["timestamp"] + 119)
+        deadline = row["signed"]["timestamp"] + 119
+        cmd = (
+            mixed.winning_swap(f, routes, name, safe, deadline, OUTS[name], code.router)
+            if routes
+            else code.router(name, safe, deadline)
+        )
         if name == "full":
             checks.append((row["signed"], row["authorization"], ROUTER, 0, 1, cmd))
         else:
@@ -527,6 +577,46 @@ def verify(sample):
     for label, key in [("v3.ordinaryWithdraw", "ordinaryLP"), ("writer.redeem.v3", "writer")]:
         item = sample["sellerProof"][label]
         assert [net(item["receipt"], t, item["signer"]) for t in (f.WETH, f.USDC)] == sample[key]
+    if sample.get("mixedRoutes"):
+        from joint.assess import curve
+
+        initial = sample["preBidState"]
+        assert initial["parent"] == sample["preBidParent"] == signed_bid["parentHash"]
+        assert full["before"] == initial["wallet"] and initial["right"] == 0 and initial["safeNonce"] == 1
+        assert initial["safeNonce"] == sample["bidAuthorization"]["nonce"] == full["authorization"]["nonce"]
+        assert (
+            int(initial["ownerNonce"], 16)
+            == int(envelope(signed_bid)["nonce"], 16)
+            == int(envelope(full["signed"])["nonce"], 16)
+        )
+        assert split["authorization"]["nonce"] == initial["safeNonce"] + 1
+        sold = d.cast("keccak", "Sold(uint256,address,address,uint256,uint256,uint256)")
+        (sale,) = [
+            l
+            for l in signed_bid["receipt"]["logs"]
+            if l["address"].lower() == hook.lower() and l["topics"][0] == sold
+        ]
+        assert d.words(sale["data"]) == [sample["premium"], 999999999999999643, 1806285308]
+        assert curve(20 if sample["premium"] == 3760085 else 134, 3551) == sample["premium"]
+        seller = sample["sellerProof"]
+        open_delta = seller["writer.deposit"]["gasUsed"] - seller["plain.deposit"]["gasUsed"]
+        exit_delta = seller["writer.redeem.v3"]["gasUsed"] - seller["v3.ordinaryWithdraw"]["gasUsed"]
+        floor0 = (
+            D(sample["ordinaryLP"][0] - sample["writer"][0]) * mark / 10**18
+            + D(sample["ordinaryLP"][1] - sample["writer"][1] + sample["premium"]) / 10**6
+        )
+        floor1 = floor0 + D(open_delta + exit_delta) * mark / 10**9
+        floor50 = floor0 + median("open", open_delta) + median("child", exit_delta)
+        ceiling0 = D(full["netUSDC"] - split["netUSDC"]) / 10**6
+        ceiling1, ceiling50 = ceiling0 - gas1, ceiling0 - gas50
+        assert [floor0, floor1, floor50] == [
+            D(sample[k]) for k in ("writerMinZeroGas", "writerMin1Gwei", "writerMinP50")
+        ]
+        assert [ceiling1, ceiling50] == [D(sample[k]) for k in ("buyerMaxPremium1Gwei", "buyerMaxPremiumP50")]
+        grid = [b for b in range(10, 201) if floor1 <= D(curve(b, 3551)) / 10**6 <= ceiling1]
+        print(
+            f"1-gwei interval {floor1:.6f} to {ceiling1:.6f} USDC; executable reserve-bps choices at the fixed second {grid}"
+        )
     print(
         "Verified signed Safe bid, ordinary full spot and RangeCall plus top-up, both seller exits, and buyer gas costs."
     )
@@ -536,10 +626,17 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--terms", choices=["quote", "original", "repriced"], default="quote")
     ap.add_argument("--verify", type=Path, help="verify a funded sample offline")
+    ap.add_argument(
+        "--hybrid",
+        action="store_true",
+        help="choose full and top-up across all four v3 tiers and both ordinary v4 pools",
+    )
     args = ap.parse_args()
     if args.verify:
         verify(json.loads(args.verify.read_text()))
         return
+    if args.hybrid and args.terms == "quote":
+        ap.error("--hybrid requires --terms original or repriced to initialize the matched twin")
     data = json.loads((f.ROOT / "research/v4-holdout/results.json").read_text())
     row = next(d["call"]["119"] for d in data["daily"] if d["call"]["119"]["exactOutcome"] == "exercise")
     assert row["closeBlock"] == 26_423_850
@@ -550,7 +647,7 @@ def main():
         if args.terms == "quote":
             print(json.dumps(pristine, indent=2))
             return
-        study = VenueStudy(pristine, args.terms)
+        study = VenueStudy(pristine, args.terms, args.hybrid)
         result = f.run(n, row, safe_batch=True, study=study, fund_setup=study.seed)
         print(json.dumps(result, indent=2))
 
