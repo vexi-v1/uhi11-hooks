@@ -34,7 +34,17 @@ The closest same-date result over the 53 eligible offers was November 22. A 0.28
 
 The exact-size screen needed 273 orders at 110 canonical historical observations. It reused 56 previously priced sizes and added 217 missing sizes. All 1,085 new direct-v4/500 and direct-v3/100, 500, 3000 and 10000 quotes returned positive quantities. The capture pins calls by block hash and checks chain, pool, factory, timestamp and v4 price. All 55 waiting and bid-only branch costs reconcile to the previous finite study. The cheapest total token cost over all routes was 1,214.751723 USDC and the most expensive was 1,906.744743 USDC. ETH gas is separate from the staged USDC balance. These are two-clock price-taking observations. The earlier hypothetical trade does not change the historical evening pool. The offer, funding and buyer demand are modeled. [New archive quotes](quotes.json.gz) · [Inputs, auction arithmetic and matched exit marks](terms.py)
 
-The predeclared rule selects October 13 as the earliest physical counterexample. The separate signed rehearsal is pending in this screen.
+### One signed counterexample
+
+The registered selection found no jointly positive date and chose the first fundable physical case, October 13. The same disposable Safe and signer were reconstructed on the two private snapshots. In the morning, one signature bought the right and spent **19.802251 USDC** on 0.008045827118530580 WETH. The displayed premium was 5.197749 USDC. The next local block charged 5.193591 USDC, leaving **0.004158 USDC** in the Safe. At the close, the buyer received its 1,975-USDC release and signed a single direct exercise. It took the remaining **0.741954172881469420 WETH**, finishing with exactly 0.75 WETH and 123.928241 USDC. The holder's closing transaction hash was `0x2a9cfef95c5798d50a4f710439288bfa71142e87fa810947ac055b0c49a71bab` on private chain 31337.
+
+| Selected October 13 route | Token cost (USDC) | Dated gas cost (USDC) | Total (USDC) |
+| --- | ---: | ---: | ---: |
+| Bid and buy spot with displayed-ask change | 1,876.071759 | 0.263842 | 1,876.335601 |
+| Early ordinary purchase with 25 USDC | 1,872.510255 | 0.091216 | 1,872.601471 |
+| Wait until the close | 1,872.876711 | 0.042915 | 1,872.919626 |
+
+The writer redeemed 0.232424295194085904 WETH and 1,920.264813 USDC. Its matched ordinary LP redeemed 0.974378468075555324 WETH and 63.995305 USDC. At the common close mark the writer gained **2.856154 USDC** in tokens and saved **0.004084 USDC** in incremental dated gas. A standalone curator spent another 0.036841 USDC. The holder paid **3.734131 USDC more** than the cheaper ordinary buyer after gas. Previously signed October 13 waiting and matched ordinary withdrawals were reused. The holder's new order and the ordinary 25-USDC route used the two dated canonical spot observations and the original auction clock. These are signed local fills; no real holder traded. [Signed wallet, writer and fee evidence](signed.json.gz) · [Original waiting and ordinary LP receipts](../../v4-october/call/physical/receipts.json.gz)
 
 ### Reproduce
 
@@ -43,7 +53,10 @@ From the repository root, run the screen with Python 3 and Foundry installed. Th
 ```sh
 p=research/rangecall-reserve/wallet-holdout
 python3 "$p/screen.py" > /tmp/wallet-holdout.json
+python3 "$p/signed.py" --verify "$p/signed.json.gz"
 python3 -c 'import gzip,json,sys; assert json.load(open(sys.argv[1])) == json.load(gzip.open(sys.argv[2]))' /tmp/wallet-holdout.json "$p/results.json.gz"
 python3 "$p/capture.py" /tmp/wallet-quotes.json.gz --cache /tmp/wallet-quote-cache
 python3 "$p/screen.py" --quotes /tmp/wallet-quotes.json.gz > /tmp/wallet-recaptured.json
+# Re-mine the selected case on a private fork after the usual submodule setup and forge build.
+python3 "$p/signed.py" --mine /tmp/wallet-holdout-signed.json.gz
 ```
