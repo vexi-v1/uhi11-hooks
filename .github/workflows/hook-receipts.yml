@@ -42,6 +42,11 @@ jobs:
           python3 research/rangecall-fork/entry-budget/venues/rehearse.py --verify research/rangecall-fork/entry-budget/venues/morning-receipts.json.gz
           python3 research/rangecall-fork/entry-budget/venues/rehearse.py --verify research/rangecall-fork/entry-budget/venues/opposite.json.gz
           python3 research/rangecall-fork/entry-budget/venues/close/execute.py --verify research/rangecall-fork/entry-budget/venues/close/receipts.json.gz
+          hard=research/rangecall-fork/entry-budget/venues/close/both
+          python3 "$hard/morning.py" "$hard/morning.json.gz"
+          python3 "$hard/morning.py" --underfunded "$hard/underfunded.json.gz"
+          python3 "$hard/evening.py" --verify "$hard/evening.json.gz"
+          python3 "$hard/compare.py" > "$RUNNER_TEMP/hard-budget.json"
 
       - name: Recover the fork signers and reconcile WETH and USDC transfers
         run: |

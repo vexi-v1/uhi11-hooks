@@ -574,6 +574,8 @@ clearing fee share. [Pool, blocks and fee reconstruction](../research/v4-fees/RE
 
 ## What the RangeCall buyer pays for timing
 
+An initially funded 25-USDC buyer could afford either the original or the repriced whole lot. The 20-bp winner spent its remaining 21.239915 USDC on morning WETH. It saved 20.357333 USDC over ordinary purchases across the two historical markets, while its writer lost 19.755837 against the matched ordinary LP. At 134 bps the buyer kept the small change. The writer gained 0.968611 but the buyer lost 1.457477. None of 28 signed combinations across four morning budgets paid both parties their ordinary alternatives. [Bids, partial inventory deliveries and LP withdrawals](../research/rangecall-fork/entry-budget/venues/close/both/README.md).
+
 The full-year buyer exercising for all remaining inventory averaged −14.30 bp per offered day at the hypothetical halfway fill. Waiting
 until the last full minute of the same one-hour Dutch auction reduced premium paid by 28.80 bp per
 offered day and reduced gross payoff by 1.04 bp. Net became +13.46 bp per offered day before costs,
