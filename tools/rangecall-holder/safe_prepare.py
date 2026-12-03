@@ -134,8 +134,11 @@ def prepare(rpc, decision, route_name, ttl_seconds=120):
     expected = "simulated" if direct or route_name == "cashOnly" else "conditional"
     if route.get("status") != expected:
         return unavailable(route.get("reason", "This route was unavailable in the pinned comparison."))
-    if not direct and not liquidate and route["spotInputRaw"] >= 2**128:
-        return unavailable("The ordinary spot quote exceeds the router's uint128 input limit.")
+    venue = route.get("spotVenue") or {"protocol": "v4"}
+    if not direct and not liquidate:
+        limit_bits = 160 if venue["protocol"] == "v3" else 128
+        if route["spotInputRaw"] >= 2**limit_bits:
+            return unavailable(f"The spot quote exceeds its uint{limit_bits} input limit.")
     deployments = [(SAFE, RUNTIMES[SAFE]), (MANAGER, RUNTIMES[MANAGER])] if direct else RUNTIMES.items()
     for addr, expected in [(holder, PROXY_HASH), *deployments]:
         code = rpc("eth_getCode", addr, pin)
@@ -233,14 +236,28 @@ def prepare(rpc, decision, route_name, ttl_seconds=120):
         if reason:
             return unavailable(reason)
         out["lastValidTimestamp"] = auth["lastValidTimestamp"]
-        spot_data = router_call(decision["spot"]["poolKey"], decision["spot"]["zeroForOne"], base, quote,
-                                shortfall, maximum, deadline)
+        if venue["protocol"] == "v3":
+            # V3_SWAP_EXACT_OUT encodes the output-to-input path; the Safe pays through Permit2.
+            path = base + f"{venue['fee']:06x}" + quote[2:]
+            payload = abi("address,uint256,uint256,bytes,bool", holder, shortfall, maximum, path, "true")
+            spot_data = calldata("execute(bytes,bytes[],uint256)", "0x01", f"[{payload}]", deadline)
+        else:
+            spot_data = router_call(decision["spot"]["poolKey"], decision["spot"]["zeroForOne"], base, quote,
+                                    shortfall, maximum, deadline)
+        if "spotVenue" in route:
+            out["v4ReferencePool"] = decision["spot"]
+            out["spotVenue"] = venue
+            out["spotCandidates"] = route["spotCandidates"]
+            if venue["protocol"] == "v3":
+                from spot_venues import QUOTER_V2
+                out["ordinaryPool"] = dict(protocol="v3", pool=venue["pool"], fee=venue["fee"],
+                                           quoter=QUOTER_V2, tokenIn=quote, tokenOut=base)
         calls = [
             dict(to=hook, value="0", operation=0, data=first["data"],
                  action="funded cap claim" if funded_claim else "guarded exercise",
                  baseRecipient=holder, minimumBaseRaw=str(base_from_hook), minimumClaimRaw=str(claim),
                  maximumGrossStrikeRaw=str(strike)),
-            dict(to=ROUTER, value="0", operation=0, data=spot_data, action="ordinary v4 exact output",
+            dict(to=ROUTER, value="0", operation=0, data=spot_data, action=f"ordinary {venue['protocol']} exact output",
                  baseRecipient=holder, quotePayer=holder, exactBaseRaw=str(shortfall), maximumQuoteRaw=str(maximum)),
         ]
     data = multisend(calls)
@@ -296,6 +313,9 @@ def present_safe(plan):
         else:
             print(f"QUOTE allowances in raw units  |  hook {auth['hookAllowanceRaw']}  |  ERC-20 to Permit2 {auth['erc20ToPermit2Raw']}")
         print(f"Permit2 to router {auth['permit2ToRouterRaw']} raw QUOTE  |  expires {auth['permit2Expiry']}")
+        if plan.get("spotVenue"):
+            venue = plan["spotVenue"]
+            print(f"Selected spot venue {venue['protocol']} at {venue['fee']} pips, ranked by token input before gas.")
         exercise, spot = plan["innerCalls"]
         print(f"1. CALL {exercise['to']}  |  {exercise['action']}  |  minimum {exercise['minimumBaseRaw']} raw BASE to Safe")
         print(f"   Minimum claim {exercise['minimumClaimRaw']}  |  maximum gross strike {exercise['maximumGrossStrikeRaw']} raw QUOTE")

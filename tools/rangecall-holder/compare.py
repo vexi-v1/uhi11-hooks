@@ -296,7 +296,11 @@ def decision(rpc, options):
             raise ValueError("Hook simulation and exercise lens disagree")
         return tx, strike
 
+    compare_v3 = getattr(options, "spot_venues", "v4") == "v3-and-v4"
+    v3_pools = None
+
     def with_spot(quantity, exercise_cost):
+        nonlocal v3_pools
         # The first transaction affects the hooked pool only. This quote uses the independent ordinary pool.
         try:
             amount_in, _ = read(
@@ -305,9 +309,26 @@ def decision(rpc, options):
                 f"({spot_key},{str(zero_for_one).lower()},{quantity},0x)",
             )
         except Reverted:
-            return unavailable("Ordinary pool could not quote the full exact output")
-        if not amount_in:
-            raise ValueError("Unexpected zero input for nonzero exact output")
+            if not compare_v3:
+                return unavailable("Ordinary pool could not quote the full exact output")
+            amount_in = None
+        else:
+            if not amount_in:
+                raise ValueError("Unexpected zero input for nonzero exact output")
+        metadata = {}
+        if compare_v3:
+            from spot_venues import find_pools, quote_choices
+
+            if chain not in (1, 31337) or manager != MAINNET_MANAGER or quoter != MAINNET_QUOTER:
+                raise ValueError("v3-and-v4 requires Ethereum deployments on Ethereum or a private fork")
+            if v3_pools is None:
+                v3_pools = find_pools(rpc, pin, read, quote, base)
+            v4_venue = dict(protocol="v4", fee=fee, poolId=ordinary_id)
+            venue, candidates = quote_choices(read, Reverted, v3_pools, quote, base, quantity, v4_venue, amount_in)
+            metadata = dict(spotVenue=venue, spotCandidates=candidates)
+            if venue is None:
+                return dict(unavailable("No venue could quote the full exact output"), **metadata)
+            amount_in = int(venue["inputRaw"])
         if amount_in > quote_balance - exercise_cost:
             route = unavailable(
                 "Quote balance after the first transaction is insufficient for the spot purchase"
@@ -319,6 +340,7 @@ def decision(rpc, options):
                 netQuoteRaw=exercise_cost + amount_in,
             )
         route["spotInputRaw"] = amount_in
+        route.update(metadata)
         return route
 
     def cash_only():
@@ -684,6 +706,10 @@ def present(result):
         print(
             f"Cash plus spot minus physical, before gas: {human_amount(saving, result['quoteDecimals'], 'QUOTE')}"
         )
+    for name in ("partialPlusSpot", "cashPlusSpot"):
+        venue = result.get(name, {}).get("spotVenue")
+        if venue:
+            print(f"{name} uses {venue['protocol']} at {venue['fee']} pips, before gas.")
     if "partialPlusSpotSavingRaw" in result["comparison"]:
         saving = human_amount(
             result["comparison"]["partialPlusSpotSavingRaw"], result["quoteDecimals"], "QUOTE"
@@ -739,6 +765,8 @@ def main():
     parser.add_argument(
         "--spot-spacing", type=int, help="ordinary pool tick spacing; default to the series pool spacing"
     )
+    parser.add_argument("--spot-venues", choices=("v4", "v3-and-v4"), default="v4",
+                        help="compare direct exact-output purchases on the specified v4 pool and optionally four Ethereum v3 fee tiers")
     parser.add_argument("--safe-route", choices=("physical", "partialPlusSpot", "cashPlusSpot", "cashOnly", "exerciseAndSell"),
                         help="prepare one unsigned standard Safe transaction from this comparison")
     parser.add_argument("--deadline-seconds", type=int, default=120,
@@ -746,6 +774,8 @@ def main():
     parser.add_argument("--human", action="store_true", help="print a wallet summary instead of JSON")
     options = parser.parse_args()
     fixed_budget = options.quote_budget_raw is not None or options.quote_budget is not None
+    if options.spot_venues == "v3-and-v4" and (fixed_budget or options.before_bid or options.liquidate):
+        parser.error("--spot-venues v3-and-v4 requires an exact BASE purchase at close")
     if fixed_budget and (options.before_bid or options.safe_route):
         parser.error("Closing QUOTE budget accepts holder comparisons only")
     if not fixed_budget and (options.min_base_raw is not None or options.min_base is not None):

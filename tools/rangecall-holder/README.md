@@ -108,6 +108,20 @@ Review the fields and unsigned payload in the owner's Safe signing workflow. The
 
 The signed fork checks feed the CLI output to an existing Safe signer in both token orders. With WETH as currency1, the generated transaction matches the hand-assembled batch byte for byte. With BASE as currency0, two local test tokens on the canonical forked deployments exercise the opposite swap direction. Both the inventory-plus-spot and cash-plus-spot batches are simulated and mined in each order. The offline checks recover the signed messages and reconcile the actual token transfers. [Signed comparisons and rerun commands](../../research/rangecall-fork/SAFE-PREPARED.md) · [Encoder and allowance checks](check_safe.py)
 
+## Compare the spot leg across v3 and v4
+
+For an exact BASE purchase, add `--spot-venues v3-and-v4` to the holder command. The tool queries the specified ordinary v4 pool and the four canonical Ethereum v3 fee tiers at the same block hash. It chooses the lowest QUOTE input for the full cash purchase and for the inventory shortfall separately. The selected venue can differ between those two quantities. A tie keeps the specified v4 pool, followed by the lowest v3 fee tier. The ranking uses token input before gas. [Ethereum v3 deployments](https://developers.uniswap.org/docs/protocols/v3/deployments/v3-ethereum-deployments) · [QuoterV2 source](https://github.com/Uniswap/v3-periphery/blob/main/contracts/lens/QuoterV2.sol)
+
+```sh
+python3 tools/rangecall-holder/compare.py --rpc "$RPC" --chain-id 1 --block latest \
+  --holder "$SAFE" --hook "$RANGECALL_HOOK" --lens "$EXERCISE_LENS" --series "$SERIES_ID" \
+  --base 0.75 --spot-pool-id "$ORDINARY_POOL_ID" --spot-venues v3-and-v4 --safe-route cashPlusSpot
+```
+
+`spotVenue` identifies the actual spot venue and input cap. `spotCandidates` contains every examined venue, including missing pools and reverted quotes. For the prepared transaction, `ordinaryPool` identifies the selected pool and `v4ReferencePool` identifies the v4 comparison fixed by `--spot-pool-id`. A selected v3 route uses a standard Universal Router exact-output command with the Safe as recipient, the selected fee tier and the quoted maximum QUOTE. The existing permissions, series and router deadlines and same-block simulation still apply. The default remains the specified v4 pool. Both modes use direct, single-pool quotes. Execution gas is paid separately by the relayer. [Universal Router v3 swaps](https://github.com/Uniswap/universal-router/blob/main/contracts/modules/uniswap/v3/V3SwapRouter.sol)
+
+The signed November 15 cash route saved 1.603853363 USDC including historical gas; the smaller inventory top-up selected the same v4 pool as before. [Signed branches and reverse-order fallbacks](../../research/rangecall-fork/v3/holder/README.md)
+
 ## Read the decision
 
 | Output | What the tool checked |

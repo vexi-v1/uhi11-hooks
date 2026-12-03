@@ -36,6 +36,7 @@ jobs:
           python3 research/rangecall-fork/check_archive.py
           python3 research/rangecall-fork/offline/check.py
           python3 tools/rangecall-holder/check_safe.py
+          python3 tools/rangecall-holder/check_spot_venues.py
           python3 tools/rangecall-holder/check_recover_unsold.py
 
       - name: Recover the fork signers and reconcile WETH and USDC transfers
@@ -89,6 +90,7 @@ jobs:
           python3 research/rangecall-fork/joint/assess.py research/rangecall-fork/joint/original.json --verify
           python3 research/rangecall-fork/joint/assess.py research/rangecall-fork/joint/repriced.json --verify
           python3 research/rangecall-fork/joint/slots.py example
+          python3 research/rangecall-fork/v3/holder/replay.py --verify research/rangecall-fork/v3/holder/receipts.json.gz
           python3 research/rangecall-fork/v3/replay.py --verify research/rangecall-fork/v3/hybrid-original.json
           python3 research/rangecall-fork/v3/replay.py --verify research/rangecall-fork/v3/hybrid-repriced.json
           python3 research/rangecall-fork/scale/verify.py

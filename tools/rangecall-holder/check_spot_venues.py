@@ -1,0 +1,277 @@
+"""Offline checks for opt-in one-hop exact-output routing. No chain or signing key required."""
+
+from functools import lru_cache
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+import compare
+import safe_prepare as builder
+import spot_venues as venues
+from check_safe import HOLDER, TOKEN0, TOKEN1, array, dynamic, word
+
+HOOK = "0x" + "44" * 20
+LENS = "0x" + "55" * 20
+HEAD = dict(number="0x3", hash="0x" + "66" * 32, timestamp="0x32")
+PIN = dict(blockHash=HEAD["hash"], requireCanonical=True)
+
+
+def packed(*values):
+    return "0x" + "".join(f"{value:064x}" for value in values)
+
+
+class VenueChecks(unittest.TestCase):
+    def decision(self, v4, tiers, base=TOKEN0, mode="v3-and-v4"):
+        """Capped entitlement leaves one real CLI choice: collect the claim and buy the target."""
+        quote = TOKEN1 if base == TOKEN0 else TOKEN0
+        opts = SimpleNamespace(
+            chain_id=1,
+            quoter=None,
+            hook=HOOK,
+            holder=HOLDER,
+            lens=LENS,
+            series=1,
+            block=HEAD["hash"],
+            spot_fee=None,
+            spot_spacing=None,
+            spot_pool_id=None,
+            base_raw=175,
+            base=None,
+            spot_venues=mode,
+        )
+
+        def value(response):
+            if isinstance(response, Exception):
+                raise response
+            return packed(*response)
+
+        # Replace calldata *only* for the comparison fixture, exposing its ABI arguments.
+        def rpc(method, *params):
+            if method == "eth_chainId":
+                return "0x1"
+            if method == "eth_getBlockByHash":
+                self.assertEqual(params, (HEAD["hash"], False))
+                return HEAD
+            obj, pin = params
+            self.assertEqual(pin, PIN)
+            if method == "eth_getCode":
+                return "0x01"
+            self.assertEqual((method, obj["from"]), ("eth_call", HOLDER))
+            sig, *args = obj["data"]
+            if sig.startswith("quoteExactOutputSingle"):
+                if obj["to"] == builder.QUOTER:
+                    direction = str(quote == TOKEN0).lower()
+                    self.assertEqual(
+                        args[0], f"(({TOKEN0},{TOKEN1},500,10,{compare.ZERO}),{direction},175,0x)"
+                    )
+                    return value(v4)
+                self.assertEqual(obj["to"], venues.QUOTER_V2)
+                token_in, token_out, amount, fee, limit = args[0][1:-1].split(",")
+                self.assertEqual((token_in, token_out, amount, limit), (quote, base, "175", "0"))
+                return value(tiers[int(fee)])
+            if sig == "factory()":
+                self.assertEqual((mode, obj["to"]), ("v3-and-v4", venues.QUOTER_V2))
+                return packed(int(venues.FACTORY, 16))
+            if sig.startswith("getPool("):
+                self.assertEqual((obj["to"], *args[:2]), (venues.FACTORY, quote, base))
+                fee = args[2]
+                return packed(fee if fee in tiers else 0)
+            receipt = [0] * 20
+            receipt[0], receipt[9] = 4, 7
+            return packed(
+                *{
+                    "poolManager()": [int(builder.MANAGER, 16)],
+                    "poolKey()": [int(TOKEN0, 16), int(TOKEN1, 16), 500, 10, int(HOOK, 16)],
+                    "baseIsCurrency0()": [int(base == TOKEN0)],
+                    "decimals()": [18],
+                    "phase(uint256)": [7],
+                    "balanceOf(address,uint256)": [1],
+                    "receipt(uint256)": receipt,
+                    "balanceOf(address)": [2**250],
+                    "claim(uint256)": [7],
+                }[sig]
+            )
+
+        codehash = compare.cast("keccak", "0x01")
+        with (
+            patch.object(compare, "calldata", lambda *args: args),
+            patch.dict(venues.RUNTIME_HASHES, {a: codehash for a in venues.RUNTIME_HASHES}),
+        ):
+            return compare.decision(rpc, opts)["cashPlusSpot"]
+
+    def test_ties_and_fallback_in_both_orders(self):
+        quote = [321, 2**96, 0, 123_456]
+        pools = {100: quote, 500: quote, 3000: compare.Reverted("illiquid")}
+        for base in (TOKEN0, TOKEN1):
+            for v4, expected in (
+                ([321, 60000], ("v4", 500)),
+                ([322, 60000], ("v3", 100)),
+                (compare.Reverted("illiquid"), ("v3", 100)),
+            ):
+                with self.subTest(base=base, expected=expected, v4=v4):
+                    route = self.decision(v4, pools, base)
+                    self.assertEqual((route["spotVenue"]["protocol"], route["spotVenue"]["fee"]), expected)
+                    self.assertEqual((route["spotInputRaw"], route["netQuoteRaw"]), (321, 314))
+                    self.assertEqual(
+                        [c["status"] for c in route["spotCandidates"]][1:],
+                        ["quoted", "quoted", "reverted", "no_pool"],
+                    )
+
+    def test_no_v3_pools_and_standalone_funded_claim(self):
+        route = self.decision([315, 60000], {})
+        self.assertEqual(route["spotVenue"]["protocol"], "v4")
+        self.assertEqual([c["status"] for c in route["spotCandidates"]][1:], ["no_pool"] * 4)
+        failed = self.decision(compare.Reverted("illiquid"), {})
+        self.assertEqual(failed["status"], "unavailable")
+        self.assertIsNone(failed["spotVenue"])
+        self.assertEqual((failed["cashAction"], failed["cashClaimRaw"]), ("claim(uint256)", 7))
+        legacy = self.decision([315, 60000], {}, mode="v4")
+        self.assertNotIn("spotCandidates", legacy)
+        self.assertEqual(legacy["netQuoteRaw"], route["netQuoteRaw"])
+
+    def test_input_widths_and_error_propagation(self):
+        # Exactly one over each router/Permit2 integer maximum, then the largest allowed input.
+        too_large = self.decision([2**128, 1], {100: [2**160, 1, 0, 1]})
+        self.assertEqual(
+            [row["status"] for row in too_large["spotCandidates"]][:2],
+            ["exceeds_router", "exceeds_permit2"],
+        )
+        self.assertIsNone(too_large["spotVenue"])
+        for cost, protocol in ((2**128 - 1, "v4"), (2**160 - 1, "v3")):
+            v4 = [cost, 1] if protocol == "v4" else compare.Reverted("illiquid")
+            self.assertEqual(self.decision(v4, {100: [2**160 - 1, 1, 0, 1]})["spotInputRaw"], cost)
+        for invalid in ([0, 1, 0, 1], [1, 0, 0, 1], [1, 2**160, 0, 1], [1, 1, 2**32, 1], [9]):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                self.decision([315, 60000], {100: invalid})
+        for invalid in ([0, 1], [1]):
+            with self.assertRaises(ValueError):
+                self.decision(invalid, {100: [3, 1, 0, 1]})
+        for v4, v3 in (
+            (RuntimeError("archive unavailable"), [2, 1, 0, 1]),
+            ([3, 5], RuntimeError("archive unavailable")),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "archive unavailable"):
+                self.decision(v4, {100: v3})
+
+    def test_factory_discovery_rejects_missing_provenance_and_malformed_pool(self):
+        def rpc(method, address, pin):
+            self.assertEqual((method, pin), ("eth_getCode", PIN))
+            return "0x01"
+
+        def pools(factory, address):
+            def read(to, sig, *args):
+                if to == venues.QUOTER_V2:
+                    return factory
+                return address
+
+            return venues.find_pools(rpc, PIN, read, TOKEN1, TOKEN0)
+
+        with self.assertRaisesRegex(ValueError, "runtime"):
+            pools([], [])
+        codehash = compare.cast("keccak", "0x01")
+        with patch.dict(venues.RUNTIME_HASHES, {a: codehash for a in venues.RUNTIME_HASHES}):
+            with self.assertRaisesRegex(ValueError, "factory"):
+                pools([int(HOOK, 16)], [])
+            for malformed in ([], [1, 2], [2**160]):
+                with self.assertRaisesRegex(ValueError, "pool address"):
+                    pools([int(venues.FACTORY, 16)], malformed)
+
+    def test_safe_command_recipient_maximum_and_reversed_path(self):
+        signature = lru_cache(None)(lambda s: compare.cast("sig", s))
+        codehash = compare.cast("keccak", "0x01")
+        for base, quote in ((TOKEN0, TOKEN1), (TOKEN1, TOKEN0)):
+            maximum = 321 if base == TOKEN0 else 2**128 + 321
+            route = self.decision(compare.Reverted("illiquid"), {500: [maximum, 1, 0, 1]}, base)
+            route["cashTransaction"]["data"] = compare.calldata("claim(uint256)", 1)
+            data = dict(
+                block=dict(number=3, hash=HEAD["hash"], timestamp=50),
+                holder=HOLDER,
+                hook=HOOK,
+                lens=LENS,
+                series=1,
+                requestedBaseRaw=175,
+                chainId=1,
+                baseToken=base,
+                quoteToken=quote,
+                baseDecimals=18,
+                quoteDecimals=18,
+                poolManager=builder.MANAGER,
+                spot=dict(
+                    quoter=builder.QUOTER,
+                    poolId="0x" + "77" * 32,
+                    zeroForOne=quote == TOKEN0,
+                    poolKey=f"({TOKEN0},{TOKEN1},500,10,{compare.ZERO})",
+                ),
+                phase="KnockedOut",
+                holderRight=1,
+                holderQuoteBalanceRaw=maximum - 7,
+                cashPlusSpot=route,
+            )
+
+            def rpc(method, obj, pin):
+                self.assertEqual(pin, PIN)
+                if method == "eth_getCode":
+                    return "0x01"
+                self.assertEqual(method, "eth_call")
+                selector = obj["data"][:10]
+                if selector == signature("simulateAndRevert(address,bytes)"):
+                    raise compare.Reverted("Safe simulation", packed(1, 0))
+                return packed(
+                    *{
+                        signature(sig): result
+                        for sig, result in (
+                            ("masterCopy()", [int(builder.SAFE, 16)]),
+                            ("poolManager()", [int(builder.MANAGER, 16)]),
+                            ("getOwners()", [32, 1, int(HOLDER, 16)]),
+                            ("getThreshold()", [1]),
+                            ("nonce()", [9]),
+                            ("receipt(uint256)", [0] * 20),
+                            ("allowance(address,address)", [maximum]),
+                            ("allowance(address,address,address)", [maximum, 180, 0]),
+                            (builder.HASH_TX, [1]),
+                        )
+                    }[selector]
+                )
+
+            with (
+                patch.object(builder, "PROXY_HASH", codehash),
+                patch.dict(builder.RUNTIMES, {a: codehash for a in builder.RUNTIMES}),
+            ):
+                result = builder.prepare(rpc, data, "cashPlusSpot", ttl_seconds=120)
+                v4 = self.decision([75, 60000], {}, base)
+                v4["cashTransaction"]["data"] = route["cashTransaction"]["data"]
+                control = builder.prepare(rpc, dict(data, cashPlusSpot=v4), "cashPlusSpot", ttl_seconds=120)
+            self.assertEqual(control["ordinaryPool"], data["spot"])
+            self.assertEqual(control["v4ReferencePool"], data["spot"])
+            self.assertEqual(result["v4ReferencePool"], data["spot"])
+            self.assertEqual(
+                result["ordinaryPool"],
+                dict(
+                    protocol="v3",
+                    pool=f"0x{500:040x}",
+                    fee=500,
+                    quoter=venues.QUOTER_V2,
+                    tokenIn=quote,
+                    tokenOut=base,
+                ),
+            )
+            self.assertEqual(result["status"], "prepared")
+            tx = result["safeTransaction"]
+            self.assertEqual((tx["operation"], tx["to"], tx["nonce"]), (1, builder.MULTISEND, "9"))
+            calls = result["innerCalls"]
+            self.assertEqual(tx["data"], builder.multisend(calls))
+            self.assertEqual(
+                (calls[0]["to"], calls[0]["data"], calls[1]["to"]),
+                (HOOK, compare.calldata("claim(uint256)", 1), builder.ROUTER),
+            )
+            router_data = calls[1]["data"]
+            self.assertEqual(router_data[:10], signature("execute(bytes,bytes[],uint256)"))
+            body = bytes.fromhex(router_data[10:])
+            self.assertEqual((dynamic(body, word(body, 0)), word(body, 2)), (b"\x01", 170))
+            (swap,) = array(body[word(body, 1) :])
+            self.assertEqual([word(swap, i) for i in (0, 1, 2, 4)], [int(HOLDER, 16), 175, maximum, 1])
+            self.assertEqual(dynamic(swap, word(swap, 3)), bytes.fromhex(base[2:] + "0001f4" + quote[2:]))
+
+
+if __name__ == "__main__":
+    unittest.main()
