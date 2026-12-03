@@ -89,6 +89,12 @@ verified four purchases and one rejected order. A spot limit one USDC atom too l
 whole batch and left the right in the Safe. Archive and download speeds affect the time.
 [Measured revision](https://github.com/vexi-v1/uhi11-hooks/tree/1b604ab1282b468c90b2f7ffdb365b238896bf9f) · [Matched receipts, limits and gas](research/rangecall-fork/SAFE.md) · [Presenter guide](docs/finalist-demo.md).
 
+A fresh GitHub-hosted Ubuntu runner reproduced the demo in **89 seconds**, including toolchain
+installation, checkout, compilation and offline signature verification. It supplied Enter at the
+prompt, mined the local 569,819-gas focal transaction and verified both the 22.030079 USDC saving
+and the failed tight-limit control. The run includes its own receipt and terminal output.
+[Public fork rehearsal and artifacts](https://github.com/vexi-v1/uhi11-hooks/actions/runs/47078718469).
+
 For an existing Safe 1.4.1 holder, the read-only CLI can prepare both legs from a single block
 quote for review and signing. In the sample it saved 78,960 gas compared with sending the two
 legs separately. [Prepare an unsigned Safe transaction](tools/rangecall-holder/README.md) · [Quoted and executed amounts](research/rangecall-fork/SAFE-PREPARED.md).

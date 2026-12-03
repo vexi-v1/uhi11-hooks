@@ -191,6 +191,16 @@ choosing each day's order outcome to favor the right left the 20 bp buyer at lea
 behind waiting per offer, before gas. This test used the fixed late decision and five quoted
 venues. [Signed cancellations and the 27-date comparison](../research/rangecall-fork/order/README.md).
 
+A buyer may care more about its largest procurement overruns than average savings. We priced a
+known 0.75 WETH order at five venues at the bid block each day and used that cost as its budget.
+In the second fortnight the original right lowered the average of the buyer's three worst overruns
+from 2.6836% to 2.1980%. With initial spending limited to the premium, the right beat the
+equal-spend spot strategy when the buyer gave those worst days over 19.81% weight. The writer
+also gained 1.643659 USDC per offer before incremental costs. In the first window, where every
+one of the three worst ordinary overruns coincided with a lapse, the right raised the worst-three
+average from 0.4209% to 0.7057%. Buying all the WETH upfront fixed the budget in both windows
+for buyers able to spend 1,217–1,823 USDC immediately. [405 entry and top-up quotes, daily budgets and risk weights](../research/rangecall-procurement-risk/README.md).
+
 FloorRange led after the first signed demos because its protected exit is easy to explain. The
 14-term replay changed our choice. In the sampled v4 pool the writer had positive expected gross
 income *in the sample at marginal size*. At 5% carrying cost, accounting for the observed starting
