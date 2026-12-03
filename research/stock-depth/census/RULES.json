@@ -1,0 +1,31 @@
+{
+  "title": "Impact-cost census of large single-swap stock buys on four Robinhood Chain stock/USDG v3 pools",
+  "writtenUtc": "2026-12-04",
+  "writtenBefore": "Written before any Swap log amount, tx sender or reversion outcome was fetched or computed. Only the scout counts (ANT 705, NVDA 476, SPCX 40, QQQ 97 buys >= 20 bp) were known.",
+  "window": "blocks [105259238, 129185073] = 30 days before the stage-1 pinned head (2026-11-03T18:10:01Z .. 2026-12-03T18:10:01Z). ANT pool was created at block 116710132, inside the window, so ANT covers its whole life.",
+  "pools": "uniswap-v3 0.05 %: ANT/USDG 0x75ae..d6a, NVDA/USDG 0xd4eb..4a3, SPCX/USDG 0xc612..029, QQQ/USDG 0xd60a..97d. USDG is taken as 1 USD.",
+  "candidate": "A Swap row i of the cached post-swap path (research/stock-replay/cache/swaps-<SYM>.json.gz, ordered by block, logIndex) inside the window. Pre-swap price = post-swap price of row i-1 of the same pool (only swaps move a v3 price). Stock price in USDG per stock from sqrtPriceX96. move_bp = (P_post / P_pre - 1) x 10^4. Candidate if move_bp >= 20.",
+  "stockBuyConfirm": "From the fetched Swap event: USDG amount > 0 (paid into the pool) and stock amount < 0 (paid out). The event's post-swap sqrtPriceX96 must equal the cached row exactly; otherwise the candidate is dropped and counted as a mismatch.",
+  "amounts": "Q = USDG paid into the pool (includes the 0.05 % fee). S = stock paid out. Notional USD = Q. Execution price = Q / S. Impact cost USD = Q x (1 - 0.0005) - S x P_pre (quote paid net of the fee minus the value of the stock at the pre-swap marginal price). Impact bp = impact cost / Q x 10^4.",
+  "reversion": {
+    "definition": "Let L0 = ln P_pre, L1 = ln P_post, M = L1 - L0 > 0. Consider every later swap of the same pool (block, logIndex after the candidate) whose block timestamp <= candidate timestamp + 60 s. REVERTED if any of those post-swap states has ln P - L0 <= 0.25 x M (the price came back to within 25 % of the move from the pre-swap level). Otherwise PERSISTENT.",
+    "subLabels": "reverted: 'same block' if the first reverting swap is in the candidate's block, else 'within 60 s'. For every candidate also report the residual displacement (ln P - L0) / M at +60 s and at +300 s (state = last swap at or before that time).",
+    "interpretation": "reverted = likely an arbitrage leg, sandwich/back-run or JIT-type round trip; persistent = genuine repricing, a price-insensitive buyer, or an informed arbitrageur catching the pool up to the stock market. Persistence alone cannot separate the last two."
+  },
+  "realBuyerRule": {
+    "definition": "A buy is 'plausibly a real size buyer' if BOTH (a) tx.to is a SHARED contract: called by >= 5 distinct tx.from addresses among all census transactions of all four pools (public router / aggregator / wallet entry point, not a private bot contract), AND (b) the stock ends in the signing EOA: in the tx receipt, net transfers of the stock token to tx.from >= 90 % of S. Arbitrage bots typically call a private contract and keep or re-sell the output inside it.",
+    "limits": "Chain data cannot separate a human size buyer from an informed arbitrageur who trades through a public router into their own EOA (e.g. buying the token because the stock already rose on Nasdaq). Rule (b) misses buyers whose router sends to a different recipient (smart-contract wallets, Safe, 4337 accounts). Reported as an estimate with the two components shown separately.",
+    "alsoReported": "the same share restricted to PERSISTENT buys; per-class impact cost"
+  },
+  "timeOfWeek": "UTC timestamp of the swap's block. US cash session = Mon-Fri 14:30-21:00 UTC (EST throughout the window; DST ended 2026-11-01), excluding Thanksgiving 2026-11-26 (closed) and 2026-11-27 after 18:00 UTC (early close). Classes: session, weekday-outside (including the two holiday exclusions), weekend (Sat/Sun UTC).",
+  "concentration": "distinct tx.from and distinct tx.to per pool; share of the top-5 addresses by count and by notional.",
+  "sizeBuckets": "count and median impact bp of buys with notional >= 10k, >= 50k, >= 100k USD.",
+  "independentCheck": "For one pool, recompute the total impact from the receipts' ERC-20 Transfer logs (USDG into the pool, stock out of the pool, not the Swap event amounts) and the pre-swap price from archive eth_call slot0 at block-1 when the candidate is the pool's first swap in its block, else from the preceding Swap event of the same block as fetched by eth_getLogs (not the cached path). Decimal arithmetic. Must match the primary total to < 0.01 USD per swap.",
+  "addendumPostHoc": {
+    "writtenAfter": "Added after the first census run showed 83 % of candidates REVERTED and the rule-(a)+(b) real-buyer subset 97 % reverted, i.e. the pre-registered reading 'reverted = likely arbitrage' did not fit the data. Not pre-registered; reported separately, the pre-registered classes are unchanged.",
+    "selfRoundTrip": "For a reverted candidate, fetch the first reverting Swap (getLogs by block) and its tx (eth_getTransactionByHash). SELF ROUND TRIP if the reverting swap is in the same tx, or has the same tx.from, or its {swap sender, swap recipient, tx.to} shares an address with the candidate's {swap sender, swap recipient, tx.to} (Uniswap Universal Routers excluded). Otherwise 'reverted by others'.",
+    "clearArb": "the candidate's tx also transfers the same stock token INTO a Swap-emitting pool or the v4 PoolManager (it sells the stock elsewhere in the same tx: cross-pool arbitrage).",
+    "holdersUpperBound": "buys with no self round trip and no sale of the stock in the same tx (the buyer kept the stock at least past the move's reversion). Upper bound of 'real buyer'; rule (a)+(b) is the lower bound.",
+    "excludingAntListingDay": "ANT 2026-11-19 (first full trading day): 391 of 705 ANT buys, median notional 7 USD in a nearly empty pool; reported with and without."
+  }
+}
