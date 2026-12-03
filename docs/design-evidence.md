@@ -10,9 +10,17 @@ and describes their projects. Individual judges' scores and reasons are unavaila
 
 | Prior Uniswap Prize recipient | What the prior project did | What a reviewer can check here |
 | --- | --- | --- |
+| [OpSwap, UHI6](https://github.com/AtriumAcademy/UHI-Hook-Data/blob/9c2faeb267778f07de8430ea0ca98b29134df630/hook_directory.md#L20639-L20658) | Sells fully collateralized American options. Its v4 hook prices an option and mints ERC-20 option tokens as the buyer swaps cash. | RangeCall auctions a right over a particular deposited range. The same LP position continues trading and earning fees after the sale. Swaps determine how much base can still be delivered. |
 | [Voltaire, UHI8](https://github.com/AtriumAcademy/UHI-Hook-Data/blob/9c2faeb267778f07de8430ea0ca98b29134df630/hook_directory.md#L33628-L33648) | Enabled European option purchases through swaps. | RangeCall auctions a single transferable purchase right over tokens the LP deposits into a sell range. The position continues to serve swaps. The strike, remaining inventory and premium reconcile against the final LP and holder balances. |
 | [Paradox Fi, UHI8](https://github.com/AtriumAcademy/UHI-Hook-Data/blob/9c2faeb267778f07de8430ea0ca98b29134df630/hook_directory.md#L21236-L21247) | Split future LP fees into fixed and floating income. | In RangeCall, the buyer pays the premium upfront. In FloorRange, accrued position fees pay a funded underwriter. The scenario tests track who pays and who receives each amount. |
 | [BackStop, UHI9](https://github.com/AtriumAcademy/UHI-Hook-Data/blob/9c2faeb267778f07de8430ea0ca98b29134df630/hook_directory.md#L2887-L2916) | Matched LPs and underwriters for impermanent-loss insurance. | FloorRange sets a price for base tokens delivered on exercise. The underwriter escrows the maximum quote payout before coverage begins. An LP may still lose money relative to the original deposit or to holding. |
+
+OpSwap is the closest prior winner we found to RangeCall. Both let a buyer acquire an exercisable
+call backed by assets. In OpSwap the cash-for-option swap mints a GreekFi option and settles the
+token to the buyer. In RangeCall the bid conveys a claim on one specified working v4 position.
+The live position, ordinary fees, inventory-dependent delivery, sold-inventory cash and cap closure
+are the testable distinctions. [OpSwap purchase implementation](https://github.com/lababidi/op-hook/blob/829306ca88820886aa2a46e249e8ca3503b4418e/packages/foundry/contracts/OpHook.sol#L225-L253) ·
+[Position and balance evidence](../demo/rangecall/README.md#the-buyers-decision).
 
 BackStop is the closest prior winner to FloorRange. Its removal hook compares the entry and exit pool
 prices, computes an IL measure and triggers a reserve payout above a threshold. Its swap premium depends
@@ -140,7 +148,9 @@ For 0.08347133 WETH, the buyer paid **150.124154 USDC** including the premium. T
 alternatives cost **153.213527** in the same-depth ordinary twin and **153.374330** in the
 historical Ethereum pool. Both debits matched the official Quoter. The writer finished **2.984426
 USDC behind** the matched plain LP before gas. This was the only physical exercise in that holdout.
-[Fork and three signed receipts](../research/rangecall-fork/README.md).
+At the point of exercise, the same ordinary wallet could instead take cash and buy WETH in the twin.
+Both signed alternatives delivered the exact quantity and retired the right. Taking physical delivery
+cost **2.440490 USDC and 29,971 gas less**. [Fork and five signed transactions](../research/rangecall-fork/README.md).
 
 Would a higher minimum entry price help a FloorRange underwriter choose better terms? Requiring
 WETH to hold its opening price admitted 10 of 28 offers. At a fixed 1,000 USDC position size,
@@ -148,6 +158,14 @@ those fills lost the writer an average **0.7871–0.8120 USDC each** after finan
 Of the 18 declined terms, one LP gave up 0.5142–0.5176 USDC of net protection and the other 17
 kept their fees. The guard gives the underwriter control over entry. It did not identify profitable
 fills in these windows. [Both entry rules and all 28 offers](../research/floorrange-entry/README.md).
+
+A covered LP also competes with an investor who keeps some USDC available. A 1,000 USDC investor
+holding 34.14 USDC idle matched the covered LP's three-worst-day average in the first fortnight.
+We fixed that cash amount for the next fortnight. The cash investor then finished about **0.34–0.36
+USDC ahead per term on average** and 0.48–0.49 ahead on the three worst days. On November 14,
+in the first fortnight, the contractual floor protected **2.78–2.87 USDC more** than holding cash.
+The value proposition for an LP depends on those individual deep losses and the value it puts on
+staying fully invested. [Same total liquidity, three portfolios and all fee assumptions](../research/floorrange-cash/README.md).
 
 **Could both parties have beaten their alternatives on the demo trade?** We actually executed the
 spot buyer and ordinary LP together on one hookless pool, reversing their transaction order in a
