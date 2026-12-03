@@ -205,7 +205,7 @@ def decision(rpc, options):
             "Holder has code. Simulation uses its address as caller. Verify the wallet's signing and execution path separately."
         )
     if before_bid:
-        return compare_entry(out, read, uint)
+        return compare_entry(out, read, uint, getattr(options, "entry_budget_raw", None))
     if right != 1 or phase not in ("Live", "KnockedOut"):
         reason = "Wallet does not own this series right" if right != 1 else f"Series phase is {phase}"
         if liquidate:
@@ -409,8 +409,8 @@ def decision(rpc, options):
     return out
 
 
-def compare_entry(out, read, uint):
-    """Price three independent actions from the same pre-bid wallet and block."""
+def compare_entry(out, read, uint, entry_budget=None):
+    """Price the buyer’s choices from the same wallet, ordinary pool and block."""
     hook, buyer, series, target = out["hook"], out["holder"], out["series"], out["requestedBaseRaw"]
     quote, spot = out["quoteToken"], out["spot"]
     balance = uint(quote, "balanceOf(address)", buyer)
@@ -432,7 +432,25 @@ def compare_entry(out, read, uint):
         return dict(status="quoted", quoteSpendRaw=spent, baseReceivedRaw=received,
                     targetRemainingRaw=max(0, target - received), balanceCoversSpend=balance >= spent)
 
-    out["spotFull"] = spot_quote(False, target)
+    full = out["spotFull"] = spot_quote(False, target)
+    if entry_budget is not None:
+        if not 0 <= entry_budget < 2**256:
+            raise ValueError("Entry budget must be a nonnegative uint256 QUOTE amount")
+        spendable = min(entry_budget, balance)
+        out.update(entryBudgetRaw=entry_budget, spendableAtEntryRaw=spendable)
+        if spendable == 0:
+            budget_route = dict(status="hold", quoteSpendRaw=0, baseReceivedRaw=0,
+                                targetRemainingRaw=target, balanceCoversSpend=True)
+        elif full["status"] == "quoted" and full["quoteSpendRaw"] <= spendable:
+            budget_route = dict(full, swapKind="exactOutput")
+        else:
+            budget_route = spot_quote(True, spendable)
+            if budget_route["status"] == "quoted":
+                if budget_route["baseReceivedRaw"] > target:
+                    budget_route = unavailable("Could not verify a spot purchase bounded by the requested target")
+                else:
+                    budget_route["swapKind"] = "exactInput"
+        out["spotAtEntryBudget"] = budget_route
     if out["phase"] != "Auction":
         reason = f"Series phase is {out['phase']}; no current auction ask"
         return dict(out, bid=unavailable(reason), spotAtPremium=unavailable(reason))
@@ -440,6 +458,8 @@ def compare_entry(out, read, uint):
     allowance = uint(quote, "allowance(address,address)", buyer, hook)
     bid = dict(premiumRaw=premium, currentLotBaseRaw=lot, baseReceivedNowRaw=0, targetRemainingRaw=target,
                balanceCoversSpend=balance >= premium, allowanceCoversSpend=allowance >= premium)
+    if entry_budget is not None:
+        bid["withinEntryBudget"] = premium <= entry_budget
     try:
         paid = uint(hook, "bid(uint256,uint256,address)", series, premium, buyer)
     except Reverted:
@@ -472,9 +492,16 @@ def present(result):
                   f"{bid['allowanceCoversSpend']}. Bid simulation: {bid['status']}.")
         if "reason" in bid:
             print("  " + bid["reason"])
-        for key, label in (("spotFull", "Buy full target now"), ("spotAtPremium", "Spend the premium on spot now")):
+        choices = [("spotFull", "Buy full target now"), ("spotAtPremium", "Spend the premium on spot now")]
+        if "spotAtEntryBudget" in result:
+            print(f"Entry spending limit  {amount(result['entryBudgetRaw'], 'quote')}. "
+                  f"Available from wallet  {amount(result['spendableAtEntryRaw'], 'quote')}.")
+            if "withinEntryBudget" in bid:
+                print(f"Whole-lot premium within spending limit: {bid['withinEntryBudget']}.")
+            choices.append(("spotAtEntryBudget", "Buy up to the target with the available entry budget"))
+        for key, label in choices:
             route = result[key]
-            if route["status"] == "quoted":
+            if route["status"] in ("quoted", "hold"):
                 print(f"{label}  {amount(route['quoteSpendRaw'], 'quote')} buys "
                       f"{amount(route['baseReceivedRaw'], 'base')}, "
                       f"{amount(route['targetRemainingRaw'], 'base')} still needed. "
@@ -551,6 +578,8 @@ def main():
     parser.add_argument("--chain-id", type=int, help="require this chain")
     parser.add_argument("--lens", help="exercise lens required for holder routes")
     parser.add_argument("--before-bid", action="store_true", help="compare the whole-lot ask with two ordinary spot purchases")
+    parser.add_argument("--entry-budget-raw", type=int,
+                        help="optional QUOTE spending limit, in raw units, before bidding")
     parser.add_argument("--holder", "--buyer", required=True, help="wallet evaluated at the pinned block")
     parser.add_argument("--hook", required=True)
     parser.add_argument("--series", type=int, required=True)
@@ -574,6 +603,8 @@ def main():
                         help="router deadline in seconds from the pinned block (default 120)")
     parser.add_argument("--human", action="store_true", help="print a wallet summary instead of JSON")
     options = parser.parse_args()
+    if options.entry_budget_raw is not None and not options.before_bid:
+        parser.error("--entry-budget-raw requires --before-bid")
     if options.before_bid and (options.safe_route or options.liquidate):
         parser.error("--before-bid requires a BASE target and prices entry choices only")
     if options.safe_route and options.liquidate != (options.safe_route in ("cashOnly", "exerciseAndSell")):
@@ -610,6 +641,7 @@ def main():
             result.get("bid", {}),
             result.get("spotFull", {}),
             result.get("spotAtPremium", {}),
+            result.get("spotAtEntryBudget", {}),
         ):
             for key, value in group.items():
                 if key.endswith("Raw"):

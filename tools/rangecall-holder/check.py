@@ -208,7 +208,7 @@ def check_order(n, url, base0):
     def wallet():
         return [read(token, "balanceOf(address)", holder)[0] for token in (base, quote)]
 
-    def compare(amount=request, who=holder, block=None, spacing=10, expected_pool=None, liquidate=False, before_bid=False):
+    def compare(amount=request, who=holder, block=None, spacing=10, expected_pool=None, liquidate=False, before_bid=False, entry_budget=None):
         head = n.rpc("eth_getBlockByNumber", "latest", False)
         pinned = block or head
         # Historical comparisons revisit an exact hash. Fresh comparisons exercise numeric input.
@@ -234,6 +234,8 @@ def check_order(n, url, base0):
             "500",
         ]
         args.extend(["--before-bid"] if before_bid else ["--lens", lens])
+        if entry_budget is not None:
+            args.extend(["--entry-budget-raw", str(entry_budget)])
         args.extend(["--liquidate"] if liquidate else ["--base-raw", str(amount)])
         if expected_pool is not None:
             args.extend(["--spot-pool-id", expected_pool])
@@ -256,6 +258,7 @@ def check_order(n, url, base0):
             result.get("bid", {}),
             result.get("spotFull", {}),
             result.get("spotAtPremium", {}),
+            result.get("spotAtEntryBudget", {}),
         ):
             for key, value in group.items():
                 if key.endswith("Raw"):
@@ -278,6 +281,22 @@ def check_order(n, url, base0):
     assert entry["spotFull"]["baseReceivedRaw"] == request
     assert entry["spotAtPremium"]["quoteSpendRaw"] == bid["premiumRaw"]
     assert 0 < entry["spotAtPremium"]["targetRemainingRaw"] < request
+    assert "entryBudgetRaw" not in entry and "spotAtEntryBudget" not in entry
+    assert "withinEntryBudget" not in bid
+    zero = compare(before_bid=True, entry_budget=0)
+    assert zero["spotAtEntryBudget"]["status"] == "hold" and zero["spotAtEntryBudget"]["targetRemainingRaw"] == request
+    assert not zero["bid"]["withinEntryBudget"] and zero["spendableAtEntryRaw"] == 0
+    half = compare(before_bid=True, entry_budget=bid["premiumRaw"] // 2)
+    assert half["bid"]["status"] == "simulated" and not half["bid"]["withinEntryBudget"]
+    budget_route = half["spotAtEntryBudget"]
+    assert budget_route["swapKind"] == "exactInput" and budget_route["quoteSpendRaw"] == half["entryBudgetRaw"]
+    assert 0 < budget_route["baseReceivedRaw"] < entry["spotAtPremium"]["baseReceivedRaw"]
+    equal = compare(before_bid=True, entry_budget=bid["premiumRaw"])
+    assert equal["bid"]["withinEntryBudget"] and equal["spotAtEntryBudget"] == dict(entry["spotAtPremium"], swapKind="exactInput")
+    for limit in (entry["spotFull"]["quoteSpendRaw"], 2**256 - 1):
+        complete = compare(before_bid=True, entry_budget=limit)
+        assert complete["spotAtEntryBudget"] == dict(entry["spotFull"], swapKind="exactOutput")
+        assert complete["spendableAtEntryRaw"] == min(limit, entry["holderQuoteBalanceRaw"])
     more_than_needed = compare(1, before_bid=True)
     assert more_than_needed["spotAtPremium"]["targetRemainingRaw"] == 0
     empty = compare(who="0x000000000000000000000000000000000000dEaD", before_bid=True)
@@ -290,7 +309,9 @@ def check_order(n, url, base0):
     assert unapproved["bid"]["balanceCoversSpend"] and not unapproved["bid"]["allowanceCoversSpend"]
     assert unapproved["bid"]["status"] == "unavailable"
     n.send(small_buyer, quote, "approve(address,uint256)", hook, bid["premiumRaw"])
-    limited = compare(who=small_buyer, before_bid=True)
+    limited = compare(who=small_buyer, before_bid=True, entry_budget=2**128)
+    assert limited["spendableAtEntryRaw"] == limited["holderQuoteBalanceRaw"]
+    assert limited["spotAtEntryBudget"]["quoteSpendRaw"] == limited["holderQuoteBalanceRaw"]
     assert limited["bid"]["status"] == "simulated" and limited["spotAtPremium"]["balanceCoversSpend"]
     assert limited["spotFull"]["status"] == "quoted" and not limited["spotFull"]["balanceCoversSpend"]
     assert n.rpc("evm_revert", snap)
@@ -299,13 +320,13 @@ def check_order(n, url, base0):
     assert missing["spotFull"]["status"] == missing["spotAtPremium"]["status"] == "unavailable"
     assert missing["bid"] == bid
     entry_wallet = wallet()
-    for key in ("spotFull", "spotAtPremium"):
+    for key, route in [("spotFull", entry["spotFull"]), ("spotAtPremium", entry["spotAtPremium"]),
+                       ("spotAtEntryBudget", budget_route)]:
         snap, timestamp = n.rpc("evm_snapshot"), n.timestamp
-        route = entry[key]
         assert route["status"] == "quoted" and route["balanceCoversSpend"]
         direction = str(not base0).lower()
         limit = demo.MAX_SQRT_PRICE_MINUS_ONE if base0 else 4295128740
-        quantity = -route["quoteSpendRaw"] if key == "spotAtPremium" else route["baseReceivedRaw"]
+        quantity = route["baseReceivedRaw"] if key == "spotFull" else -route["quoteSpendRaw"]
         receipt = n.send(holder, swaps, demo.SWAP, plain, f"({direction},{quantity},{limit})", "(false,false)", "0x")
         assert wallet() == [entry_wallet[0] + route["baseReceivedRaw"], entry_wallet[1] - route["quoteSpendRaw"]]
         assert n.rpc("eth_getBlockByHash", receipt["blockHash"], False)["parentHash"] == entry["block"]["hash"]
