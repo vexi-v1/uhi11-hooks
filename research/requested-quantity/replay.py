@@ -248,6 +248,38 @@ def known_need(rows, minute):
     return summary
 
 
+def budget_risk(rows, minute):
+    """Price an identical order against the cash it would have cost when the auction buyer decided."""
+    days = []
+    for day, values in rows:
+        entry = values[minute]
+        early = entry["bid_spot_cost"]
+        wait = entry["market_cost"]
+        premium = entry.get("premium", 0.0)
+        prepaid_fraction = premium / early
+        if not 0 <= prepaid_fraction < 1:
+            raise ValueError("The premium-sized spot purchase must leave a positive balance to buy")
+        right = entry["cash-fallback"]["procurement"] if entry["eligible"] else wait
+        split = premium + (1 - prepaid_fraction) * wait
+        costs = {"early": early, "wait": wait, "equal_upfront_spot": split, "right": right}
+        # Each observation is the percent over that day's opening purchase budget at the bid time.
+        days.append((day, {k: 100 * (v / early - 1) for k, v in costs.items()}))
+    tail_count = math.ceil(len(days) / 10)
+    worst_wait = sorted(days, key=lambda x: (-x[1]["wait"], x[0]))[:tail_count]
+    summary = {}
+    for route in days[0][1]:
+        ranked = sorted(days, key=lambda x: (-x[1][route], x[0]))
+        summary[route] = {
+            "mean_over_budget_pct": sum(x[route] for _, x in days) / len(days),
+            "mean_worst_decile_pct": sum(x[route] for _, x in ranked[:tail_count]) / tail_count,
+            "mean_on_worst_wait_days_pct": sum(x[route] for _, x in worst_wait) / tail_count,
+            "days_over_2pct": sum(x[route] > 2 for _, x in days),
+            "days_over_5pct": sum(x[route] > 5 for _, x in days),
+            "worst_pct": ranked[0][1][route], "worst_date": str(ranked[0][0]),
+        }
+    return {"days": len(days), "worst_decile_days": tail_count, "routes": summary}
+
+
 def summarize(rows, minute, original):
     offers = [r[minute] for _, r in rows]
     rights = [r for r in offers if r["eligible"]]
@@ -296,6 +328,7 @@ def summarize(rows, minute, original):
         )
         summary[mode] = outputs
     summary["known_need"] = known_need(rows, minute)
+    summary["budget_risk"] = budget_risk(rows, minute)
     return summary
 
 

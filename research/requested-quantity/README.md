@@ -19,6 +19,21 @@ At 01:59 the right reduced the average bill by **814.49 USDT against buying imme
 
 Buying immediately funds the entire position and holds its price exposure until cutoff. On the 01:59 schedule the buyer spent **306,599.46 USDT upfront** on average. The right cost **7,481.65 USDT upfront** averaged across all 365 offers, with zero on the 20 skips. The waiting strategy spends zero at the bid. The latter two strategies still need cash to complete purchases at cutoff. A 5% simple annual financing charge on cash spent at the bid, for the 22 hours to cutoff, makes their respective mean bills **306,637.96 / 305,785.91 / 306,643.58 USDT** in the table's column order. The 01:30 interval is 22 hours 29 minutes. This sensitivity finances the upfront spot payment or premium. It assumes no advance strike reserve, reinvestment of cap claims or yield on held ETH.
 
+### What happens to the buyer's budget on expensive days?
+
+A buyer with enough cash to acquire all 100 ETH at the bid minute can fix its gross purchase bill immediately. A buyer funding only the auction premium could instead spend that same amount on ETH at the bid and buy the rest at 23:59. We compare that split purchase, waiting, and RangeCall against **the cost of 100 ETH at the bid minute on each date**. Every route ends with 100 ETH. On a skipped auction both the split buyer and the right strategy wait. The exchange marks exclude fees, impact, carry and gas.
+
+| 2025, 01:59 bid, 365 dates | Wait | Spend premium-sized cash on spot, buy the rest later | Buy the right, fill any shortfall on spot |
+| --- | ---: | ---: | ---: |
+| Mean of each strategy's 37 largest budget overruns | 7.88% | 7.68% | 5.11% |
+| Days more than 2% over budget | 87 | 85 | 160 |
+| Days more than 5% over budget | 36 | 35 | 8 |
+| Largest overrun | 21.04% | 20.50% | 17.91% |
+
+These numbers describe a trade a buyer could care about. The late right reduced the frequency of large overruns in 2025 but produced more moderate overruns. On February 3 the buyer made its decision after an early price drop. The price recovered enough to put its final bill **17.91% above the bid-time budget** while the right lapsed. On May 8, waiting overshot the budget by **21.04%**, but the cap cash brought the right buyer's bill under budget despite zero physical delivery.
+
+The higher-priced 01:30 bid in the same year raised the worst-decile average to **8.28%**, against **7.29%** for the split spot purchase. At 01:59 in the 2024 window, buying the right averaged **4.65%** on its two most expensive dates versus **8.89%** for split spot. In the 2026 window the figures were **4.54% versus 2.87%**. Each short window has 14 dates. The study ranks each strategy's overrun dates separately and also reports outcomes on the same worst waiting dates in `budget_risk`. A buyer's acceptable size and frequency of overruns, executable depth and available capital determine whether these tradeoffs are worth a premium. [Two signed spot orders with the same opening cash](../../demo/rangecall/README.md#if-the-buyer-can-commit-only-the-premium-amount-today)
+
 ### Separate 14-day windows
 
 Each window covers November 19 through December 2 UTC. The late-bid right had the lowest average bill in the 2024 window, although early spot beat it on 11 of 14 days. In the 2026 window, waiting had the lowest average bill at both bid times.

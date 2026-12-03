@@ -247,6 +247,7 @@ def exercise_demo(n, present=False):
     n.timestamp = start + 1800
     n.rpc("evm_setNextBlockTimestamp", n.timestamp)
     n.rpc("evm_mine")
+    quoted_premium = words(n.call(holder, hook, "quote(uint256)", 1))[0]
     _, no_bid_hook_move = advance(key)
     _, no_bid_plain_move = advance(twin)
     no_bid_before = balances(holder)
@@ -268,6 +269,32 @@ def exercise_demo(n, present=False):
           swap_amounts(no_bid_tx)[:2] == [amount, 2**256 - no_bid_paid], "No-bid wallet and v4 swap disagree")
     restore_pre_bid(no_bid_snapshot)
 
+    # Spend the same opening cash as the auction buyer on spot and complete the order at the close.
+    split_snapshot = n.rpc("evm_snapshot")
+    n.timestamp = start + 1800 - 1
+    def spot_order(specified):
+        return n.send(holder, swaps, SWAP, twin, f"(false,{specified},{MAX_SQRT_PRICE_MINUS_ONE})", "(false,false)", "0x")
+
+    split_first = spot_order(-quoted_premium)
+    split_open = balances(holder)
+    base_held = split_open[0] - buyer_start[0]
+    check(0 < base_held < amount and buyer_start[1] - split_open[1] == quoted_premium and
+          swap_amounts(split_first)[:2] == [base_held, 2**256 - quoted_premium],
+          "First ordinary purchase must use exactly the auction budget")
+    advance(key)
+    _, split_move = advance(twin)
+    split_last = spot_order(amount - base_held)
+    split_end = balances(holder)
+    split_close_debit = split_open[1] - split_end[1]
+    check(split_move[2] == target and split_end[0] == buyer_start[0] + amount and holder_right() == 0 and
+          swap_amounts(split_last)[:2] == [amount - base_held, 2**256 - split_close_debit],
+          "Second ordinary purchase must complete the 100 BASE order at the common closing mark")
+    split_blocks = [n.rpc("eth_getBlockByHash", tx["blockHash"], False) for tx in (split_first, split_last)]
+    split_control = dict(firstSpotReceipt=split_first, finalSpotReceipt=split_last, walletBefore=buyer_start,
+                         walletAfterFirst=split_open, walletAfterFinal=split_end, upfrontQuote=quoted_premium,
+                         finalSpotQuote=split_close_debit, totalQuote=buyer_start[1] - split_end[1])
+    restore_pre_bid(split_snapshot)
+
     n.timestamp = start + 1800 - 1
     liquidity_before_bid = range_liquidity()
     bid = n.send(holder, hook, "bid(uint256,uint256,address)", 1, MAX, holder)
@@ -276,6 +303,8 @@ def exercise_demo(n, present=False):
     check(early_block["timestamp"] == bid_block["timestamp"] and bid_block["parentHash"] == pre_bid["hash"],
           "The early spot fill and auction purchase must share a decision state and timestamp")
     premium = buyer_start[1] - balances(holder)[1]
+    check(premium == quoted_premium and split_blocks[0]["parentHash"] == pre_bid["hash"] and
+          split_blocks[0]["timestamp"] == bid_block["timestamp"], "Unequal first purchase time or budget")
     hooked_swap, spot = advance(key)
     plain_swap, plain_spot = advance(twin)
     check(spot == plain_spot == no_bid_hook_move == no_bid_plain_move and spot[2] == target,
@@ -414,6 +443,7 @@ def exercise_demo(n, present=False):
     check(signed_failed["hash"] == signed["hash"] and signed_failed["input"] == call and
           failed["blockHash"] != exercise["blockHash"], "Expected the identical signed exercise on two different branches")
     ex_block = n.rpc("eth_getBlockByHash", exercise["blockHash"], False)
+    check(split_blocks[1]["timestamp"] == ex_block["timestamp"], "Unequal order completion time")
     check(ex_block["parentHash"] == parent["hash"] and ex_block["timestamp"] == spot_block["timestamp"] and
           ex_block["baseFeePerGas"] == spot_block["baseFeePerGas"] and signed["nonce"] == spot_signed["nonce"],
           "The alternative purchases must start from the same block and execute at the same timestamp")
@@ -498,7 +528,8 @@ def exercise_demo(n, present=False):
                       markValueAtPreTradePriceRoundedDown=amount * target**2 // Q96**2,
                       spotReceipt=spot_tx, spotSignedTransaction=spot_signed, bidReceipt=bid,
                       approvalReceipts={"hook": hook_approval, "spotRouter": spot_approval},
-                      noBidControl=no_bid_control, earlySpotControl=early_control, existingHolderComparison=holder_control,
+                      noBidControl=no_bid_control, earlySpotControl=early_control,
+                      equalUpfrontSpotControl=split_control, existingHolderComparison=holder_control,
                       gasUsed=gas, additionalRangeGas=gas_deltas, breakEven=thresholds,
                       spotMinusRangeQuoteAt1GweiAnd3000QuotePerNative=illustrative_difference)
     return dict(chainId=31337, buyerComparison=comparison, staleFillControl=stale_control, tokenDecimals=18, baseToken=base, quoteToken=quote,

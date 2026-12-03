@@ -75,6 +75,12 @@ On this rising path, buying early costs **3.207681824039842290 QUOTE less** befo
 
 The early and late spot orders have identical signed bytes and distinct execution blocks, prices, gas and balances. A fresh `--json` run includes the early receipt under `buyerComparison.earlySpotControl` and the late receipt under `buyerComparison.noBidControl`.
 
+### If the buyer can commit only the premium amount today
+
+On another branch, the same wallet spends **6.111082 QUOTE** on the ordinary pool at the bid timestamp and receives **6.107952 BASE**. At the same closing mark and timestamp as exercise it buys the remaining **93.892048 BASE** for **97.751175 QUOTE**. Both routes start with 250 QUOTE, spend the same capital upfront and finish with 100 BASE. The split spot purchase costs **103.862257 QUOTE** in total, or **0.584536 more** than RangeCall before gas.
+
+The two spot transactions use 154,443 and 121,017 gas. The bid and exercise use 746,798 gas together. Each route needs one equally priced allowance. At 1 gwei and 3,000 QUOTE per native token the split spot purchase costs **0.829478 QUOTE less** including gas. The break-even is 0.413388 gwei at that conversion rate. Both spot receipts and wallet balances appear under `buyerComparison.equalUpfrontSpotControl`. [Budget risk across the historical windows](../../research/requested-quantity/README.md#what-happens-to-the-buyers-budget-on-expensive-days)
+
 ## When the quote misses by one wei
 
 On a separate local branch, one trader buys BASE from the hooked pool after the holder prepares the 100 BASE order. The swap ends at tick 648, below the cap at +690, leaving **99.999999999999999999 BASE**. The fresh cash claim is 25.410730881548356544 QUOTE and the gross strike for the remaining inventory is 102.020031989393413797 QUOTE. Both satisfy the holder's original cash limits.
