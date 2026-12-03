@@ -767,7 +767,7 @@ def main():
     )
     parser.add_argument("--spot-venues", choices=("v4", "v3-and-v4"), default="v4",
                         help="compare direct exact-output purchases on the specified v4 pool and optionally four Ethereum v3 fee tiers")
-    parser.add_argument("--safe-route", choices=("physical", "partialPlusSpot", "cashPlusSpot", "cashOnly", "exerciseAndSell"),
+    parser.add_argument("--safe-route", choices=("physical", "partialPlusSpot", "cashPlusSpot", "inventoryPlusSpot", "cashOnly", "exerciseAndSell"),
                         help="prepare one unsigned standard Safe transaction from this comparison")
     parser.add_argument("--deadline-seconds", type=int, default=120,
                         help="router deadline in seconds from the pinned block (default 120)")
@@ -776,8 +776,10 @@ def main():
     fixed_budget = options.quote_budget_raw is not None or options.quote_budget is not None
     if options.spot_venues == "v3-and-v4" and (fixed_budget or options.before_bid or options.liquidate):
         parser.error("--spot-venues v3-and-v4 requires an exact BASE purchase at close")
-    if fixed_budget and (options.before_bid or options.safe_route):
-        parser.error("Closing QUOTE budget accepts holder comparisons only")
+    if fixed_budget and (options.before_bid or options.safe_route not in (None, "inventoryPlusSpot", "cashPlusSpot")):
+        parser.error("Closing QUOTE budgets support inventoryPlusSpot or cashPlusSpot at close")
+    if not fixed_budget and options.safe_route == "inventoryPlusSpot":
+        parser.error("inventoryPlusSpot requires a closing QUOTE budget")
     if not fixed_budget and (options.min_base_raw is not None or options.min_base is not None):
         parser.error("A minimum BASE requires a fixed closing QUOTE budget")
     if options.entry_budget_raw is not None and not options.before_bid:
@@ -793,7 +795,9 @@ def main():
         result = decision(rpc, options)
         if options.safe_route:
             from safe_prepare import prepare
-            result["safeBatch"] = prepare(rpc, result, options.safe_route, options.deadline_seconds)
+            minimum_supplied = options.min_base_raw is not None or options.min_base is not None
+            result["safeBatch"] = prepare(rpc, result, options.safe_route, options.deadline_seconds,
+                                          minimum_supplied=minimum_supplied)
         canonical = rpc("eth_getBlockByNumber", hex(result["block"]["number"]), False)
         if not canonical or canonical["hash"] != result["block"]["hash"]:
             raise ValueError("Observation block changed during comparison")

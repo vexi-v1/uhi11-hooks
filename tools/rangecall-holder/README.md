@@ -30,9 +30,22 @@ python3 tools/rangecall-holder/compare.py --rpc "$UHI_READ_RPC" --chain-id 1 \
 - **Cash plus spot** collects the live cash claim, or the funded cap claim even after expiry, then spends the budget plus that claim. A live zero claim cannot be collected on its own.
 - **Inventory first, then spot** buys the largest physical quantity affordable at the contractual strike under the wallet budget and its current hook allowance. It consumes the whole right even when buying just part of the lot. It spends the remaining QUOTE, including unused cash claim, on ordinary spot. An exact match to the net strike has no spot leg. Other allocations between the hook and the pool can give different results.
 
-`--quote-budget-raw` and `--min-base-raw` take token atoms. Decimal inputs require the respective token's decimals. All three alternatives target the same exact wallet debit. If the wallet lacks that much QUOTE the request is unavailable. A zero budget can use the claim. A spot leg remains conditional on router authorization and execution price. The minimum screens total BASE before gas. Each quoted route reports the outstanding minimum required from spot as `minimumSpotOutputRaw`. Use the existing exact-BASE or liquidation modes for the supported unsigned Safe batches.
+`--quote-budget-raw` and `--min-base-raw` take token atoms. Decimal inputs require the respective token's decimals. All three alternatives target the same exact wallet debit. If the wallet lacks that much QUOTE the request is unavailable. A zero budget can use the claim. A spot leg remains conditional on router authorization and execution price. The minimum screens total BASE before gas. Each quoted route reports the outstanding minimum required from spot as `minimumSpotOutputRaw`.
 
 JSON reports each route's `netQuoteRaw`, `exerciseBaseRaw`, `spotInputRaw`, `spotBaseRaw` and `baseReceivedRaw`. A `below_minimum` result keeps the observed output visible and excludes that route from the comparison. `closingBudgetPlusSeriesPremiumRaw` adds the original series premium to the requested wallet spend. A transferee can have a different acquisition cost. Ordinary spot retains a right that might have future value.
+
+To prepare an unsigned transaction for a Safe that owns the right, select `--safe-route inventoryPlusSpot` or `--safe-route cashPlusSpot`. For example, a buyer who paid a 3.760085 USDC premium from a 1,400 USDC total budget has 1,396.239915 USDC available at close.
+
+```sh
+python3 tools/rangecall-holder/compare.py --rpc "$UHI_READ_RPC" --chain-id 1 \
+  --block "$BLOCK_HASH" --holder "$SAFE" --hook "$HOOK" --lens "$LENS" --series 1 \
+  --quote-budget 1396.239915 --min-base 0.757276858299182323 \
+  --spot-pool-id "$ORDINARY_POOL_ID" --safe-route inventoryPlusSpot --human
+```
+
+The hook settles first. The v4 router spends the closing budget plus the quoted cash claim minus gross strike. Its minimum output covers the part of the total BASE minimum still due after guaranteed inventory. Omit `--min-base` to protect the selected route's entire pinned quote. An explicit `--min-base 0` allows a zero spot minimum. `safeBatch.minimumBaseRaw` records the signed total minimum and `expectedBaseRaw` the quoted delivery. A larger cash claim at inclusion can leave QUOTE in the Safe. Gas is paid separately.
+
+A batch with spot requires existing QUOTE authorization to Permit2 and the router for the spot input, plus any net amount due to the hook. The cash claim is available before that spot payment. A fully inventory-funded purchase with zero spot input uses one direct hook call and checks only its net payment. Positive-input batches require a successful pinned Safe simulation.
 
 The independent Ethereum fork delivered **0.776262416891167732 WETH** when the holder had 1,400 USDC to spend at close and had paid the 3.760085 USDC premium earlier. Limiting the entire day to 1,400 USDC left 1,396.239915 at close and yielded **0.774206646672683047 WETH**. That example compared five external pools and its winning spot leg used v3. This CLI uses the specified ordinary v4 pool. [Signed fixed-budget fork outcomes](../../research/rangecall-fork/observed-order/SELL-BUDGET.md)
 
