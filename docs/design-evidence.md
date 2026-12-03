@@ -55,6 +55,12 @@ liquidity surviving both the bid and an ordinary trader's swap. It earns the sam
 as the matched plain range and closes on exercise. [Position reads, fees and executed purchase](../demo/rangecall/README.md#the-buyers-decision) ·
 [Cap and plain-pool checks](../test/rangecall/RangeCallLatch.t.sol).
 
+A conventional 100 BASE call at the same strike has a gross exercise value of 2.019968 QUOTE
+in the demo. The signed RangeCall delivers the same 100 BASE plus a 4.853393 QUOTE cash claim,
+for a gross value of 6.873361. The comparison reverses when a conventional call promises the
+entire original lot: price has already converted some of RangeCall's inventory. A bespoke OTC
+contract could reproduce these terms. [Fixed-quantity and full-lot comparison](../research/rangecall-sizing/VANILLA.md).
+
 ## RangeCall — deciding whether to sell the right
 
 A seller posts 1,000 base tokens. The auction clears at **5.101001 quote tokens**. If the range is never

@@ -79,6 +79,30 @@ In the continuous inventory model the requested quantity is available through ap
 
 A retrospective positive mean does not establish demand or executable savings. The historical source is a centralized exchange. It supplies minute prices but no same-size v4 liquidity, exact-output swap fee or impact, auction competition, stale fee-growth checks, guard execution latency, funding or actual gas bills. Caps use historical bar highs as pool-path proxies. All portfolios keep the same market marks and daily weights. In the separate local demo, actual wallet debits measure spot execution at that fixture's depth. [Signed exact-output comparison](../../demo/rangecall/README.md) · [All-inventory timing comparison](../auction-timing/README.md)
 
+## When a smaller lot needs an ordinary spot top-up
+
+Keep the request at 100 ETH and the total liquidity on the original ticks. Enroll all, half or
+one sixth of the original liquidity in the right, the same three fractions as the signed sizing
+study. A holder short of 100 may collect cash and buy all 100 at the cutoff, or take the remaining
+BASE at strike and buy only the deficit at that same mark. The holder pays the same whole-lot
+premium and collects the same cash claim in the two choices. Before fees, impact and gas, its
+incremental saving equals the BASE taken multiplied by the difference between the cutoff mark and the strike. The seller
+gives up the same marked amount. These are fixed-path calculations with market marks, and
+neither route changes a historical market price.
+
+| 2025 bid time | Eligible physical signals | Shortfalls at full / half / one-sixth size | Incremental gain with one-sixth, bp of original inventory per offered day |
+| --- | ---: | ---: | ---: |
+| 01:30 UTC | 58 | 0 / 0 / 14 | 0.726 |
+| 01:59 UTC | 55 | 0 / 0 / 13 | 0.670 |
+
+At the late bid the extra choice mattered on 13 of 365 dates, and only in the one-sixth lot.
+Across the two separate 14-day windows in 2024 and 2026 it changed neither route at any
+tested lot size or bid time. This supports keeping the full-lot, single-exercise demo as the
+main presentation. The smaller-lot holder can inspect an additional choice when inventory is
+short. The model uses continuous quantities. At very small sizes, integer rounding and
+transaction gas can eliminate or reverse the apparent benefit.
+[Signed sizing controls](../rangecall-sizing/README.md) · [Reproduce the size and date counts](shortfall.py).
+
 ## Protocol recorded before calculating results
 
 Use the [signed demo](../../demo/rangecall/example-receipt.json) to fix the requested and minimum delivery at 100 of 1,198.016133099329708316 opening BASE. Preserve the [timing study](../auction-timing/PROTOCOL.md) and its unmodified full-inventory control. Use all 365 UTC days in 2025 and the same two November 19–December 2 windows in 2024 and 2026. Apply its existing archive hashes, eligibility screen, 01:30 and 01:59 assumed bids, price curve, caps, and 23:58 close / 23:59 open signals. Conditional on auction eligibility, buy the whole right at its original ask. Never scale the ask or cash claim down to the requested fraction.
