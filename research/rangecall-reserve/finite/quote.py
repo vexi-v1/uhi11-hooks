@@ -36,7 +36,7 @@ def terms():
     return rows
 
 
-def fetch(url, mark, tail, addresses):
+def fetch(url, mark, tail, addresses, *, sell_amount=None):
     day, height, digest, timestamp, sqrt = mark
     pin = {"blockHash": digest, "requireCanonical": True}
     requests = [("chain", "eth_chainId", []), ("block", "eth_getBlockByNumber", [hex(height), False])]
@@ -49,22 +49,30 @@ def fetch(url, mark, tail, addresses):
     call("factory", V3["QUOTER"], "factory()")
     for tier in V3["TIERS"]:
         call(f"pool-{tier}", V3["FACTORY"], "getPool(address,address,uint24)", F.USDC, F.WETH, tier)
-    amounts = [FULL] + ([tail] if 0 < tail < FULL else [])
+    if sell_amount is None:
+        amounts = [FULL] + ([tail] if 0 < tail < FULL else [])
+        method, zero_for_one = "quoteExactOutputSingle", "true"
+        token_in, token_out = F.USDC, F.WETH
+    else:
+        assert sell_amount > 0
+        amounts = [sell_amount]
+        method, zero_for_one = "quoteExactInputSingle", "false"
+        token_in, token_out = F.WETH, F.USDC
     key = F.key(10, F.demo.ZERO)
     assert F.pool_id(key) == F.HISTORICAL_POOL_ID
     for qty in amounts:
         call(
             f"{qty}:v4-500",
             F.QUOTER,
-            f"quoteExactOutputSingle(({F.demo.KEY},bool,uint128,bytes))",
-            f"({key},true,{qty},0x)",
+            f"{method}(({F.demo.KEY},bool,uint128,bytes))",
+            f"({key},{zero_for_one},{qty},0x)",
         )
         for tier in V3["TIERS"]:
             call(
                 f"{qty}:v3-{tier}",
                 V3["QUOTER"],
-                "quoteExactOutputSingle((address,address,uint256,uint24,uint160))",
-                f"({F.USDC},{F.WETH},{qty},{tier},0)",
+                f"{method}((address,address,uint256,uint24,uint160))",
+                f"({token_in},{token_out},{qty},{tier},0)",
             )
     raw = {}
     for name, method, params in requests:

@@ -168,6 +168,14 @@ than buying the right and taking delivery later. The right kept 1,301.411328 USD
 **21.499915 USDC after gas**. All three wallets ended with exactly 0.75 WETH. An initial spending
 limit or an uncertain future order is a customer hypothesis. [Three signed Safe strategies](../research/rangecall-fork/SAFE-ENTRY.md).
 
+**What if the customer cancels?** On the filmed price path the Safe could exercise and sell the
+delivered WETH in one transaction. It ended with zero WETH and a 15.678731 USDC profit after
+the premium and gas. Buying the inventory early and selling it on cancellation earned 66.893485
+USDC. Early purchase also cost less when the customer confirmed. Across the 27 other dates, even
+choosing each day's order outcome to favor the right left the 20 bp buyer at least 1.002901 USDC
+behind waiting per offer, before gas. This test used the fixed late decision and five quoted
+venues. [Signed cancellations and the 27-date comparison](../research/rangecall-fork/order/README.md).
+
 FloorRange led after the first signed demos because its protected exit is easy to explain. The
 14-term replay changed our choice. In the sampled v4 pool the writer had positive expected gross
 income *in the sample at marginal size*. At 5% carrying cost, accounting for the observed starting

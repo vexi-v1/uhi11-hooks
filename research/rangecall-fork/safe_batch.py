@@ -538,6 +538,10 @@ def verify(f, sample):
                 result["netUSDC"],
                 "raw USDC; owner and Safe signatures verified",
             )
+    if sample.get("kind") == "safe-order-uncertainty":
+        from order.replay import verify_routes
+        verify_routes(sample)
+        return
     if sample.get("kind") == "safe-prepared-routes":
         assert set(sample["receipts"]) == set(sample["safeSignatures"]) == set(sample["outcomes"]) == {
             "safe.twin.split", "safe.twin.cashSpot"
