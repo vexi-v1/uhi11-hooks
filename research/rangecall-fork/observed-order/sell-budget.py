@@ -394,7 +394,10 @@ if __name__ == "__main__":
     parser.add_argument(
         "--cache", type=Path, help="Directory for historical RPC quotes (required for --mine)"
     )
+    parser.add_argument("--expected-minimum", type=int, help="require the same minimum BASE as the independently verified public order")
     args = parser.parse_args()
+    if args.expected_minimum is not None and args.expected_minimum != MINIMUM:
+        parser.error("The minimum WETH bound into these private routes differs from the public order")
     source = json.loads((HERE / "market.json").read_text())
     if args.mine:
         if not args.cache:

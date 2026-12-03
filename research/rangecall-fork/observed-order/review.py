@@ -1,4 +1,4 @@
-"""Connect the real CoW receipt to a separately signed RangeCall order for the same WETH."""
+"""Verify a real CoW sell order and compare a separate Safe buying the same WETH or spending the same USDC."""
 
 import argparse
 import gzip
@@ -29,6 +29,101 @@ def inspect_public(chain):
     verified = COW["prove"](chain, study["bid"], study["close"], trade)
     assert verified == picked
     return verified
+
+
+USDC, WETH = Decimal(10**6), Decimal(10**18)
+
+
+def wallet_amounts(weth, usdc):
+    return f"{Decimal(weth) / WETH} WETH + {Decimal(usdc) / USDC} USDC"
+
+
+def show_public(public):
+    before, after = (public["balances"][key] for key in ("before", "after"))
+    actual_usdc = before["usdc"] - after["usdc"]
+    actual_weth = int(after["weth"]) - int(before["weth"])
+    assert public["sold"] == actual_usdc and public["bought"] == actual_weth
+    print("Ethereum mainnet · customer's signed CoW sell order")
+    print(f"Receipt                 {public['tx']}")
+    print(
+        f"Minimum signed          {Decimal(public['orderbook']['buyAmount']) / WETH} WETH"
+    )
+    print(
+        f"Actually settled        {Decimal(actual_usdc) / USDC} USDC for {Decimal(actual_weth) / WETH} WETH"
+    )
+    print(f"Customer before         {wallet_amounts(before['weth'], before['usdc'])}")
+    print(f"Customer after          {wallet_amounts(after['weth'], after['usdc'])}")
+    print()
+
+
+def show_sell_budget(public, reference, sample, matched_lp):
+    parent = public["block"] - 1
+    historical = sample["markets"][str(parent)]
+    assert historical["hash"] == public["balances"]["before"]["hash"]
+    assert sample["markets"][str(parent + 1)]["hash"] == public["blockHash"]
+    assert (
+        reference["orderUid"] == public["uid"]
+        and reference["cowTransaction"] == public["tx"]
+    )
+    assert (
+        public["orderbook"]["kind"] == "sell"
+        and not public["orderbook"]["partiallyFillable"]
+    )
+    signed = sample["signed"]
+    assert signed["chainId"] == 31337 and signed["anchors"]["close"]["block"] == parent
+    assert signed["anchors"]["close"]["hash"] == historical["hash"]
+    ordinary, holder = (signed["cases"][k] for k in ("ordinary", "fullDay"))
+    bid = signed["bid"]
+    budget = public["sold"]
+    assert int(public["orderbook"]["sellAmount"]) == budget
+    assert bid["before"]["wallet"] == ordinary["before"]["wallet"] == [0, budget]
+    assert bid["after"]["wallet"] == holder["before"]["wallet"]
+    premium = budget - holder["before"]["wallet"][1]
+    assert premium == reference["paidPremium"]
+    min_weth = int(public["orderbook"]["buyAmount"])
+    baseline, acquired = (v["after"]["wallet"][0] for v in (ordinary, holder))
+    for key, total, route in (
+        ("ordinary", baseline, ordinary),
+        ("fullDay", acquired, holder),
+    ):
+        assert route["after"]["wallet"] == [total, 0]
+        assert total == historical["rows"][key]["total"] and total >= min_weth
+    assert matched_lp["historical"]["close"]["hash"] == historical["hash"]
+    assert matched_lp["inventory"] == historical["rows"]["fullDay"]["inventory"]
+    assert (
+        matched_lp["strike"] == historical["strike"]
+        and matched_lp["claim"] == historical["claim"]
+    )
+    assert matched_lp["premium"] == premium
+    extra_gas = (
+        bid["tx"]["gasUsed"] + holder["tx"]["gasUsed"] - ordinary["tx"]["gasUsed"]
+    )
+    print(f"Private Anvil 31337 · fixed full-day budget at Ethereum block {parent:,}")
+    print(f"Before bidding          0 WETH + {Decimal(budget) / USDC} USDC")
+    print(f"Premium                 {Decimal(premium) / USDC} USDC")
+    print(
+        f"Before exercise         0 WETH + {Decimal(holder['before']['wallet'][1]) / USDC} USDC"
+    )
+    print(f"Exercise + spot receipt {holder['tx']['hash']}")
+    print(f"After exercise + spot   {Decimal(acquired) / WETH} WETH + 0 USDC")
+    print(f"Ordinary spot receipt   {ordinary['tx']['hash']}")
+    print(f"After ordinary spot     {Decimal(baseline) / WETH} WETH + 0 USDC")
+    print(f"Additional WETH         {Decimal(acquired - baseline) / WETH} before gas")
+    print(f"Extra buyer gas         {extra_gas:,} across entry and close")
+    print()
+    print("Matched LP redemptions on an independently signed fork at the same mark")
+    print(
+        f"Writer proceeds         {wallet_amounts(*matched_lp['writer']['proceeds'])}"
+    )
+    print(
+        f"Ordinary LP proceeds    {wallet_amounts(*matched_lp['ordinaryLP']['proceeds'])}"
+    )
+    print(
+        f"Writer vs ordinary LP   {Decimal(matched_lp['economics']['writerMinusOrdinaryUSDC']):.6f} USDC"
+    )
+    print(
+        "The original customer held zero USDC at the auction. The local Safe was funded."
+    )
 
 
 def show_order(public, market, private):
@@ -62,15 +157,6 @@ def show_order(public, market, private):
     assert int(state["topUpWeth"]) == private["tail"]
     cash = Decimal(10**6)
     eth = Decimal(10**18)
-    print("Ethereum mainnet · customer's signed CoW sell order")
-    print(f"Receipt                 {public['tx']}")
-    print(
-        f"Minimum signed          {Decimal(public['orderbook']['buyAmount']) / eth} WETH"
-    )
-    print(
-        f"Actually settled        {Decimal(actual_usdc) / cash} USDC for {Decimal(actual_weth) / eth} WETH"
-    )
-    print()
     print(f"Private Anvil · independent Safe at Ethereum block {public['block'] - 1:,}")
     print(f"Receipt                 {route['signed']['hash']}")
     print(
@@ -88,7 +174,7 @@ def show_order(public, market, private):
         f"Extra buyer gas         {private['exPostPremiumBounds']['buyerExtraGas']:,} across entry and close"
     )
     print(
-        "Both participants' original reservations are unknown. Token costs above precede gas."
+        "The historical customer bought WETH. The earlier premium came from the independent local Safe. Token costs precede gas."
     )
 
 
@@ -106,11 +192,15 @@ if __name__ == "__main__":
             "UHI_ARCHIVE_RPC", "https://gateway.tenderly.co/public/mainnet"
         ),
     )
+    p.add_argument(
+        "--sell-budget",
+        action="store_true",
+        help="hold the signed full-day USDC spend fixed and compare WETH received",
+    )
     files = p.add_mutually_exclusive_group()
     files.add_argument(
         "--receipt",
         type=Path,
-        default=HERE / "signed.json.gz",
         help="private fork receipt to verify",
     )
     files.add_argument(
@@ -122,20 +212,35 @@ if __name__ == "__main__":
     if args.mine and args.mine.exists():
         p.error("Choose a new receipt output path")
     customer = inspect_public(COW["V4"]["Chain"](args.rpc, args.cache))
-    path = args.mine or args.receipt
+    reference = json.loads((HERE / "market.json").read_text())
+    source = "sell-budget" if args.sell_budget else "signed"
+    path = args.mine or args.receipt or HERE / (source + ".json.gz")
+    action = ("--mine" if args.sell_budget else "--out") if args.mine else "--verify"
+    command = [sys.executable, str(HERE / (source + ".py")), action, str(path)]
+    if args.sell_budget:
+        command.extend(["--expected-minimum", str(customer["orderbook"]["buyAmount"])])
+        if args.mine:
+            command.extend(["--cache", str(args.cache)])
     subprocess.run(
-        [
-            sys.executable,
-            str(HERE / "signed.py"),
-            "--out" if args.mine else "--verify",
-            str(path),
-        ],
+        command,
         check=True,
         env={**os.environ, "UHI_ARCHIVE_RPC": args.rpc},
         stdout=subprocess.DEVNULL,
     )
-    show_order(
-        customer,
-        json.loads((HERE / "market.json").read_text()),
-        json.loads(gzip.decompress(path.read_bytes())),
-    )
+    proof = json.loads(gzip.decompress(path.read_bytes()))
+    show_public(customer)
+    if args.sell_budget:
+        lp_path = HERE / "signed.json.gz"
+        subprocess.run(
+            [sys.executable, str(HERE / "signed.py"), "--verify", str(lp_path)],
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+        show_sell_budget(
+            customer,
+            reference,
+            proof,
+            json.loads(gzip.decompress(lp_path.read_bytes())),
+        )
+    else:
+        show_order(customer, reference, proof)

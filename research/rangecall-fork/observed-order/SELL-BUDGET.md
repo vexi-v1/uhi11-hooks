@@ -23,6 +23,13 @@ The real buyer held zero USDC at the 01:59 auction. The order verifies a later W
 
 ## Reproduce
 
+To verify the customer's public order and make a new private purchase with the same signed 1,400-USDC budget, run this command from a built checkout. It also verifies the separately signed LP redemptions at the same mark. With an empty RPC cache and Foundry artifacts already present, one run took **47.90 seconds** from public verification to the wallet comparison. Omitting `--mine` verifies the saved transactions.
+
+```sh
+python3 research/rangecall-fork/observed-order/review.py --sell-budget \
+  --cache /tmp/uhi-cow-review --mine /tmp/uhi-fresh-sell-budget.json.gz
+```
+
 From the repository root, Python 3 and Foundry `cast` and `anvil` can verify the stored transactions offline. The second run also needs pinned submodules, Forge artifacts and an Ethereum archive serving the two original blocks.
 
 ```sh

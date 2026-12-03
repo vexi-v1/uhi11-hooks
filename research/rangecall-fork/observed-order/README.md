@@ -30,7 +30,7 @@ The reviewer command checks the real owner's CoW order, EIP-712 signature, settl
 python3 research/rangecall-fork/observed-order/review.py --cache /tmp/uhi-cow-review
 ```
 
-The original order sold a fixed 1,400 USDC. Preserving that instruction across both the premium and the purchase yielded 0.774206646672683047 WETH in one signed private-fork close, versus 0.765337356017555703 WETH for an equally funded spot purchase. [Fixed-budget receipts and failure controls](SELL-BUDGET.md)
+Pass `--sell-budget` to the reviewer command to keep the original signed USDC spend and compare the WETH received. The original order sold a fixed 1,400 USDC. Preserving that instruction across both the premium and the purchase yielded 0.774206646672683047 WETH in one signed private-fork close, versus 0.765337356017555703 WETH for an equally funded spot purchase. [Fixed-budget receipts and failure controls](SELL-BUDGET.md)
 
 A disposable CoW solver also delivered the exact order and protocol fees on the private fork. At historical gas prices its maximum premium missed the writer and opener minimum by 0.515407 USDC. Selling the inventory outright at the same time left only 0.461425 USDC of incremental net proceeds attributable to capturing this customer. [Solver competition and three signed alternatives](solver/README.md)
 
