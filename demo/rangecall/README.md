@@ -44,13 +44,19 @@ The lifecycle difference is **608,705 additional gas**. The 0.833633 QUOTE advan
 
 The holder can exercise for cash alone and then buy 100 BASE on spot. The runner mines both transactions on a separate snapshot branch. Cash-only exercise delivers **4.853393356173407050 QUOTE**, exactly the same claim as physical exercise, and consumes the right. The following spot trade delivers the same 100 BASE at the same 104.111353946834373219 QUOTE cost. Both strategies therefore end with 100 BASE and no outstanding right.
 
-| Existing holder's route | Net QUOTE paid from the decision point | Gas |
+| Existing holder's route, ordinary wallet | Net QUOTE paid from the decision point | Gas |
 | --- | ---: | ---: |
 | Exercise for 100 BASE, net of cash claim | 97.166638633220006748 | 471,408 |
 | Exercise cash only, then buy 100 BASE on spot | 99.257960590660966169 | 350,952 + 138,093 = 489,045 |
 | Advantage for physical exercise | **2.091321957440959421** | **17,637 less** |
 
 This comparison treats the earlier premium and bid gas as sunk on both paths. Buying spot at opening would carry BASE exposure for the intervening period. A path that leaves too little inventory for the 100 BASE minimum would revert the guarded exercise.
+
+A contract wallet can batch cash exercise and the same exact-output spot purchase in one signed
+transaction. In a separate matched test, this batch cost **457,811 gas**, while physical exercise
+from that same wallet cost **474,145 gas**. The two wallets' trade economics agree on the
+**2.091322 QUOTE** physical saving before gas. At 3,000 QUOTE per native token the 16,334 extra
+gas of the physical smart-wallet path uses up its saving at 42.6783 gwei. [Batched wallet, allowances and signed receipts](../../research/rangecall-wallet/README.md).
 
 ### If the buyer already knows it will need 100 BASE
 
