@@ -377,6 +377,14 @@ path. It leaves the real participants' advance willingness to pay unmeasured.
   None of the 39 position changes used a width accepted by RangeCall. Those withdrawals show why
   flexibility can matter, but do not price the commitment of an eligible seller.
   [Pool events, eligibility and transaction links](../research/rangecall-lp-exits/README.md).
+- We also reconstructed positions that never changed during the study. One funded position
+  met the current width and price-distance rules on 27 bid days. It held 0.021485 WETH, just
+  2.86% of the 0.75 WETH demo order. Raising the maximum width from 960 to 1,010 ticks would
+  still cover at most 5.45%, even pooling different strikes. Buying every eligible cash claim
+  on the original position would have cost its buyer at least 0.140474 USDC more than it paid
+  out, even at the contract's lowest reserve and zero gas. The finalist keeps its existing
+  range limits and treats attracting new LP inventory as a market hypothesis.
+  [All outstanding positions, StateView checks and premium bounds](../research/rangecall-existing-ranges/README.md).
 - A RangeCall buyer can reserve the right with a small upfront payment and fund the
   strike later. The inventory shrinks as the price rises. A buyer who needs guaranteed physical quantity
   by a fixed date has an incomplete hedge. The minimum-fill guard prevents an unwanted fill but cannot
