@@ -2,6 +2,8 @@
 
 On the selected November 15 path, **neither the original 20-bp auction nor the previously fitted 134-bp auction makes both participants better off at any probability of order confirmation**. At 20 bps the buyer wants the right and the writer receives too little. At 134 bps the writer gains and the buyer prefers ordinary spot. The buyer can spend 25 USDC before learning demand. In each terminal state both alternatives deliver exactly the required WETH. [Predeclared comparison](PROTOCOL.md)
 
+A subsequent check covers every affordable intermediate reserve, allowing losses on cancellation to be offset by gains on confirmation and vice versa. With the holder exercising at the selected close and risk-neutral accounting, all 127 reserves fall short for every order-confirmation probability on this one market path. [Exact bounds, signed storage changes and independent verifier](intermediate/README.md)
+
 ### One morning decision for two possible outcomes
 
 The order requires 0.75 WETH if confirmed and zero WETH if cancelled. Each row commits to one morning strategy and then takes its cheaper executable closing action. With 1,975 USDC released at close, these were the lowest-cost early allocations within each auction. Costs include the signing account's ETH gas at the dated rates. Negative costs mean the wallet made a cash profit.
