@@ -23,6 +23,8 @@ We price opening and deposit at the published last block before midnight. A no-b
 
 Unfilled recovery, including the universal opening and incremental deposit cost, averaged **0.053070 USDC** across November's 27 non-fit dates. The same receipts cost **0.245261** using the pilot rates. Across all 56 dates this dated expense ranged from **0.019782** on November 28 to **3.724888 USDC** on October 30, including 2.427146 at open and 1.297742 at 02:00 on the latter date. Three dates exceeded the pilot unfilled cost. October's first and second fortnight averaged **0.085765** and **0.375546 USDC** respectively.
 
+One candidate listing rule used only the last two available UTC openings. Listing after a flat or falling day reduced the 55-date writer loss from 2.746 to 0.538 USDC per calendar day at full eligible fills, and still lost 0.321 USDC at 50% fills. None of its 28 eligible non-pilot offers beat the ordinary alternatives for both the writer after costs and the buyer before gas on the same date. [Prespecified listing rule and daily outcomes](opening/README.md)
+
 ## Fill timing and the two early voids
 
 The calculator fixes the exact number of completed sales and ranks each eligible date by its measured writer transfer plus avoided unfilled recovery minus sold-exit cost. At the same fill count the October pooled range is **13 fills, −8.757 to +2.177 USDC per listing** and the November non-fit range is **14 fills, −1.096 to +2.174**. The worst selection is still negative with 21 of 27 November offers filled. At 22 fills it turns positive. A buyer selecting profitable rights can produce a different outcome than a common independent probability.
