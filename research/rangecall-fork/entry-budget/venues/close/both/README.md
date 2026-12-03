@@ -2,6 +2,8 @@
 
 **Neither sampled auction price paid both parties on November 15.** A Safe with exactly 25 USDC could buy either right. At the original 20-bp reserve, its cheapest strategy saved **20.357333 USDC** against ordinary spot, while the writer earned **19.755837 USDC less** than the matched ordinary LP. At the previously fitted 134-bp reserve, the writer gained **0.968611 USDC**, but its buyer paid **1.457477 USDC more** than ordinary spot. All amounts include each party's own gas at the historical marks. Seven budget/auction pairs could enter. None of their 28 sampled paths beat both ordinary alternatives, even before charging the curator. [Frozen comparison](PROTOCOL.md) · [Five-venue quotes](quotes.json) · [Recompute every route](compare.py)
 
+For the 25-USDC case, we also bounded every affordable auction price and every intermediate delivery quantity at these same markets. Even a freely negotiated premium cannot make both parties whole in tokens on this date. [Full premium and delivery bounds](frontier/README.md)
+
 ### How the 25-USDC buyer spent the money
 
 The Safe initially held zero WETH and 25 USDC. Its 1,975 USDC of later funding became available at the close. The 20-bp auction showed 3.763095 USDC and charged 3.760085 in the signed next-block bid. The 134-bp auction showed 24.490253 and charged 24.484533. Each purchase minted one right. Spending the remainder at 20 bps bought 0.012257650952870534 WETH, leaving zero USDC until the evening. Spending the 0.515467-USDC remainder at 134 bps bought only 0.000297478598364784 WETH. It saved 0.030690 USDC in gross token costs, and the extra morning transaction reversed that gain after gas. [Signed morning bids, spot trades and caps](morning.json.gz)
