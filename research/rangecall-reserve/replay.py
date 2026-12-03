@@ -56,7 +56,7 @@ def offer_rows():
     return rows
 
 
-def priced(row, mark):
+def priced(row, mark, reserves=RESERVES, ceilings=CEILINGS):
     day, height, _, utc, sqrt_string = mark
     midnight = (date.fromisoformat(day) - date(1970, 1, 1)).days * 86400
     assert row["date"] == day and 23 * 3600 + 59 * 60 <= utc - midnight < 86400
@@ -90,7 +90,7 @@ def priced(row, mark):
     full_cost = D(TARGET) * spot / WETH
     gross = full_cost - (D(residual) * spot / WETH + D(paid - cash) / USDC)
     rows = []
-    for bps in RESERVES:
+    for bps in reserves:
         premium = 0
         if offered:
             elapsed = row["bidTimeUTC"] - 3600
@@ -113,7 +113,7 @@ def priced(row, mark):
                 "availableBaseAtExerciseOrCapWei": available,
                 "outcome": outcome,
                 "eligible": offered,
-                "insideFittedBidCeiling": offered and premium <= CEILINGS[bps],
+                "insideFittedBidCeiling": offered and premium <= ceilings[bps],
                 "premiumUSDC6": premium,
                 "cashUSDC6": cash,
                 "strikeUSDC6": paid,
@@ -123,7 +123,7 @@ def priced(row, mark):
                 "acquisitionUSDC": full_cost - buyer,
                 "buyerUSDC": buyer,
                 "writerVsPlainUSDC": writer,
-                "buyerUSDCWithFittedCeiling": buyer if offered and premium <= CEILINGS[bps] else D(0),
+                "buyerUSDCWithFittedCeiling": buyer if offered and premium <= ceilings[bps] else D(0),
             }
         )
     return rows

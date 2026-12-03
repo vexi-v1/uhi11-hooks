@@ -18,9 +18,9 @@ DAYS = 28
 SLOT = "0xc815641c"
 
 
-def capture(chain):
+def capture(chain, first=FIRST):
     assert int(chain.rpc("eth_chainId", []), 16) == 1
-    dates = [FIRST + timedelta(days=i) for i in range(DAYS + 1)]
+    dates = [first + timedelta(days=i) for i in range(DAYS + 1)]
     seconds = [(d - date(1970, 1, 1)).days * 86400 for d in dates]
 
     def boundary(midnight):
@@ -184,6 +184,7 @@ def corroborate(src, other):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", required=True, type=Path)
+    parser.add_argument("--first", type=date.fromisoformat, default=FIRST, help="first UTC date in the 28-day window")
     parser.add_argument(
         "--rpc",
         default=os.getenv(
@@ -200,6 +201,6 @@ if __name__ == "__main__":
     report = (
         corroborate(json.loads(args.corroborate.read_text()), chain)
         if args.corroborate
-        else capture(chain)
+        else capture(chain, args.first)
     )
     print(json.dumps(report, indent=2, default=str))

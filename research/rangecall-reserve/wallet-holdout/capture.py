@@ -46,9 +46,10 @@ def inventory_choices(day, early):
     return min(need, day["inventory"]) if day["accepted"] and day["outcome"] == "exercise" else 0
 
 
-def acquire(endpoint, cache_dir):
+def acquire(endpoint, cache_dir, *, frame=None, saved=None, entry_choices=allocations):
     cache_dir.mkdir(exist_ok=True, parents=True)
-    saved = seed_quotes()
+    if saved is None:
+        saved = seed_quotes()
     addresses = {
         s: v["address"]
         for s, v in CAPTURE["read"](RESEARCH / "rangecall-fork/v3/quotes.json")["tiers"].items()
@@ -57,11 +58,12 @@ def acquire(endpoint, cache_dir):
     def capture_day(day):
         additions = []
         morning = {}
+        choices = entry_choices(day)
         for phase, method in (("bid", INPUT), ("late", OUTPUT)):
             anchor = day[phase]
-            amounts = set(allocations(day).values()) if phase == "bid" else set()
+            amounts = set(choices.values()) if phase == "bid" else set()
             if phase == "late":
-                for name, qty in allocations(day).items():
+                for name, qty in choices.items():
                     early = morning.get(qty, 0)
                     need = TARGET - early
                     amounts.add(need)
@@ -92,7 +94,7 @@ def acquire(endpoint, cache_dir):
                 morning = {n: winning(quotes[(anchor["hash"], method, n)])[0] for n in amounts}
         return additions
 
-    nested = [capture_day(day) for day in days()]
+    nested = [capture_day(day) for day in (days() if frame is None else frame)]
     new = [s for group in nested for s in group]
     assert not (set(snapshot_orders(new)) & set(saved))
     return new
