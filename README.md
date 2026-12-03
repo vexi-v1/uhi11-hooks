@@ -166,6 +166,8 @@ for cash alone. Both left its WETH balance unchanged. [Cancellation comparison a
 FloorRange LPs can [preview wallet proceeds](src/floorrange/FloorRangeLens.sol), including fees earned on the
 account before a partial exit. The underwriter can [settle and collect its entire remaining claim in one transaction](research/v4-term-replay/README.md). Both previews use current pool state.
 
+An LP with an existing ordinary USDC/WETH v4 NFT can move a chosen portion to a matching FloorRange in one Safe transaction. The signed 1,000-USDC example saved 83,649 gas, left 80.52% of the original liquidity in the NFT, and restored the full position when the destination rejected the deposit. Across eight native-range weekly offers at 26.5916% of future fees, underwriting still lost about 1.65 USDC per offer. [LP migration and rollback](research/floorrange-week/standing/migration/README.md) · [Writer and LP returns at the original NFT ticks](research/floorrange-week/standing/economics/README.md)
+
 ## Build and test
 
 Requires [Foundry](https://book.getfoundry.sh/).

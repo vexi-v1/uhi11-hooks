@@ -112,6 +112,15 @@ jobs:
           python3 research/floorrange-native-share/size/compare.py > "$RUNNER_TEMP/floor-native-size.json"
           gzip -dc research/floorrange-native-share/size/results.json.gz | cmp - "$RUNNER_TEMP/floor-native-size.json"
 
+      - name: Verify weekly LP funding, migration and sale receipts
+        run: |
+          week=research/floorrange-week
+          python3 "$week/late/signed.py" --verify "$week/late/receipt.json.gz"
+          python3 "$week/liquidation/replay.py" --verify "$week/liquidation/sales.json.gz"
+          python3 "$week/standing/migration/verify.py"
+          python3 "$week/standing/economics/compare.py" | cmp - <(gzip -dc "$week/standing/economics/results.json.gz")
+          python3 "$week/standing/economics/tenure/compare.py" | cmp - "$week/standing/economics/tenure/results.json"
+
       - name: Mine both local demos
         run: |
           mkdir -p "$RUNNER_TEMP/hook-receipts"
