@@ -41,7 +41,9 @@ With free capital it could spend at most **24.78% of the measured gas cost**. Th
 separate limits for the same observed lots and prices. A writer paying both costs must
 fit their sum within 0.032308548 USDC per scheduled day.
 
-### Reproduce
+#Two actual customers already had WETH limit orders at the 01:33 funding block. Neither could have received WETH principal from underwriting by its observed spot fill. One had extra cash for both decisions, and the other would have needed another 932.413810 USDC to preserve its earlier partial fill. [Wallet cash, LP exercise and settlement times](standing-orders/README.md)
+
+## Reproduce
 
 The portfolio comparison runs offline. To refresh observations use Python 3.10+, Foundry's `cast` and a canonical Ethereum archive RPC supporting block-hash state calls, event logs and fee history. The capture verifies both published 14-day event digests and the complete standing-position digest. It checks each exact range fee-growth interval against the pool's global growth and records the funding, closing and gas block hashes. As a separate check, replaying swap-by-swap range membership and crossing-block fee bounds matched both token growth values exactly for the pre- and post-funding portions of November 8, 14, 20 and 21.
 
