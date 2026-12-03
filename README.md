@@ -5,16 +5,19 @@ right over a sell range that keeps serving swaps. The holder can buy the remaini
 strike and claim the sale proceeds above strike on the portion already sold. If a swap reaches the
 cap, the hook locks in the cash settlement. Ordinary swap fees belong to the LP.
 
-**My Safe needs 0.75 WETH, and traders have already bought part of the LP’s range.** In one Safe
-transaction, the holder takes the remaining 0.683635 WETH and buys the last 0.066365 WETH in an
-ordinary v4 pool. It spends **22.030079 USDC less** than taking cash and buying all 0.75 WETH in
-that same pool, before gas. The writer finishes **19.777109 USDC behind** an equally funded
-ordinary LP at the same mark. [Run the demo](#finalist-demo) · [Inspect the signed local fork receipt](research/rangecall-fork/safe-example.json).
+**My Safe needs 0.75 WETH.** It paid 3.760085 USDC earlier for the right to buy from a v4 LP’s sell range. Other traders have since bought part of the range. In one transaction the Safe takes the remaining 0.683635 WETH and buys the last 0.066365 WETH in an ordinary v4 pool.
 
-The 22.03 USDC is a saving for someone who already owns the right. With the whole order known
-and funded at auction time, the same Safe could instead buy early and spend **50.83 USDC less**
-over the full day. With its initial spend limited to 3.76 USDC, it saved **21.50 USDC after gas**
-against buying a little spot early and the rest later. [Three signed purchase strategies](research/rangecall-fork/SAFE-ENTRY.md).
+### Run the holder’s transaction
+
+Download and extract the [public source used for this replay](https://github.com/vexi-v1/uhi11-hooks/archive/10e62fbabee9396069daa9c14323b614c5cb0bc0.tar.gz), or use this finalist checkout. From its root, with Python 3.10+ and Foundry 1.3.5 (`anvil` and `cast`) installed, run this command.
+
+```sh
+python3 research/rangecall-fork/offline/replay.py inventory --evidence reviewer-inventory.json
+```
+
+Look for `Mined` and `Holder`. A fresh local relayer signs the transaction on the saved Ethereum fork, chain 31337, using the Safe owner’s prior authorization. The relayer pays native gas at 1 gwei in this replay. The Safe goes from **0 WETH and 1,996.239915 USDC** to **0.75 WETH and 643.999172 USDC**. Taking cash and buying the same quantity on the matched ordinary pool leaves 621.969093 USDC. The holder saves **22.030079 USDC before gas**. After a separate redemption the writer finishes **19.777109 USDC behind** a matched ordinary LP at the same closing price. [Compare both signed choices](research/rangecall-fork/SAFE.md#who-accounts-for-the-holders-22030079-usdc-saving) · [Four-minute presenter guide](docs/finalist-demo.md).
+
+Would this buyer have paid the premium? On the selected day, with 10 USDC available in the morning, buying the right saved 20.166329 USDC over buying ordinary spot in two stages. With 500 USDC available early, ordinary spot saved 9.035346 USDC. Both comparisons include gas at the two historical times. [Signed purchases across five venues](research/rangecall-fork/entry-budget/venues/close/README.md).
 
 A same-day CoW customer spent **1,400 USDC for 0.765171 WETH** and had required at least 0.757277 WETH. We replayed that budget and minimum with a separate Safe. After paying the 3.760085 USDC premium, it had 1,396.239915 USDC left. In the historical v4 pool, taking inventory then spending the balance on spot delivered **0.774193 WETH**. Taking cash then buying all the WETH delivered **0.757329 WETH**. The buyer's actual order arrived 15 seconds before settlement, and its wallet held zero USDC at the morning auction. [Observed order and funding](research/call-demand/cow-buyers/README.md) · [Both signed fixed-budget purchases](research/rangecall-fork/observed-order/safe-budget/README.md).
 

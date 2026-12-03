@@ -1,16 +1,21 @@
 # RangeCall in under four minutes
 
-My Safe needs 0.75 WETH. The range still has 0.683635 WETH. I can take that inventory and buy the difference, or collect cash and buy everything on spot. The cues below take about two minutes. The full-fork command below reads the pinned block from an Ethereum archive. The packaged replay below runs offline. The signer and all transactions are local to Anvil, chain 31337. Choose a new evidence filename for each run.
-
-```sh
-python3 research/rangecall-fork/run.py --safe --present --evidence safe-demo.json
-```
-
-For a room with limited network access, use the packaged decision state. The owner has already authorized both choices there. The reviewer chooses a route, and a fresh local relayer signs and mines a new Ethereum transaction. No archive download or Solidity build runs during the presentation. With Python and Foundry already installed, the two separate choices and the LP control each finish in seconds. The full-fork runner above also signs fresh owner authorizations. [Checkpoint and transfer verification](../research/rangecall-fork/offline/README.md)
+My Safe already owns a RangeCall. It needs 0.75 WETH, and the LP’s sell range still has 0.683635 WETH. From the finalist repo root, with Python 3.10+ and Foundry 1.3.5 installed, run the inventory choice.
 
 ```sh
 python3 research/rangecall-fork/offline/replay.py inventory --evidence reviewer-inventory.json
-python3 research/rangecall-fork/offline/replay.py cash --evidence reviewer-cash.json
+```
+
+Read the `Exercised` and `Swap` entries under the same receipt, then the `Holder` balances. The LP range supplied 0.683635 WETH and an ordinary pool supplied 0.066365 WETH. The Safe ends with 0.75 WETH and 643.999172 USDC. The separate writer withdrawal appears under `After redeem`. The 3.760085-USDC premium was paid before this decision. Use a fresh evidence filename each time.
+
+An anonymous download and extraction of the [public source](https://github.com/vexi-v1/uhi11-hooks/archive/10e62fbabee9396069daa9c14323b614c5cb0bc0.tar.gz) followed by that command took **1.554 seconds** on a Mac with Python and Foundry already installed. Execution took 0.539 seconds with outbound TCP and UDP blocked. The saved fork uses chain 31337. The Safe owner authorized the choices when the checkpoint was built, and the reviewer’s new relayer signs the transaction that appears under `Mined`. [Compare the cash alternative and both LPs](../research/rangecall-fork/SAFE.md#who-accounts-for-the-holders-22030079-usdc-saving).
+
+## Live presentation with a fresh Safe owner signature
+
+For the interactive version, prepare the [Solidity build and archive access](../README.md#finalist-demo). The audience chooses which route the Safe owner signs first. The speaking cues take about two minutes.
+
+```sh
+python3 research/rangecall-fork/run.py --safe --present --evidence safe-demo.json
 ```
 
 | Live cue | Say or show |
