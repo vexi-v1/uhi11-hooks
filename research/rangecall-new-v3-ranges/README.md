@@ -79,3 +79,5 @@ cmp research/rangecall-new-v3-ranges/following-day.json /tmp/uhi-v3-day.json
 python3 research/rangecall-new-v3-ranges/v3-fees.py --cache /tmp/uhi-new-v3-ranges > /tmp/uhi-v3-fees.json
 cmp research/rangecall-new-v3-ranges/v3-fees.json /tmp/uhi-v3-fees.json
 ```
+
+An owner can also split the large NFT between ordinary v3 and a matching hook series. A freshly minted private-fork NFT reproduced the historical ticks, and its Safe signed the minimum partial migration for 0.75 WETH at the midpoint. [Sizing, fee entitlements and one-versus-two-transaction comparison](nft-migration/README.md)
