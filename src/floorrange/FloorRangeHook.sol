@@ -443,6 +443,23 @@ contract FloorRangeHook is BaseHook, IFloorRangeHook, IUnlockCallback {
     function settleTerm(uint256 termId) external nonReentrant {
         Term storage t = _terms[termId];
         Phase ph = _phaseOf(termId, t);
+        _settleTerm(termId, t, ph);
+    }
+
+    /// @inheritdoc IFloorRangeHook
+    function settleAndClaim(uint256 termId)
+        external
+        nonReentrant
+        returns (uint256 escrowReturned, uint256 baseReceived, uint256 fees0, uint256 fees1)
+    {
+        Term storage t = _terms[termId];
+        Phase ph = _phaseOf(termId, t);
+        _checkClaimant(t);
+        if (ph != Phase.Settled) _settleTerm(termId, t, ph);
+        return _claimUnderwriter(termId, t);
+    }
+
+    function _settleTerm(uint256 termId, Term storage t, Phase ph) private {
         uint128 shares = t.totalShares;
         if (ph != Phase.Expired && !(ph == Phase.Live && shares == 0)) revert WrongPhase(ph);
 
@@ -472,8 +489,18 @@ contract FloorRangeHook is BaseHook, IFloorRangeHook, IUnlockCallback {
         Term storage t = _terms[termId];
         Phase ph = _phaseOf(termId, t);
         if (ph != Phase.Settled) revert WrongPhase(ph);
-        if (msg.sender != t.underwriter || t.underwriterClaimed) revert NothingToClaim();
+        _checkClaimant(t);
+        return _claimUnderwriter(termId, t);
+    }
 
+    function _checkClaimant(Term storage t) private view {
+        if (msg.sender != t.underwriter || t.underwriterClaimed) revert NothingToClaim();
+    }
+
+    function _claimUnderwriter(uint256 termId, Term storage t)
+        private
+        returns (uint256 escrowReturned, uint256 baseReceived, uint256 fees0, uint256 fees1)
+    {
         escrowReturned = t.escrowTotal - t.escrowPaid - t.escrowReleased;
         baseReceived = t.baseBought;
         if (baseReceived != 0) baseReceived -= baseClaimedEarly[termId];

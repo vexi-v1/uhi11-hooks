@@ -367,6 +367,17 @@ interface IFloorRangeHook {
     /// @param termId The term.
     function settleTerm(uint256 termId) external;
 
+    /// @notice Pays the calling underwriter its final claim. Settles the term first if it is expired
+    ///         or live with all shares exercised. An already settled term pays the same unclaimed balance.
+    /// @param termId The funded term.
+    /// @return escrowReturned Unused quote escrow, excluding previous releases.
+    /// @return baseReceived Purchased base still owed after early claims.
+    /// @return fees0 The underwriter's fees in currency0.
+    /// @return fees1 The underwriter's fees in currency1.
+    function settleAndClaim(uint256 termId)
+        external
+        returns (uint256 escrowReturned, uint256 baseReceived, uint256 fees0, uint256 fees1);
+
     /// @notice Pays the underwriter of a settled term everything left for it, in kind: the escrow neither
     ///         paid nor released, the base tokens bought by exercises and its fee share in both currencies.
     /// @param termId The term, which must be Settled.

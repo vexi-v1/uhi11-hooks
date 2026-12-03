@@ -2,7 +2,7 @@
 
 Across 14 daily terms on Ethereum's unhooked USDC/WETH 0.05% v4 pool, a hypothetical FloorRange writer receiving 26.5% of range fees **gained 2.97–3.22 bp per term before costs**. The LP buying cover gave up the same average amount against exiting a plain range at the same time. Cover paid on November 20, when it improved the LP's outcome by 19.11–19.17 bp after its fee payments. The following results use actual pool states, prices and fee accrual. The auction, counterparties and trades are hypothetical. [Pool on Uniswap](https://app.uniswap.org/explore/pools/ethereum/0x4f88f7c99022eace4740c6898f59ce6a2e798a1e64ce54589720b7153eb224a7) · [Protocol fixed before aggregation](PROTOCOL.md)
 
-**Sizing changes the decision.** At an illustrative 5% funding cost, using each day's observed starting liquidity to model fee dilution, the best affordable **all-in gas bill per filled term** was **0.1150–0.1445 USDC**. The lower fee estimate peaks at a 1,471 USDC opening LP deposit and the upper estimate at 1,650 USDC. Pricing signed demo transactions at those blocks’ base fees and median priority fees left **0.0280–0.0575 USDC per term** at the respective optimal sizes if another party settled. An underwriter who also paid settlement lost **0.0042–0.0337 USDC** even at those optima. This narrow historical margin depends on who pays, inclusion costs and the assumed fills.
+**Sizing changes the decision.** At an illustrative 5% funding cost, using each day's observed starting liquidity to model fee dilution, the best affordable **all-in gas bill per filled term** was **0.1150–0.1445 USDC**. The lower fee estimate peaks at a 1,471 USDC opening LP deposit and the upper estimate at 1,650 USDC. Pricing signed demo transactions at those blocks’ base fees and median priority fees left **0.0280–0.0575 USDC per term** at the respective optimal sizes if another party settled. An underwriter paying for two separate closing transactions lost **0.0042–0.0337 USDC** in the original measurement. With the new single-transaction close priced at the first eligible settlement block, its result was **−0.0220 to +0.0075 USDC per term** at the same respective sizes. This narrow historical margin depends on who pays, inclusion costs and the assumed fills.
 
 ## Matched outcomes
 
@@ -83,6 +83,29 @@ The local node signed and mined each call separately. The writer paid **46,487 g
 
 Price a separate funding call in the first block at or after 01:33 UTC, settlement in the first block after the matched exercise or at/after midnight, and claim in the next block. The first term uses the preceding block for approval. Each cost multiplies gas used by its block's base fee plus the selected priority fee, then by that block's WETH price in USDC from the same pool. The observed tip is the 50th gas-weighted percentile of effective priority fees in the chosen block. Zero tip is an optimistic cost bound. Neither tip guarantees timely inclusion. Two public Ethereum endpoints agreed on all 56 block hashes and base fees. The modeled calls never occurred on Ethereum. Actual acceptance of a price guard and fee share, available liquidity, execution time and hedge prices remain unknown. [Block rates and pool marks](gas-marks.json) · [Historical fee calculation](price_gas.py) · [EIP-1559](https://eips.ethereum.org/EIPS/eip-1559)
 
+## Paying settlement and collecting in one transaction
+
+The same 14 paths include one term with a full exercise and 13 terms that expired with their LP shares intact. Two local branches start with the same writer portfolio. The first puts the writer's separate `settleTerm` and `claim` into one block as two signed transactions. The second mines one signed `settleAndClaim` from that writer at the same height, timestamp and base fee. The events, final term state, and both tokens in the writer and hook match. [Signed sibling-branch measurements](atomic-writer-gas.json) · [Local meter](meter_writer.py)
+
+| Exit path | Separate settlement | Separate claim | Combined call | Gas saved |
+| --- | ---: | ---: | ---: | ---: |
+| All shares exercised before expiry | 36,251 | 118,870 | 124,857 | 30,264 |
+| No exercise, remove residual position at expiry | 355,849 | 99,522 | 401,704 | 53,667 |
+
+The table below keeps each day's recorded Ethereum base fee, median priority fee and WETH/USDC mark. Every strategy pays for the same guarded funding action and one initial approval amortized over 14 terms. The net bounds include the same 5% simple carry and depth dilution, at the respective **1,471 and 1,650 USDC** optimal opening LP deposits. “Exit+1” is the first block after the recorded exercise or expiry exit. A later quote of gas is conditional on inclusion at that block. [Observed block marks](gas-marks.json) · [Offline arithmetic](price_atomic.py)
+
+| Writer-paid strategy | Mean gas, USDC per term | Mean net at low / high fee bounds, USDC |
+| --- | ---: | ---: |
+| Original separate calls at exit+1 and exit+2 | 0.14869 | −0.03371 / −0.00422 |
+| Current separate calls at exit+1 and exit+2 | 0.14874 | −0.03376 / −0.00427 |
+| Current separate calls, both priced at exit+1 | 0.15309 | −0.03811 / −0.00862 |
+| Combined at exit+1 | 0.13693 | −0.02195 / +0.00754 |
+| Current separate calls, both priced at exit+2 | 0.14913 | −0.03415 / −0.00466 |
+| Combined at exit+2 | 0.13393 | −0.01895 / +0.01054 |
+| Another party pays settlement, writer claims at exit+2 | 0.08697 | +0.02801 / +0.05750 |
+
+Using the same exit+1 price for both structures isolates a saving of **0.01616 USDC per term** from combining calls. Against the current separate calls on successive blocks, the saving was **0.01181 USDC**. Only the upper fee bound crosses break-even with the writer paying for settlement. A different party paying for this action would reduce the writer's own cost further. These estimates assume funded terms and timely transactions. No closing transaction in this model was sent to Ethereum.
+
 ## Reproduce
 
 From the repository root, run Python with public access to an archive-capable Ethereum mainnet JSON-RPC service. The default uses Tenderly's public gateway. The script requests logs in 1,000-block chunks, limits concurrent workers to four, caches immutable block-number queries and verifies an anchor block hash and the ordered event digest. The full check used roughly 300 cached responses. Changing providers for an independent replication requires a fresh cache.
@@ -100,3 +123,6 @@ To remeasure the signed gas-unit samples, run the command below with a new outpu
 ```sh
 python3 research/v4-term-replay/meter_writer.py /tmp/floorrange-writer-receipts-new.json
 ```
+
+
+To reprice the atomic comparison using the committed receipts and block marks, run `python3 research/v4-term-replay/price_atomic.py`. To remeasure the sibling branches locally, run `python3 research/v4-term-replay/meter_writer.py --atomic /tmp/floor-writer-atomic.json` with a fresh output filename. Local account and transaction hashes can change on each run.

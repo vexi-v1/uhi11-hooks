@@ -693,6 +693,10 @@ its fees in that currency, in the base token `baseReceived` plus its fees in tha
 tokens are paid in kind. Nothing is converted.
 Emits `UnderwriterClaimed(termId, underwriter, escrowReturned, baseReceived, fees0, fees1)`.
 
+### Optional `settleAndClaim`
+
+`settleAndClaim(uint256 termId)` is available to the term's underwriter. It returns the same four raw amounts as `claim`. If settlement is pending, the term must be expired or live with zero remaining shares. It first performs the ordinary settlement, including the LP fee split, then pays the outstanding underwriter claim in the same transaction. If someone already settled the term, the call pays only the unpaid claim. Prior escrow releases and base collections count toward the writer's final balance. An unauthorized or already-paid caller receives `NothingToClaim`. An eligible writer attempting to settle a live term with remaining shares receives `WrongPhase(Live)`. A failed call reverts the entire operation. Existing permissionless settlement and separate writer claims remain available.
+
 ### 5.10 Views
 
 | Function | Returns |

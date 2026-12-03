@@ -18,9 +18,15 @@ clean`, `forge build` (103 files, compiler run successful, no compiler warnings;
 0 failed, 0 skipped.** The December 3 run reproduced the scenario table. The lifecycle gas table records
 the original build, while the swap overhead table reflects the current callback.
 
-The FloorRange profile passes 230 tests. Hook runtime is 23,772 bytes and the
+The FloorRange profile passes 238 tests. Hook runtime is 23,967 bytes and the
 account-aware lens is 4,249 bytes (Solidity 0.8.26, Cancun, optimizer 800). The swap overhead
 table below was remeasured after the directional callback change.
+
+## Underwriter settlement and final claim
+
+A writer can settle and collect in one transaction after every share has exercised or the term has expired. If a different account settles first, the writer can send the same call and collect its unpaid balance. The return values include unused escrow, purchased base still owed after any early collection, and fees in both currencies. LPs withdraw their remaining shares and fees normally. The new entry point adds 195 runtime bytes, leaving 609 bytes under EIP-170. [Contract and gas study](../../research/v4-term-replay/README.md#paying-settlement-and-collecting-in-one-transaction)
+
+A paired local measurement used 124,857 gas after full exercise and 401,704 gas at expiry without exercise. The corresponding two signed calls in this build used 155,121 and 455,371 gas. Relative to the prior build, separate settlement used 36 additional gas, separate claim used 93 additional gas, and guarded funding remained 167,485 gas in the matched fixture. Both token orders passed tests for early base and escrow withdrawals, unauthorized callers, repeated calls, a settlement race, and withdrawal of remaining LP principal and fees. [Regression tests](../../test/floorrange/SettleAndClaim.t.sol) · [Signed gas evidence](../../research/v4-term-replay/atomic-writer-gas.json)
 
 ## Underwriting with an entry price limit
 
