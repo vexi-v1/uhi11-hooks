@@ -29,6 +29,14 @@ class OfflineChoice(unittest.TestCase):
         self.assertEqual(inventory["localParent"], cash["localParent"])
         self.assertEqual(inventory["walletAfter"], [750_000_000_000_000_000, 643_999_172])
         self.assertEqual(cash["walletAfter"], [750_000_000_000_000_000, 621_969_093])
+        for choice in (inventory, cash):
+            writer, ordinary = choice["writerWallet"], choice["ordinaryWallet"]
+            self.assertEqual(writer["before"], writer["afterExercise"])
+            self.assertEqual(writer["before"], self.manifest["initialWriter"])
+            self.assertEqual([a - b for a, b in zip(writer["afterRedemption"], writer["afterExercise"])],
+                             choice["writerProceeds"])
+            self.assertEqual([a - b for a, b in zip(ordinary["afterWithdrawal"], ordinary["before"])],
+                             choice["ordinaryProceeds"])
         self.assertEqual(inventory["ordinaryProceeds"], cash["ordinaryProceeds"])
         self.assertEqual(inventory["ownerAuthorization"], repeat["ownerAuthorization"])
         self.assertNotEqual(

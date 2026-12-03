@@ -123,16 +123,18 @@ def run(m, state, name):
         nonce = lambda: d.words(n.call(relay, safe, "nonce()"))[0]
         right = lambda: d.words(n.call(relay, hook, "balanceOf(address,uint256)", safe, 1))[0]
         assert nonce() == start["safeNonce"] and right() == 1 and wallet(n, safe) == start["wallet"]
-        assert wallet(n, writer) == m["initialWriter"]
+        writer_before = wallet(n, writer)
+        assert writer_before == m["initialWriter"]
 
         # Replay the previously signed ordinary LP withdrawal on a sibling, before the chosen route moves spot.
         plain = m["plain"]
         lp = json.loads(d.cast("decode-transaction", "--json", plain["signed"]))["signer"]
         branch = n.rpc("evm_snapshot")
-        before = wallet(n, lp)
-        assert before == plain["before"]
+        plain_before = wallet(n, lp)
+        assert plain_before == plain["before"]
         plain_receipt = mined_control(n, plain["signed"], timestamp + 1, lp)
-        plain_delta = [a - b for a, b in zip(wallet(n, lp), before)]
+        plain_after = wallet(n, lp)
+        plain_delta = [a - b for a, b in zip(plain_after, plain_before)]
         assert plain_delta == plain["proceeds"] and n.rpc("evm_revert", branch)
         assert n.rpc("eth_getBlockByNumber", "latest", False)["hash"] == m["parent"]
 
@@ -184,9 +186,11 @@ def run(m, state, name):
         gas = int(receipt["gasUsed"], 16)
         assert int(receipt["effectiveGasPrice"], 16) == 10**9
         assert eth_before - int(n.rpc("eth_getBalance", relay, "latest"), 16) == gas * 10**9
-        assert wallet(n, writer) == m["initialWriter"]
+        writer_at_exercise = wallet(n, writer)
+        assert writer_at_exercise == writer_before
         writer_receipt = mined_control(n, m["writerRaw"], timestamp + 2, writer)
-        proceeds = [a - b for a, b in zip(wallet(n, writer), m["initialWriter"])]
+        writer_after = wallet(n, writer)
+        proceeds = [a - b for a, b in zip(writer_after, writer_at_exercise)]
         assert proceeds == route["writerRedemption"]
         difference = (
             Decimal(proceeds[0] - plain_delta[0]) * Decimal(m["closingUSDCperWETH"]) / WEI
@@ -197,7 +201,9 @@ def run(m, state, name):
         print(
             f"Net payment    {Decimal(expected['netUSDC']) / MICRO:f} USDC | premium paid earlier {Decimal(m['premiumUSDC']) / MICRO:f} USDC"
         )
-        print(f"Writer redeem  {amounts(proceeds)} | ordinary LP sibling {amounts(plain_delta)}")
+        print(f"Writer wallet  {amounts(writer_before)} -> {amounts(writer_at_exercise)} at exercise")
+        print(f"After redeem   {amounts(writer_after)} | withdrawn {amounts(proceeds)}")
+        print(f"Ordinary LP    {amounts(plain_before)} -> {amounts(plain_after)} on sibling withdrawal")
         print(f"Writer vs LP   {difference:+.6f} USDC at close before gas (previously signed withdrawals)")
         return dict(
             route=name,
@@ -209,6 +215,9 @@ def run(m, state, name):
             gasUsed=gas,
             walletBefore=start["wallet"],
             walletAfter=after,
+            writerWallet=dict(address=writer, before=writer_before, afterExercise=writer_at_exercise,
+                              afterRedemption=writer_after),
+            ordinaryWallet=dict(address=lp, before=plain_before, afterWithdrawal=plain_after),
             writerProceeds=proceeds,
             ordinaryProceeds=plain_delta,
             writerReceipt=writer_receipt,
