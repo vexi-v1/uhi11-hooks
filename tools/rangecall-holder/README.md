@@ -75,6 +75,16 @@ To inspect cash alone, select `--safe-route cashOnly`. The liquidation compariso
 
 On the finalist fork the Safe started with 1,996.239915 USDC, zero WETH and one right. The cash-only batch paid 4.408968 USDC and used 401,554 gas. The sale batch paid 21.014380 USDC and used 534,841 gas while retaining zero WETH. Calling the hook directly for cash used 396,990 gas. Against that direct cash control the executable sale earned **16.352557 USDC more** after gas at 1 gwei and the common 1,834.265489 USDC/WETH mark. A minimum sale price one USDC atom higher reverted the full transaction. These amounts cover the existing holder's closing decision. [Signed ETH and opposite-order controls](../../research/rangecall-fork/order/PLANNED.md).
 
+## Take the full order directly from the range
+
+When the Safe owns the right and the range still holds the whole order, pass `--safe-route physical` to prepare one Safe CALL to the hook. The hook fixes minimum BASE delivery to the exact request, minimum cash returned and maximum gross strike. When strike exceeds the claim, the Safe must already hold and have approved the net QUOTE due to the hook. This route requires no spot router approval. The CLI simulates the exact call from the Safe at the pinned block, and returns the unsigned payload and Safe transaction hash in `safeBatch`. The last valid timestamp is one second before series expiry. A request larger than the remaining inventory receives an unavailable result. [Signed examples in both currency orders](../../research/v4-october/call/physical/README.md)
+
+```sh
+python3 tools/rangecall-holder/compare.py --rpc "$RPC" --chain-id 1 --block latest \
+  --holder "$SAFE" --hook "$RANGECALL_HOOK" --lens "$EXERCISE_LENS" --series "$SERIES_ID" \
+  --base 0.75 --spot-pool-id "$ORDINARY_POOL_ID" --safe-route physical
+```
+
 ## Prepare a two-call Safe transaction
 
 After the range hits its cap, `--safe-route cashPlusSpot` can collect the funded claim and buy the full BASE target in one Safe transaction, including after the original expiry. The quoted spot ceiling, router deadline and existing Permit2 approval still apply. [Signed after-expiry replay](../../research/rangecall-fork/cap-order/README.md)

@@ -33,6 +33,7 @@ jobs:
       - name: Reconcile both holder routes against signed balances in both currency orders
         run: |
           python3 tools/rangecall-holder/check.py
+          python3 research/rangecall-fork/check_archive.py
           python3 tools/rangecall-holder/check_safe.py
           python3 tools/rangecall-holder/check_recover_unsold.py
 
@@ -51,6 +52,11 @@ jobs:
           python3 research/rangecall-fork/cap-order/verify.py research/rangecall-fork/cap-order/historical.json
           python3 research/rangecall-fork/cap-order/verify.py research/rangecall-fork/cap-order/opposite.json
           python3 research/rangecall-fork/unsold/replay.py --verify research/rangecall-fork/unsold/receipts.json.gz
+          python3 research/rangecall-fork/unsold/opposite/replay.py --verify research/rangecall-fork/unsold/opposite/receipts.json.gz
+          python3 research/rangecall-fork/unsold/sold/replay.py
+          python3 research/rangecall-fork/unsold/dated/study.py > "$RUNNER_TEMP/dated-listing-costs.json"
+          python3 research/v4-october/call/physical/replay.py
+          python3 research/v4-october/call/physical/opposite.py
           python3 research/rangecall-fork/safe_prepared.py --verify research/rangecall-fork/safe-prepared-example.json
           python3 research/rangecall-fork/order/replay.py --verify research/rangecall-fork/order/sample.json
           python3 research/rangecall-fork/order/planned.py --verify research/rangecall-fork/order/planned-weth.json

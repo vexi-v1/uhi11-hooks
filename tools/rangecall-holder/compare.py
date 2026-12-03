@@ -739,8 +739,8 @@ def main():
     parser.add_argument(
         "--spot-spacing", type=int, help="ordinary pool tick spacing; default to the series pool spacing"
     )
-    parser.add_argument("--safe-route", choices=("partialPlusSpot", "cashPlusSpot", "cashOnly", "exerciseAndSell"),
-                        help="prepare one unsigned standard Safe batch from this comparison")
+    parser.add_argument("--safe-route", choices=("physical", "partialPlusSpot", "cashPlusSpot", "cashOnly", "exerciseAndSell"),
+                        help="prepare one unsigned standard Safe transaction from this comparison")
     parser.add_argument("--deadline-seconds", type=int, default=120,
                         help="router deadline in seconds from the pinned block (default 120)")
     parser.add_argument("--human", action="store_true", help="print a wallet summary instead of JSON")

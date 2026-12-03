@@ -96,7 +96,8 @@ def authorizations(read, holder, quote, hook_allowance, hook_due, maximum, expir
 
 def prepare(rpc, decision, route_name, ttl_seconds=120):
     liquidate = decision.get("mode") == "liquidate"
-    allowed = ("cashOnly", "exerciseAndSell") if liquidate else ("partialPlusSpot", "cashPlusSpot")
+    direct = route_name == "physical"
+    allowed = ("cashOnly", "exerciseAndSell") if liquidate else ("physical", "partialPlusSpot", "cashPlusSpot")
     if route_name not in allowed:
         raise ValueError("Expected one of these Safe routes: " + ", ".join(allowed))
     if not 0 < ttl_seconds <= 2**48 - 1:
@@ -130,17 +131,20 @@ def prepare(rpc, decision, route_name, ttl_seconds=120):
     if (decision["phase"] != "Live" and not funded_claim) or decision["holderRight"] != 1:
         return unavailable("The Safe must own a right exercisable by the selected route.")
     route = decision.get(route_name, {})
-    expected = "simulated" if route_name == "cashOnly" else "conditional"
+    expected = "simulated" if direct or route_name == "cashOnly" else "conditional"
     if route.get("status") != expected:
         return unavailable(route.get("reason", "This route was unavailable in the pinned comparison."))
-    if not liquidate and route["spotInputRaw"] >= 2**128:
+    if not direct and not liquidate and route["spotInputRaw"] >= 2**128:
         return unavailable("The ordinary spot quote exceeds the router's uint128 input limit.")
-    for addr, expected in [(holder, PROXY_HASH), *RUNTIMES.items()]:
+    deployments = [(SAFE, RUNTIMES[SAFE]), (MANAGER, RUNTIMES[MANAGER])] if direct else RUNTIMES.items()
+    for addr, expected in [(holder, PROXY_HASH), *deployments]:
         code = rpc("eth_getCode", addr, pin)
         if code == "0x" or cast("keccak", code) != expected:
             return unavailable(f"Unsupported deployed runtime at {addr}.")
-    if uint(holder, "masterCopy()") != int(SAFE, 16) or uint(ROUTER, "poolManager()") != int(MANAGER, 16):
-        return unavailable("Safe singleton or Universal Router PoolManager differs from the supported deployment.")
+    if uint(holder, "masterCopy()") != int(SAFE, 16):
+        return unavailable("The Safe singleton differs from the supported deployment.")
+    if not direct and uint(ROUTER, "poolManager()") != int(MANAGER, 16):
+        return unavailable("The Universal Router uses a different PoolManager.")
     owners = read(holder, "getOwners()")
     threshold = uint(holder, "getThreshold()")
     if len(owners) < 3 or owners[:2] != [32, len(owners)-2] or not 0 < threshold <= len(owners)-2:
@@ -154,6 +158,32 @@ def prepare(rpc, decision, route_name, ttl_seconds=120):
     out.update(singleton=SAFE, threshold=threshold, safeNonce=str(nonce), seriesExpiry=expiry,
                ordinaryPool=decision["spot"], router=ROUTER, permit2=PERMIT2, multiSendCallOnly=MULTISEND)
     out["holderQuoteBalanceRaw"] = str(decision["holderQuoteBalanceRaw"])
+    if direct:
+        quantity, strike, claim = (route[k] for k in ("baseRaw", "grossStrikeRaw", "cashClaimRaw"))
+        if quantity != decision["requestedBaseRaw"] or not quantity:
+            return unavailable("The range must deliver the complete requested quantity.")
+        if expiry - 1 <= now:
+            return unavailable("No later exercise timestamp remains.")
+        due = max(0, strike - claim)
+        allowance = decision.get("holderHookAllowanceRaw")
+        if due and (allowance is None or due > min(decision["holderQuoteBalanceRaw"], allowance)):
+            return unavailable("The Safe cannot fund the guarded exercise.")
+        sig = "exerciseWithMinBase(uint256,uint128,uint128,uint256,uint256,bytes)"
+        data = calldata(sig, decision["series"], quantity, quantity, claim, strike, "0x")
+        call = {"from": holder, "to": hook, "value": "0x0", "data": data}
+        if route["transaction"] != call or words(rpc("eth_call", call, pin)) != [quantity, strike, claim]:
+            return unavailable("The direct hook call did not deliver its guarded amounts in simulation.")
+        tx = dict(to=hook, value="0", data=data, operation=0, safeTxGas="0", baseGas="0", gasPrice="0",
+                  gasToken=ZERO, refundReceiver=ZERO, nonce=str(nonce))
+        digest = uint(holder, HASH_TX, hook, 0, data, 0, 0, 0, 0, ZERO, ZERO, nonce)
+        return dict(out, status="prepared", deadline=None, lastValidTimestamp=expiry-1, router=None,
+                    permit2=None, multiSendCallOnly=None, netQuoteRaw=str(strike-claim),
+                    authorizations=dict(hookDueRaw=str(due), hookAllowanceRaw=str(allowance) if allowance is not None else None,
+                                        newApprovals=[]),
+                    innerCalls=[dict(to=hook, value="0", operation=0, data=data, action="guarded exercise",
+                                     minimumBaseRaw=str(quantity), minimumClaimRaw=str(claim), maximumGrossStrikeRaw=str(strike))],
+                    simulation=dict(status="succeeded", scope="Direct hook CALL from the Safe at the pinned block. Owner signatures, Safe guard policy and inclusion are outside this simulation."),
+                    safeTransaction=tx, safeTransactionHash=f"0x{digest:064x}")
     if liquidate:
         first = route["cashTransaction" if route_name == "cashOnly" else "exerciseTransaction"]
         quantity = route.get("exerciseBaseRaw", 0)
@@ -227,7 +257,8 @@ def prepare(rpc, decision, route_name, ttl_seconds=120):
 
 def present_safe(plan):
     block = plan["block"]
-    print(f"Unsigned Safe batch  {plan['status']}  |  {plan['route']}")
+    heading = "Unsigned direct Safe call" if plan["route"] == "physical" else "Unsigned Safe batch"
+    print(f"{heading}  {plan['status']}  |  {plan['route']}")
     print(f"Chain {plan['chainId']}  |  block {block['number']}  {block['hash']}  |  timestamp {block['timestamp']}")
     print(f"Holder {plan['safe']}")
     if plan["status"] != "prepared":
@@ -242,6 +273,12 @@ def present_safe(plan):
     else:
         print("The funded cap claim remains collectible after the original expiry.")
     auth = plan["authorizations"]
+    if plan["route"] == "physical":
+        call = plan["innerCalls"][0]
+        print(f"Direct CALL to {call['to']} for {call['minimumBaseRaw']} raw BASE.")
+        print(f"Maximum gross strike {call['maximumGrossStrikeRaw']}, minimum cash claim {call['minimumClaimRaw']} raw QUOTE.")
+        print(f"Safe nonce {plan['safeNonce']}  |  Safe transaction hash {plan['safeTransactionHash']}")
+        return
     if plan["route"] in ("cashOnly", "exerciseAndSell"):
         print(f"Hook payment due {auth['hookDueRaw']} raw QUOTE. Additional approvals: none.")
         for call in plan["innerCalls"]:

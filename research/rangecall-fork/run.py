@@ -220,7 +220,8 @@ def sqrt_even_tick(tick):
     return (demo.Q96 * 10_001 ** (tick // 2) + denominator - 1) // denominator
 
 
-def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid=None, fund_setup=None, safe_funding=2_000 * 10**6, lot_weth=1, expected_fork_hash=CLOSE_HASH, writer_study=None):
+def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid=None, fund_setup=None, safe_funding=2_000 * 10**6, lot_weth=1, expected_fork_hash=CLOSE_HASH, writer_study=None,
+        background_ticks=(200000, 202000)):
     if writer_study is not None and (not safe_batch or study is not None or before_safe_bid is not None):
         raise ValueError("The writer comparison requires its own Safe fork run")
     admin, writer, buyer, plain_lp = n.actors
@@ -330,9 +331,9 @@ def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid
         return n.invoke(label, owner, modify, demo.MODIFY, k, f"({low},{high},{liquidity},{demo.ZERO_WORD})", "0x")
 
     before = wallet(admin)
-    position("seed.hook", admin, managed, 200000, 202000, background_liquidity)
+    position("seed.hook", admin, managed, *background_ticks, background_liquidity)
     after = wallet(admin)
-    position("seed.plain", admin, plain, 200000, 202000, background_liquidity)
+    position("seed.plain", admin, plain, *background_ticks, background_liquidity)
     background = [a - b for a, b in zip(before, after)]
     demo.check(background == [a - b for a, b in zip(after, wallet(admin))], "Background deposits diverged")
     epoch = n.timestamp
@@ -366,7 +367,8 @@ def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid
     bid_offset = anchors["bid"]["timestamp"] % 86400
     demo.check(bid_offset == row["bidTimeUTC"], "Incorrect archived bid second")
     n.timestamp = epoch + bid_offset - 3
-    bid_move = move_twins("bid", bid_mark[0], False, 100 * 10**18)
+    bid_down = bid_mark[0] < opening[0]
+    bid_move = move_twins("bid", bid_mark[0], bid_down, 100_000 * 10**6 if bid_down else 100 * 10**18)
     new_bid = slot(managed)
     close_offset = anchors["close"]["timestamp"] % 86400
     demo.check(slot(original) == closing and quote(original, request) == initial_quote,
