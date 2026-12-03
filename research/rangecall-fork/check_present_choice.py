@@ -6,6 +6,8 @@ import io
 import json
 from pathlib import Path
 import runpy
+import subprocess
+import tempfile
 import sys
 from unittest.mock import patch
 
@@ -65,6 +67,24 @@ def check(answer, expected, directory):
     assert txhash == choice["transactionHash"] == sample["receipts"][expected]["hash"]
     assert outcome.index(txhash) < outcome.index("Fork restored.") < outcome.index("Inventory-route writer control")
     print(f"First signing and submission RPCs matched {expected} and {txhash}.")
+    if expected == "safe.twin.split":
+        # A changed allocation between the two WETH transfers preserves the Safe's total receipt.
+        weth = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2"
+        transfer = demo.cast("keccak", "Transfer(address,address,uint256)")
+        legs = [log for log in sample["receipts"][expected]["receipt"]["logs"]
+                if log["address"].lower() == weth and log["topics"][0] == transfer
+                and int(log["topics"][2], 16) == int(sample["safe"], 16)]
+        assert len(legs) == 2
+        for leg, delta in zip(legs, (-1, 1)):
+            leg["data"] = f"0x{int(leg['data'], 16) + delta:064x}"
+        with tempfile.TemporaryDirectory() as temp:
+            altered = Path(temp) / "changed-allocation.json"
+            altered.write_text(json.dumps(sample))
+            result = subprocess.run([sys.executable, str(HERE / "run.py"), "--verify", str(altered)],
+                                    capture_output=True, text=True)
+        assert result.returncode != 0 and "Safe transfers disagree with the exercise" in result.stderr
+        print("Verified that moving one wei between the inventory and spot transfers fails the receipt check.")
+
 
 
 if __name__ == "__main__":

@@ -366,12 +366,61 @@ class SafeHolder:
         )
 
 
+def verify_settlement_legs(f, item, sample, result, swap, display):
+    """Match the two calls to their ordered token movements in one local receipt."""
+    d = f.demo
+    safe, manager = int(sample["safe"], 16), int(f.MANAGER, 16)
+    logs = item["receipt"]["logs"]
+    indices = [int(log["logIndex"], 16) for log in logs]
+    assert indices == sorted(set(indices))
+    assert all(log["transactionHash"] == item["hash"] and log["blockHash"] == item["blockHash"] for log in logs)
+
+    signature = d.cast("keccak", "Exercised(uint256,address,uint256,uint256,uint256,uint160)")
+    topics = [signature, f"0x{1:064x}", f"0x{safe:064x}"]
+    (exercise,) = [log for log in logs if log["address"].lower() == sample["hook"].lower() and log["topics"] == topics]
+    bought, strike, claim, price = d.words(exercise["data"])
+    assert [bought, strike, claim] == [result["baseFromRange"], result["strike"], result["claim"]]
+    assert price == sample["initial"]["pools"]["twin"]["slot0"][0]
+    assert int(swap["topics"][2], 16) == int(ROUTER, 16)
+    exercise_index, swap_index = (int(log["logIndex"], 16) for log in (exercise, swap))
+    assert exercise_index < swap_index
+
+    weth, usdc = f.WETH.lower(), f.USDC.lower()
+    transfer = d.cast("keccak", "Transfer(address,address,uint256)")
+    range_moves, spot_moves = [], []
+    for index, log in zip(indices, logs):
+        addr, topics = log["address"].lower(), log["topics"]
+        if addr not in (weth, usdc) or len(topics) != 3 or topics[0] != transfer:
+            continue
+        sender, receiver = (int(t, 16) for t in topics[1:])
+        if safe not in (sender, receiver):
+            continue
+        assert index < exercise_index or index > swap_index
+        move = (addr, sender, receiver, int(log["data"], 16))
+        (range_moves if index < exercise_index else spot_moves).append(move)
+
+    expected_range = [(weth, manager, safe, bought)] if bought else []
+    if strike != claim:
+        sender, receiver = (safe, manager) if strike > claim else (manager, safe)
+        expected_range.append((usdc, sender, receiver, abs(strike - claim)))
+    assert sorted(range_moves) == sorted(expected_range), "Safe transfers disagree with the exercise"
+    expected_spot = [(usdc, safe, manager, result["officialQuoteUSDC"]), (weth, manager, safe, result["baseFromSpot"])]
+    assert sorted(spot_moves) == sorted(expected_spot), "Safe transfers disagree with the ordinary swap"
+    if display:
+        print(f"Chain 31337 receipt log {exercise_index} Exercised | {Decimal(bought).scaleb(-18):f} WETH from inventory | "
+              f"{Decimal(strike).scaleb(-6):f} USDC strike | {Decimal(claim).scaleb(-6):f} USDC claim")
+        print(f"Receipt log {swap_index} Swap | {Decimal(result['baseFromSpot']).scaleb(-18):f} WETH from spot | "
+              f"{Decimal(result['officialQuoteUSDC']).scaleb(-6):f} USDC paid | pool {swap['topics'][1]}")
+
+
 def verify(f, sample):
     """Verify outer signatures, owner EIP-712 signatures, Safe events and ERC-20 transfers offline."""
     d = f.demo
     owner, safe = sample["owner"].lower(), sample["safe"].lower()
     initial = sample["initial"]
     assert sample["chainId"] == 31337 and initial["right"] == 1
+    assert all(label in sample["safeSignatures"] and sample["receipts"][label].get("rawSigned")
+               for label in sample["outcomes"]), "Missing signed settlement"
     assert {k: v["keccak"] for k, v in sample["contracts"].items()} == EXPECTED
     if "presentationSelection" in sample:
         selection = sample["presentationSelection"]
@@ -543,6 +592,8 @@ def verify(f, sample):
                 for l in receipt["logs"]
                 if l["address"].lower() == f.MANAGER.lower() and l["topics"][:2] == [swap_topic, pool]
             ]
+            focus = sample.get("presentationSelection", {}).get("route", "safe.twin.split")
+            verify_settlement_legs(f, item, sample, result, swap, display=(label == focus))
             amount0, amount1 = d.words(swap["data"])[:2]
             assert amount0 - 2**256 == -result["officialQuoteUSDC"] and amount1 == result["baseFromSpot"]
             assert (
@@ -590,11 +641,15 @@ def verify(f, sample):
         name = "writer.redeem." + venue
         tx = sample["receipts"][name]
         values = [token_net(tx["receipt"], token, tx["signer"]) for token in (f.WETH, f.USDC)]
-        assert values == sample["outcomes"]["safe." + venue + ".split"]["writer"]["redeemable"]
+        writer = sample["outcomes"]["safe." + venue + ".split"]["writer"]
+        assert writer["beforeExercise"] == writer["afterExercise"] == sample["plainWriterControl"]["before"]
+        assert [end - start for end, start in zip(writer["afterRedemption"], writer["afterExercise"])] == values
+        assert values == writer["redeemable"]
     for name in ("plain.sameMarkWithdrawal", "plain.afterHistoricalSplit"):
         tx = sample["receipts"][name]
         values = [token_net(tx["receipt"], token, tx["signer"]) for token in (f.WETH, f.USDC)]
-        assert values == sample["plainWriterControl"]["proceeds"]
+        ordinary = sample["plainWriterControl"]
+        assert [end - start for end, start in zip(ordinary["after"], ordinary["before"])] == values == ordinary["proceeds"]
     verify_writer_fees(f, sample)
 
 
@@ -612,8 +667,12 @@ def verify_writer_fees(f, sample):
     assert not logs("safe.bid", f.MANAGER, modify)
     (covered,) = logs("safe.twin.split", f.MANAGER, modify)
     (plain,) = logs("plain.sameMarkWithdrawal", f.MANAGER, modify)
-    assert plain["topics"][1] == sample["initial"]["pools"]["twin"]["poolId"]
-    assert covered["topics"][1] != plain["topics"][1]
+    calldata = f.verify_envelope(receipts["plain.sameMarkWithdrawal"])["input"]
+    assert calldata[:10] == d.cast("sig", d.MODIFY)
+    currency0, currency1, fee, spacing, hook = d.words("0x" + calldata[10:])[:5]
+    assert (currency0, currency1, fee, hook) == (int(f.USDC, 16), int(f.WETH, 16), 500, 0)
+    assert plain["topics"][1] == sample["initial"]["pools"]["twin"]["poolId"] == f.pool_id(f.key(spacing, d.ZERO))
+    assert covered["topics"][1] == f.pool_id(f.key(spacing, sample["hook"]))
     assert int(covered["topics"][2], 16) == int(sample["hook"], 16)
     assert int(plain["topics"][2], 16) == int(receipts["plain.sameMarkWithdrawal"]["receipt"]["to"], 16)
     lo, hi, raw_delta, series = d.words(covered["data"])

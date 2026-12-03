@@ -40,6 +40,20 @@ The 4.408968 USDC cash claim reduced the 1,234.839488 USDC gross strike before c
 Across both legs the Safe spent exactly 1,352.240743 USDC and received exactly 0.75 WETH.
 The writer claimed its proceeds in a later transaction.
 
+To decode the selected transaction from a new presenter run, use Foundry and jq. The hook event
+encodes inventory, gross strike, claim and price. The PoolManager swap encodes the signed USDC
+and WETH changes first. Amounts use six and eighteen decimals respectively. The normal
+`--verify safe-demo.json` command also checks each transfer to or from the Safe against its
+own leg, then prints the two log indices.
+
+```sh
+selected='.presentationSelection.route as $r | .receipts[$r].receipt.logs[] | select(.topics[0] == $topic) | .data'
+exercise=$(cast keccak 'Exercised(uint256,address,uint256,uint256,uint256,uint160)')
+swap=$(cast keccak 'Swap(bytes32,address,int128,int128,uint160,uint128,int24,uint24)')
+cast decode-abi 'eventData()(uint256,uint256,uint256,uint160)' "$(jq -r --arg topic "$exercise" "$selected" safe-demo.json)"
+cast decode-abi 'eventData()(int128,int128,uint160,uint128,int24,uint24)' "$(jq -r --arg topic "$swap" "$selected" safe-demo.json)"
+```
+
 ### Where the writer's 1,810.333464 USDC came from
 
 The bid receipt contains no PoolManager liquidity change. At exercise the hook removed the same

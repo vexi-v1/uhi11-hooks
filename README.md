@@ -69,14 +69,15 @@ The RangeCall, Safe, orders and receipts are local.
 From a fresh directory with Git, Python 3 and Foundry installed, run the following commands. The
 first build obtains Solidity 0.8.26 if needed. The fork reads a public Ethereum archive by default.
 Press Enter for range inventory plus spot, type `cash` to buy everything on spot, or type `cancel`.
-The runner signs the chosen Safe batch on the local fork.
+The runner signs the chosen Safe batch on the local fork. Use a new evidence filename for each run.
 
 ```sh
 git clone --depth 1 --branch codex/uhi11-exercise-and-swap-design \
   --recurse-submodules --shallow-submodules --jobs 4 https://github.com/vexi-v1/uhi11-hooks.git
 cd uhi11-hooks
 forge build
-python3 research/rangecall-fork/run.py --safe --present
+python3 research/rangecall-fork/run.py --safe --present --evidence safe-demo.json
+python3 research/rangecall-fork/run.py --verify safe-demo.json
 ```
 
 | At the holder’s decision | WETH | USDC |
@@ -88,7 +89,10 @@ python3 research/rangecall-fork/run.py --safe --present
 The exercise route used 52,409 extra gas in the published sample. At 1 gwei and 1,834.27 USDC/ETH,
 its saving was 21.933947 USDC after gas. The seller’s wallet stays still during exercise. A later
 redemption pays it 1,810.333464 USDC and zero WETH, including premium and fees. The ordinary LP
-received 0.683635 WETH and 576.142859 USDC. November 15 was the only physical exercise in the
+received 0.683635 WETH and 576.142859 USDC. Both LP wallets started this decision with
+1.000000000000000356 WETH and zero USDC. After withdrawal, the writer held
+1.000000000000000356 WETH and 1,810.333464 USDC. The ordinary LP held
+1.683634796190046815 WETH and 576.142859 USDC. Both pools use USDC as currency0 and WETH as currency1. November 15 was the only physical exercise in the
 14-day historical sample. We chose the larger 0.75 WETH request to exercise the shortfall route.
 
 An anonymous public clone on an Apple Silicon Mac with Foundry 1.3.5 and solc already installed

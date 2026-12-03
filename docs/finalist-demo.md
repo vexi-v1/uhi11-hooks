@@ -40,6 +40,13 @@ python3 research/rangecall-fork/run.py --verify safe-demo.json
 
 The published sample leaves the Safe with 0.75 WETH in both branches. The exercise route spends 1,352.240743 USDC and the same-depth alternative spends 1,374.270822 USDC. The difference is 22.030079 USDC before gas. The inventory-route writer is 19.777109 USDC behind the ordinary LP at the common mark. [Verified receipt and limits](../research/rangecall-fork/SAFE.md) · [Offline 100 BASE demonstration](../demo/rangecall/PRESENT.md).
 
+A December 3 anonymous shallow clone at revision `aae2bd8` completed checkout, build, the default
+Enter choice with saved evidence, and offline signature verification in **112.0 seconds** on Apple
+Silicon. The stages took 48.2, 33.3, 29.8 and 0.8 seconds. Foundry 1.3.5 and Solidity 0.8.26 were
+already installed, and Anvil used its default storage cache. The chosen transaction contained
+the inventory transfer and the ordinary spot transfer at Ethereum block 26,423,850's fork state.
+[Read the two events with cast](../research/rangecall-fork/SAFE.md#what-moved-in-the-focal-transaction).
+
 Two fresh runners executed each audience choice first. Their signed JSON files can be verified
 offline with the same command. [Inventory-first and cash-first receipts](../research/rangecall-fork/hosted/README.md).
 
