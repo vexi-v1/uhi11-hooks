@@ -62,6 +62,44 @@ def verify_envelope(item):
     return decoded
 
 
+def verify_receipts(sample):
+    buyer = sample["buyer"]
+    amount = buyer["requestWETH"]
+    expected = {
+        "control.spot": (amount, -buyer["spotPaidUSDC"]),
+        "control.twinSpot": (amount, -buyer["twinSpotPaidUSDC"]),
+        "buyer.exercise": (amount, buyer["cashClaimUSDC"] - buyer["grossStrikeUSDC"]),
+    }
+    if "existingHolder" in sample:
+        holder = sample["existingHolder"]
+        expected["holder.cashOnly"] = (0, holder["sameCashClaimUSDC"])
+        expected["holder.spotAfterCash"] = (amount, -holder["spotGrossDebitUSDC"])
+    transfer = demo.cast("keccak", "Transfer(address,address,uint256)")
+    for label, wallet_change in expected.items():
+        item = sample["receipts"][label]
+        decoded = verify_envelope(item)
+        receipt = item["receipt"]
+        signer = decoded["signer"].lower()
+        demo.check(receipt["blockHash"] == item["blockHash"] and receipt["transactionHash"] == item["hash"]
+                   and receipt["from"].lower() == signer and receipt["to"].lower() == decoded["to"].lower()
+                   and int(receipt["status"], 16) == item["status"] == 1
+                   and int(receipt["gasUsed"], 16) == item["gasUsed"],
+                   f"{label}: receipt differs from signed transaction or reported result")
+        net = {WETH.lower(): 0, USDC.lower(): 0}
+        for log in receipt["logs"]:
+            token = log["address"].lower()
+            topics = log["topics"]
+            if token not in net or len(topics) != 3 or topics[0] != transfer:
+                continue
+            sender, recipient = ("0x" + topic[-40:].lower() for topic in topics[1:])
+            value = int(log["data"], 16)
+            net[token] += (value if recipient == signer else 0) - (value if sender == signer else 0)
+        base_change, quote_change = net[WETH.lower()], net[USDC.lower()]
+        demo.check((base_change, quote_change) == wallet_change, f"{label}: ERC-20 transfers differ from the quote")
+        print(f"{label}  {item['hash']}  {signer}  chain {item['chainId']}  "
+              f"{Decimal(base_change).scaleb(-18):+f} WETH  {Decimal(quote_change).scaleb(-6):+f} USDC")
+
+
 class LocalFork(demo.Node):
     """Transactions go exclusively over the Unix socket our child Anvil created in a private directory."""
     def __init__(self, path):
@@ -435,13 +473,7 @@ def main():
     parser.add_argument("--verify", type=Path, metavar="JSON", help="verify the captured signed envelopes offline with cast")
     options = parser.parse_args()
     if options.verify:
-        sample = json.loads(options.verify.read_text())
-        for label in ENVELOPES if "existingHolder" in sample else PRIMARY_ENVELOPES:
-            item = sample["receipts"][label]
-            verify_envelope(item)
-            demo.check(item["receipt"]["blockHash"] == item["blockHash"] and
-                       item["receipt"]["transactionHash"] == item["hash"], "Receipt identifiers differ")
-            print(f"{label}  {item['hash']}  {item['signer']}  chain {item['chainId']}")
+        verify_receipts(json.loads(options.verify.read_text()))
         return
     data = json.loads((ROOT / "research/v4-holdout/results.json").read_text())
     physical = next(day["call"]["119"] for day in data["daily"] if day["call"]["119"]["exactOutcome"] == "exercise")
