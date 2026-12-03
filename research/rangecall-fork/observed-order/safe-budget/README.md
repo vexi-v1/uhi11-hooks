@@ -13,6 +13,8 @@ The inventory strike was 1,354.774355 USDC and the claim was 2.748025 USDC. In a
 
 The program also ran both plans on a pair of local 18-decimal test tokens with BASE as currency0, against the same deployed Ethereum v4 PoolManager, Universal Router and Safe infrastructure. From an 800 QUOTE budget and a 700 BASE minimum it delivered 787.438091971932461910 BASE via inventory or 772.105986905459704102 via cash. The inventory alone covered the minimum there, so its spot leg used a zero minimum. Joining both routes on the observed Ethereum pair checks the other currency order and the 6-to-18 decimal conversion. [Opposite-order receipts](opposite.json.gz)
 
+With the optional direct-venue selector, a signed cash-first purchase delivered **0.764784164430570017 WETH** and inventory-first delivered **0.774206646672683047 WETH**. Both spent the original daily budget including premium. The larger cash purchase saved 18,762 gas and received 0.007455128634234223 more WETH than v4 alone. [Five venues and signed sibling trades](venues/README.md)
+
 ## Reproduce
 
 ```sh

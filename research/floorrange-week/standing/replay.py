@@ -1,13 +1,13 @@
 """Check whether ordinary LP positions could supply each frozen weekly term."""
 
 import argparse
-from bisect import bisect_right
-from concurrent.futures import ThreadPoolExecutor
 import gzip
 import json
 import os
-from pathlib import Path
 import runpy
+from bisect import bisect_right
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 RESEARCH = HERE.parents[1]

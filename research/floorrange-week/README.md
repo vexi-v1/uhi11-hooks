@@ -2,6 +2,8 @@
 
 **A seven-day FloorRange produces a pooled fee window, but no share clears both four-week periods independently.** With a 1,000-USDC reference position and an ordinary LP held until the same weekly expiry, 34.4764%–50% of post-funding fees clears all three pooled hurdles even at adverse fee endpoints. The hurdles are nonnegative mean writer income after gas and Aave, and LP mean and worst-week wealth at least as high as both a full ordinary LP and the fixed 3.414368% cash sleeve. Four October offers expired without an exercise. Three November offers delivered their WETH before expiry. A future writer's willingness to lock capital and the availability of equivalent flow in a hooked pool remain unmeasured. [Predeclared terms](PROTOCOL.md) · [Per-week cash flows and exhaustive share thresholds](results.json.gz)
 
+A writer waiting for the [last auction minute](late/README.md) could receive 39.5916% on the original curve. A writer selling the WETH faces [measured sale proceeds and gas](liquidation/README.md). The [standing position history](standing/README.md) shows which ordinary LPs had capital available at their own ticks and retained it for a week.
+
 | Pooled or four-week award of post-funding fees | First four | Last four | All eight |
 |---|---:|---:|---:|
 | Writer releases and marks at exercise or expiry, ordinary LP stays until week end | None | None | 34.4764%–50% |
