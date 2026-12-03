@@ -48,6 +48,7 @@ jobs:
           python3 "$hard/evening.py" --verify "$hard/evening.json.gz"
           python3 "$hard/compare.py" > "$RUNNER_TEMP/hard-budget.json"
           python3 "$hard/entry-batch/witness.py"
+          python3 "$hard/entry-batch/cost_basis.py"
           python3 "$hard/demand/sales.py" "$hard/demand/sales.json.gz"
           python3 "$hard/demand/compare.py" > "$RUNNER_TEMP/uncertain-order.json"
           cmp "$hard/demand/results.json" "$RUNNER_TEMP/uncertain-order.json"
@@ -158,6 +159,10 @@ jobs:
           PY
           python3 "$call/signed.py" --verify "$call/signed.json.gz"
           python3 "$call/preference/study.py" | cmp - <(gzip -dc "$call/preference/results.json.gz")
+          python3 "$call/preference/minimum/reserve.py" | cmp - <(gzip -dc "$call/preference/minimum/results.json.gz")
+          python3 "$call/preference/minimum/auction_receipt.py"
+          python3 research/v4-september/evaluate.py
+          python3 research/v4-september/cap-marks/check.py > "$RUNNER_TEMP/september-cap-marks.json"
           python3 "$floor/standing-bid/compare.py" | cmp - <(gzip -dc "$floor/standing-bid/results.json.gz")
           python3 "$floor/cash-reserve/study.py" | cmp - "$floor/cash-reserve/results.json"
 

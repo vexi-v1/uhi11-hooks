@@ -11,6 +11,8 @@
 
 All amounts in the table are USDC before gas. Five offers hit the cap, 22 lapsed, and the buyer took no physical WETH from the LP on any date. The writer and ordinary LP withdrew at the same cap-triggering swap. The buyer subsequently priced the full 0.75 WETH on the evening market. September 23 illustrates an insured procurement budget and the corresponding writer loss. [Matched exits and fee bounds](WRITER.md) · [420 positive quotes at 56 block states](quotes.json.gz)
 
+Both budget-saving claims were triggered in the studied v4 pool. On September 23 and 27 all four v3 pools were below the cap at the triggering event, and the v4 price fell back below it in that block. The simulated one-WETH listing assumes the recorded price path persists after adding the position. [Swap-by-swap marks, actual flow and direct quotes](cap-marks/README.md).
+
 ## Which preferences survived the holdout?
 
 A 28-date cost score for completed orders is **undefined under the hard limit**. Fourteen orders failed even with the right. We report the completion counts above and leave failed orders unpriced in that comparison. The two strategies can be compared on the same delivered target on 11 dates in the first half and only October 7 in the second. The sample was selected by realized affordability. On October 7 the right lapsed. Waiting beat 10 bp by 2.864155 USDC and 20 bp by 5.728309 at every buyer risk weight. Across the two comparable subsets neither reserve has a jointly feasible preference pair. [Daily costs, shortfalls, preference intervals and tail dates](results.json.gz)
