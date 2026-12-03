@@ -21,6 +21,8 @@ Look for `Mined` and `Holder`. A fresh local relayer signs the transaction on th
 
 Would this buyer have paid the premium? On the selected day, with 10 USDC available in the morning, buying the right saved 20.166329 USDC over buying ordinary spot in two stages. With 500 USDC available early, ordinary spot saved 9.035346 USDC. Both comparisons include gas at the two historical times. [Signed purchases across five venues](research/rangecall-fork/entry-budget/venues/close/README.md).
 
+We also fixed the morning wallet at 25 USDC and excluded the demo date. Across 53 eligible auctions the buyer beat both waiting and buying early on seven dates. The writer beat the ordinary LP on the other 46. On October 13 a signed purchase delivered the exact order, but cost the buyer 3.734131 USDC more than ordinary early buying after gas. [All 55 scheduled dates and the October receipt](research/rangecall-reserve/wallet-holdout/README.md).
+
 A same-day CoW customer spent **1,400 USDC for 0.765171 WETH** and had required at least 0.757277 WETH. We replayed that budget and minimum with a separate Safe. After paying the 3.760085 USDC premium, it had 1,396.239915 USDC left. In the historical v4 pool, taking inventory then spending the balance on spot delivered **0.774193 WETH**. Taking cash then buying all the WETH delivered **0.757329 WETH**. The buyer's actual order arrived 15 seconds before settlement, and its wallet held zero USDC at the morning auction. [Observed order and funding](research/call-demand/cow-buyers/README.md) · [Both signed fixed-budget purchases](research/rangecall-fork/observed-order/safe-budget/README.md).
 
 FloorRange offers a fee-funded floor for an LP. With 2,500 USDC positions and 27 eligible dates,
