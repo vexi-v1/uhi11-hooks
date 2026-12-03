@@ -68,7 +68,7 @@ contract RangeCallCapacity is Script {
             );
         }
         console2.log(
-            "Assumes fixed liquidity and a live right at exercise. An earlier cap touch ends physical delivery."
+            "Assumes fixed liquidity and a live right at exercise. Base counts the range plus the escrowed floor; an earlier cap touch ends delivery of the range, while the floor stays deliverable until expiry."
         );
     }
 
@@ -89,11 +89,14 @@ contract RangeCallCapacity is Script {
             r.liquidity, TickMath.getSqrtPriceAtTick(r.tickLower), TickMath.getSqrtPriceAtTick(r.tickUpper), c.baseIs0
         );
         (c.auctionPrice,, c.currentBase,,) = hook.quote(id);
-        c.maxLot = RangeCallMath.baseOf(curve.liquidity, curve.lower, curve.upper, curve.baseIs0);
+        // `quote` counts the escrowed floor, which swaps never reach; add it to the range-only figures too.
+        uint256 floor = r.escrow;
+        c.maxLot = RangeCallMath.baseOf(curve.liquidity, curve.lower, curve.upper, curve.baseIs0) + floor;
         uint160 spot = TickMath.getSqrtPriceAtTick(stressTick);
         uint160 clamped = spot < curve.lower ? curve.lower : spot > curve.upper ? curve.upper : spot;
-        c.stressedBase = _remaining(curve, clamped);
-        if (minBase <= c.maxLot) c.lastDeliverableSqrtPriceX96 = _boundary(curve, minBase);
+        c.stressedBase = _remaining(curve, clamped) + floor;
+        if (minBase <= floor) c.lastDeliverableSqrtPriceX96 = c.baseIs0 ? curve.upper : curve.lower;
+        else if (minBase <= c.maxLot) c.lastDeliverableSqrtPriceX96 = _boundary(curve, uint128(minBase - floor));
     }
 
     function _remaining(Curve memory c, uint160 spot) private pure returns (uint256) {

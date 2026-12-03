@@ -125,7 +125,7 @@ class Order(v3.VenueStudy):
                 "right": safe.read(hook, "balanceOf(address,uint256)", who, 1)[0],
                 "safeNonce": safe.nonce(),
                 "hookAllowance": safe.read(f.USDC, "allowance(address,address)", who, hook)[0],
-                "hookReceipt": safe.read(hook, "receipt(uint256)", 1),
+                "hookReceipt": d.read_receipt(safe.read, hook, 1),
             }
 
         def capture(label):

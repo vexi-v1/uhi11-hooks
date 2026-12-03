@@ -306,8 +306,8 @@ def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid
 
     spacing = next(s for s in (5, 1, 2) if slot(key(s, demo.ZERO))[0] == 0)
     plain = key(spacing, demo.ZERO)
-    code = demo.initcode("RangeCallHook", "address,address,address,uint24,int24,uint160,bool,address,uint256",
-                         MANAGER, USDC, WETH, 500, spacing, opening[0], "false", admin, 10**6)
+    code = demo.initcode("RangeCallHook", demo.HOOK_CONSTRUCTOR,
+                         MANAGER, USDC, WETH, 500, spacing, opening[0], "false", admin, 10**6, 0)
     mined = demo.cast("create2", "--no-random", "--threads", 1, "--deployer", demo.FACTORY,
                       "--ends-with", "2040", "--init-code-hash", demo.cast("keccak", code))
     hook = re.search(r"Address:\s*(0x[0-9a-fA-F]{40})", mined).group(1)

@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import recover_unsold as recovery
 from compare import Reverted, cast
+from run import SERIES_SLOTS, slots_from_receipt
 from safe_prepare import HASH_TX
 
 HOLDER, HOOK = ("0x" + b * 20 for b in ("55", "77"))
@@ -48,7 +49,7 @@ class Chain:
                 "nonce()",
                 "phase(uint256)",
                 "sharesOf(uint256,address)",
-                "receipt(uint256)",
+                SERIES_SLOTS,
                 "redeem(uint256)",
                 "aggregate((address,bytes)[])",
                 "simulateAndRevert(address,bytes)",
@@ -69,14 +70,14 @@ class Chain:
         assert tx["from"] == HOLDER
         sig = self.selectors[tx["data"][:10]]
         self.calls.append(sig)
-        closed = [6, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 21, 37] + [0] * 5
-        pre = [1, 0, 0, 0, 0, 10] + [0] * 14
+        closed = slots_from_receipt([6, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 21, 37] + [0] * 6)
+        pre = slots_from_receipt([1, 0, 0, 0, 0, 10] + [0] * 15)
         if sig == "simulateAndRevert(address,bytes)":
             raise Reverted("reverted", encoded(int(self.sim), 0))
         if sig == "aggregate((address,bytes)[])":
             if not self.preview:
                 raise RuntimeError("preview unavailable")
-            return encoded(85, 64, 2, 64, 96, 0, 640, *closed)
+            return encoded(85, 64, 2, 64, 96, 0, 448, *closed)
         answers = {
             "masterCopy()": [int(recovery.SAFE, 16)],
             "poolManager()": [int(recovery.MANAGER, 16)],
@@ -87,7 +88,7 @@ class Chain:
             "nonce()": [3],
             "phase(uint256)": [self.phase],
             "sharesOf(uint256,address)": [self.shares, 0],
-            "receipt(uint256)": closed if self.phase == 9 else pre,
+            SERIES_SLOTS: closed if self.phase == 9 else pre,
             "redeem(uint256)": [8, 14],
             HASH_TX: [self.digest],
         }

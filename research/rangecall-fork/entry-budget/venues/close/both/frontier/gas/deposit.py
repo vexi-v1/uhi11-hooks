@@ -67,10 +67,10 @@ def vary(n, invoke, capture, admin, hook, sig, args):
     pid = f.pool_id(f.key(spacing, hook))
     core = d.calldata(CORE, pid, hook, lo, hi, "0x" + f"{1:064x}")
     shares = d.calldata("sharesOf(uint256,address)", 1, writer)
-    term = d.calldata("receipt(uint256)", 1)
+    term = d.calldata(d.SERIES_SLOTS, 1)
 
     def position():
-        return [data(f.STATE, core), data(hook, shares), data(hook, term)[5]]
+        return [data(f.STATE, core), data(hook, shares), data(hook, term)[2] & d.UINT128_MASK]
 
     common_deposit = None
     branches = []

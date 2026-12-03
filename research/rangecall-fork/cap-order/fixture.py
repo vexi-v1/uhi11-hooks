@@ -95,7 +95,7 @@ def historical(n):
     n.invoke("safe.funding", admin, fork.USDC, "transfer(address,uint256)", safe.address, 3_000 * 10**6)
     init = D.initcode(
         "RangeCallHook",
-        "address,address,address,uint24,int24,uint160,bool,address,uint256",
+        D.HOOK_CONSTRUCTOR,
         fork.MANAGER,
         fork.USDC,
         fork.WETH,
@@ -105,6 +105,7 @@ def historical(n):
         "false",
         admin,
         10**6,
+        0,
     )
     mined = D.cast(
         "create2",
@@ -168,7 +169,7 @@ def historical(n):
     safe.execute("bid", hook, D.calldata("bid(uint256,uint256,address)", 1, 1_000_000, safe.address))
     n.timestamp = epoch + cap["timestamp"] % 86400 - 1
     cap_receipt = move("move.cap", bid["sqrt"], cap["sqrt"])
-    r = read(hook, "receipt(uint256)", 1)
+    r = D.read_receipt(read, hook, 1)
     assert read(hook, "phase(uint256)", 1) == [7] and r[9] == 1_258_477 and r[10] == 0
     assert read(fork.STATE, "getSlot0(bytes32)", pid)[:2] == [closing["sqrt"], closing["tick"]]
     source = {

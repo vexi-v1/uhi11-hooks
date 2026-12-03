@@ -2,7 +2,7 @@
 import json
 import re
 
-from run import KEY, ZERO, calldata, cast, words
+from run import KEY, RECEIPT_WORDS, ZERO, calldata, cast, read_receipt, words
 
 SAFE = "0x41675c099f32341bf84bfc5382af534df5c7461a"
 MULTISEND = "0x9641d764fc13c8b624c04430c7356c1c7c8102e2"
@@ -269,8 +269,8 @@ def prepare(rpc, decision, route_name, ttl_seconds=120, *, minimum_supplied=None
         return unavailable("The Safe has no supported owner threshold.")
     nonce = uint(holder, "nonce()")
     hook, base, quote = decision["hook"], decision["baseToken"], decision["quoteToken"]
-    receipt = read(hook, "receipt(uint256)", decision["series"])
-    if len(receipt) != 20:
+    receipt = read_receipt(read, hook, decision["series"])
+    if len(receipt) != RECEIPT_WORDS:
         return unavailable("Series expiry could not be read.")
     expiry = receipt[4]
     out.update(singleton=SAFE, threshold=threshold, safeNonce=str(nonce), seriesExpiry=expiry,
@@ -372,7 +372,7 @@ def prepare(rpc, decision, route_name, ttl_seconds=120, *, minimum_supplied=None
             maximum = route["spotInputRaw"]
             if max_close_net_quote_raw is not None:
                 if funded_claim:
-                    if receipt[0] != 4 or receipt[9] != claim or receipt[10] != 0:
+                    if receipt[0] != 4 or receipt[9] != claim or receipt[10] != 0 or receipt[20] != 0:
                         return unavailable("The unpaid funded cap receipt does not match the cash leg.")
                     guarded = calldata("claim(uint256)", decision["series"])
                 else:

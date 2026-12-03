@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from check_safe import HOLDER, TOKEN0, TOKEN1, array, builder, compare, dynamic, word
+from run import SERIES_SLOTS, slots_from_receipt
 
 
 HOOK = "0x" + "44" * 20
@@ -92,7 +93,7 @@ class BudgetBuilder(unittest.TestCase):
                 "nonce()": [7],
                 builder.HASH_TX: [123],
             },
-            HOOK: {"receipt(uint256)": [0] * 4 + [200] + [0] * 15, EXERCISE: [quantity, strike, cash]},
+            HOOK: {SERIES_SLOTS: slots_from_receipt([0] * 4 + [200] + [0] * 16), EXERCISE: [quantity, strike, cash]},
         }
         if not direct:
             read.update(

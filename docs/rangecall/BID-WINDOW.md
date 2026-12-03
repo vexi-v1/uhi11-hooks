@@ -26,7 +26,7 @@ A buyer capped the premium at **4 QUOTE**. At observation block 29, the ask was 
 | Frozen lot and separate verification | Value |
 | --- | --- |
 | Anvil chain / quote decimals | 31337 / 18 |
-| Production hook / deployed runtime | `0xF79F3acD87B37565CE4870e456f59cE10A8C2040` / 24,495 bytes |
+| Production hook / deployed runtime | `0xF79F3acD87B37565CE4870e456f59cE10A8C2040` / 24,495 bytes (revision 2, before the floor) |
 | Hook deployment transaction | `0x221afe7501b119b54a4215260a4d396b51933b0e5ab2a1a71888037f9014cb53` |
 | Series 1 opening / block | `0xb80cce310bd542f4e0a6b3aad425f3730ea79c2f0766b9552e0c7e4d6571d58b` / 26 |
 | Observation block hash | `0x597f4bd65c2676853c614bba792bc13262812956d4ca8f22521dbf1af4f4d4e0` |

@@ -135,7 +135,7 @@ class Study(v3.VenueStudy):
         def settle(label):
             n.timestamp = epoch + 86400
             n.invoke(label + ".close", admin, hook, "close(uint256)", 1)
-            words = safe.read(hook, "receipt(uint256)", 1)
+            words = d.read_receipt(safe.read, hook, 1)
             before = wallet(writer)
             n.invoke(label + ".redeem", writer, hook, "redeem(uint256)", 1)
             return {

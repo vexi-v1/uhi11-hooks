@@ -8,6 +8,7 @@ import re
 import sys
 
 from compare import PHASES, ZERO, address, calldata, cast, rpc_transport, words
+from run import RECEIPT_WORDS, SERIES_SLOTS, read_receipt, receipt_from_slots
 from safe_prepare import HASH_TX, MANAGER, MULTISEND, PROXY_HASH, RUNTIMES, SAFE, multisend, simulate
 
 # Used only inside eth_call to read the receipt immediately after a permissionless close.
@@ -16,7 +17,7 @@ MULTICALL_HASH = "0xd5c15df687b16f2ff992fc8d767b4216323184a2bbc6ee2f9c398c318e77
 
 
 def payout(receipt, shares, claimed):
-    if len(receipt) != 20 or receipt[0] != 6 or not 0 < shares <= receipt[5] < 2**128:
+    if len(receipt) != RECEIPT_WORDS or receipt[0] != 6 or not 0 < shares <= receipt[5] < 2**128:
         raise ValueError("Invalid closed Unsold receipt or LP share count")
     amount = [receipt[i] * shares // receipt[5] for i in (13, 14)]
     if not claimed:
@@ -25,16 +26,17 @@ def payout(receipt, shares, claimed):
 
 
 def preview_close(rpc, safe, hook, series, pin, height):
-    """Return the receipt for close followed by receipt in one rolled-back call."""
+    """Return the receipt after close, from close followed by seriesSlots in one rolled-back call."""
     if cast("keccak", rpc("eth_getCode", MULTICALL, pin)) != MULTICALL_HASH:
         raise ValueError("The supported Multicall3 runtime is unavailable")
-    close, receipt = [calldata(f"{name}(uint256)", series) for name in ("close", "receipt")]
-    data = calldata("aggregate((address,bytes)[])", f"[({hook},{close}),({hook},{receipt})]")
+    close, slots = calldata("close(uint256)", series), calldata(SERIES_SLOTS, series)
+    data = calldata("aggregate((address,bytes)[])", f"[({hook},{close}),({hook},{slots})]")
     answer = words(rpc("eth_call", {"from": safe, "to": MULTICALL, "data": data}, pin))
-    # (blockNumber, bytes[]) holding one empty close result and one static 20-word receipt.
-    if len(answer) != 27 or answer[:7] != [height, 64, 2, 64, 96, 0, 640]:
+    # (blockNumber, bytes[]) holding one empty close result and the 14 static raw series slots.
+    if len(answer) != 21 or answer[:7] != [height, 64, 2, 64, 96, 0, 448]:
         raise ValueError("The close preview returned an unexpected ABI result")
-    return answer[7:]
+    # A closed Unsold series bought no base, so the decoder never needs the token order.
+    return receipt_from_slots(answer[7:])
 
 
 def prepare_recovery(rpc, safe, hook, series, block="latest"):
@@ -120,9 +122,9 @@ def prepare_recovery(rpc, safe, hook, series, block="latest"):
         return dict(out, reason="The Safe has no remaining shares in this series")
     if phase not in (3, 9):
         return dict(out, reason="Recovery requires an unfilled Void series or a closed Unsold series")
-    receipt = read(hook, "receipt(uint256)", series)
+    receipt = read_receipt(read, hook, series)
     if (
-        len(receipt) != 20
+        len(receipt) != RECEIPT_WORDS
         or receipt[0] != (1 if phase == 3 else 6)
         or not 0 < shares <= receipt[5] < 2**128
     ):

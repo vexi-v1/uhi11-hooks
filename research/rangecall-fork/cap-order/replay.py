@@ -17,12 +17,12 @@ def measure(n, setup):
     safe, hook, lens, plain, base, quote, quantity, source = setup(n)
     read, holder = safe.read, safe.address
     quote_id = int(quote, 16)
-    expiry = read(hook, "receipt(uint256)", 1)[4]
+    expiry = D.read_receipt(read, hook, 1)[4]
     assert n.timestamp < expiry and n.rpc("eth_chainId") == "0x7a69"
     n.timestamp = expiry + 10
     n.rpc("evm_setNextBlockTimestamp", n.timestamp)
     n.rpc("evm_mine")
-    claim = read(hook, "receipt(uint256)", 1)[9]
+    claim = D.read_receipt(read, hook, 1)[9]
     direction = int(base, 16) > int(quote, 16)
     maximum = read(
         fork.QUOTER,
@@ -51,7 +51,7 @@ def measure(n, setup):
             "hook": [bal(base, hook), bal(quote, hook)],
             "managerCredit": read(fork.MANAGER, "balanceOf(address,uint256)", hook, quote_id)[0],
             "right": read(hook, "balanceOf(address,uint256)", holder, 1)[0],
-            "receipt": read(hook, "receipt(uint256)", 1),
+            "receipt": D.read_receipt(read, hook, 1),
             "nonce": safe.nonce(),
             "ordinarySlot": read(fork.STATE, "getSlot0(bytes32)", fork.pool_id(plain)),
             "tokenAllowance": read(quote, "allowance(address,address)", holder, PERMIT2)[0],

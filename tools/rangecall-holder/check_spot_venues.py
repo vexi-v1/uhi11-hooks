@@ -10,6 +10,7 @@ import compare
 import safe_prepare as builder
 import spot_venues as venues
 from check_safe import HOLDER, TOKEN0, TOKEN1, array, dynamic, word
+from run import SERIES_SLOTS, slots_from_receipt
 
 HOOK = "0x" + "44" * 20
 LENS = "0x" + "55" * 20
@@ -77,7 +78,7 @@ class VenueChecks(unittest.TestCase):
                 self.assertEqual((obj["to"], *args[:2]), (venues.FACTORY, quote, base))
                 fee = args[2]
                 return packed(fee if fee in tiers else 0)
-            receipt = [0] * 20
+            receipt = [0] * 21
             receipt[0], receipt[9] = 4, 7
             return packed(
                 *{
@@ -87,7 +88,7 @@ class VenueChecks(unittest.TestCase):
                     "decimals()": [18],
                     "phase(uint256)": [7],
                     "balanceOf(address,uint256)": [1],
-                    "receipt(uint256)": receipt,
+                    SERIES_SLOTS: slots_from_receipt(receipt),
                     "balanceOf(address)": [2**250],
                     "claim(uint256)": [7],
                 }[sig]
@@ -377,7 +378,7 @@ class VenueChecks(unittest.TestCase):
                 cashPlusSpot=route,
             )
 
-            receipt = [0] * 20
+            receipt = [0] * 21
             receipt[0], receipt[4], receipt[9] = 4, 400, 7
 
             def rpc(method, obj, pin):
@@ -397,7 +398,7 @@ class VenueChecks(unittest.TestCase):
                             ("getOwners()", [32, 1, int(HOLDER, 16)]),
                             ("getThreshold()", [1]),
                             ("nonce()", [9]),
-                            ("receipt(uint256)", receipt),
+                            (SERIES_SLOTS, slots_from_receipt(receipt)),
                             ("allowance(address,address)", [maximum]),
                             ("allowance(address,address,address)", [maximum, 180, 0]),
                             (builder.HASH_TX, [1]),

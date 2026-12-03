@@ -195,7 +195,7 @@ class Study(funded.Study):
                 },
                 filled=read(gp, "filledAmount(bytes)", uid)[0],
                 customerGrant=read(f.USDC, "allowance(address,address)", customer, relayer)[0],
-                claim=read(hook, "receipt(uint256)", 1),
+                claim=d.read_receipt(read, hook, 1),
                 poolV3=read(pool, "slot0()"),
                 poolTwin=read(f.STATE, "getSlot0(bytes32)", f.pool_id(self.plain)),
                 poolHook=read(f.STATE, "getSlot0(bytes32)", managed_id),

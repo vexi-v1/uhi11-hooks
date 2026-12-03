@@ -4,11 +4,17 @@ RangeCall is a Uniswap v4 hook prototype. LPs place base tokens in a hook-owned 
 price; the hook auctions one transferable purchase right (an ERC-6909 token of supply one) over that range.
 Exercise closes the LP position. A qualifying swap reaching the cap while the right is live also closes
 it and funds a cash claim. At expiry an unexercised live right lapses. Anyone can then call `close` to
-withdraw the remaining position for its LPs. Specification: `SPEC.md`
-(revision 2); build notes and deviations: `PROGRESS.md`.
+withdraw the remaining position for its LPs. Revision 3 adds an escrowed floor: a fixed share of the
+inventory is held outside the pool, and the holder can buy it at the strike even after a knock-out,
+until expiry ([below](#the-escrowed-floor)). Specification: `SPEC.md` (revision 3; section 0 is the
+floor); build notes and deviations of revision 2: `PROGRESS.md`.
 
-The RangeCall profile passes 338 tests in 48 suites with `FOUNDRY_PROFILE=rangecall forge test`. Add `-vv` for the
+With the floor (revision 3) the RangeCall profile passes 446 tests in 60 suites with
+`FOUNDRY_PROFILE=rangecall forge test`, and the whole repository passes 695
+(`forge test --offline --fuzz-seed 1203`). Revision 2 passed 338 tests in 48 suites. Add `-vv` for the
 scenario table, gas logs and U9 measurement. Not audited. No real funds.
+
+The independent check below was run on the revision 2 build. Its counts are kept as a record.
 
 Independent check (2026-11-18, forge 1.3.5, v4-core `59d3ecf5`, v4-periphery `c6e4754d`, forge-std
 `v1.17.0`): `FOUNDRY_PROFILE=rangecall forge clean`, `forge build` and `forge test -vv` were re-run from
@@ -48,7 +54,9 @@ The local [exercise lens tests](../../test/rangecall/RangeCallExerciseLens.t.sol
 bytes as the holder and check the token balance changes for cash-only, one-wei, partial and full
 purchases in both token orders. They also check a stale quote, expiry, knock-out and callback
 encoding, the original five-argument calldata, a stale base minimum, and settlement at the exact
-minimum. The separate lens has 3,941 bytes of runtime code. The hook uses 24,495 bytes.
+minimum. With a floor, the lens also quotes the exercise of a knocked-out right for the pending
+floor (`RangeCallExerciseLensFloor*`). The lens now also serves `receipt(hook, id)`, decoded from the
+hook's `seriesSlots`. The lens has 5,179 bytes of runtime code and the hook 23,576 bytes.
 
 ## What the prototype proves
 
@@ -106,11 +114,44 @@ orders (base = `currency0` and base = `currency1`).
   uncrossed and buys exactly the new `x` (I26).
 - **`quote` reports only what can be had.** Amounts only while a bid or an exercise can succeed (`Open`,
   `Auction`, `Live`), a price only in `Auction`; zeros for a lapsed or void series.
-- **Receipts and records are exact.** Against a shadow position with the same ticks and liquidity removed
-  at the same state, `lpBase == shadowBase - baseBought` and `lpQuote == shadowQuote - claimFunded +
-  strikePaid` for every outcome; the curator record equals the sums of the receipts (I18).
-- **The production contract fits.** `RangeCallHook` is 24,495 bytes of runtime code (81 below EIP-170) and
-  is deployed with a real CREATE2 at a mined 0x2040 address in a test that runs a short life on it.
+- **Receipts are exact.** The receipt is read through the lens. At `floorBps = 0`, against a shadow
+  position with the same ticks and liquidity removed at the same state, `lpBase == shadowBase -
+  baseBought` and `lpQuote == shadowQuote - claimFunded + strikePaid` for every outcome. The curator
+  record is no longer stored. The tests rebuild it from events (`_tally`) and check it against the sum
+  of the receipts, with a floor exercise after a knock-out counted once (I18).
+- **The production contract fits.** `RangeCallHook` is 23,576 bytes of runtime code (1,000 below
+  EIP-170) and is deployed with a real CREATE2 at a mined 0x2040 address in a test that runs a short
+  life on it.
+
+## The escrowed floor
+
+Revision 3, `SPEC.md` section 0. Every statement is a passing test in both token orders.
+
+- **`floorBps = 0` is revision 2.** Every earlier test passes at `floorBps = 0` with unchanged
+  expected amounts; only gas changed. With the floor set, a knock-out swap returns the same
+  `BalanceDelta` as the same swap on a `floorBps = 0` twin
+  (`test_F_knockOutSwap_sameDeltaAsAFloorZeroTwin`). A swap that reaches a cap never reverts because of
+  the hook, also at `floorBps = 10,000` with a minimum lot and the widest range.
+- **The floor survives a knock-out.** After a third party's swap latches the series, the holder's
+  `exerciseWithMinBase` with `minBase = escrowAtSale` delivers exactly the escrow at
+  `strikeQuote(escrow)`, plus the funded claim, at any time before expiry (F4). At `expiry` the same
+  call reverts and the first `redeem` releases the floor to the LPs; the claim still pays (F5, I12,
+  I13).
+- **The floor is conserved.** After every call of the stateful run, the hook's base claims equal the
+  escrow plus the unpaid base of every series, and each escrow equals a ghost ledger (F1). For every
+  closed series `x + feeBase + escrowAtSale == baseBought + lpBase + escrow` (F2, I9). The closure
+  fields of a knocked-out series change exactly once, when the escrow settles (I25). Deposits and
+  withdrawals move exact floor amounts, and the last LP to leave takes the remainder (F6, F7). This
+  runs in four stateful configurations (`floorBps` 2500 and 10,000, both token orders), and a
+  deterministic walk takes every settlement path (`test_V3_floorWalk_everySettlementPath`).
+- **On a fork with real stock tokens.** On a local fork of Robinhood Chain (4663) with the official
+  PoolManager, a real sampled 2026-11-23 price path knocks out a `floorBps = 2500` hook and its
+  `floorBps = 0` twin. Afterwards the floor hook delivers 25.000000000033971108 NVDA at the strike and
+  the twin's `claim()` delivers 0 NVDA, with the same cash claim; SPCX (currency0) gives the same
+  result. [research/stock-floor](../../research/stock-floor/README.md)
+- **What the floor costs.** It earns no swap fees. After a knock-out every LP waits until expiry while
+  the floor is pending. The receipt's `lpVsPlain` values a floor bought after a knock-out at the
+  knock-out price. See known limits 12 to 17.
 
 ## What it does not prove
 
@@ -136,8 +177,8 @@ orders (base = `currency0` and base = `currency1`).
   a real sale is covered by the scenario, decimals, wide, expiry, exercise and V2 tests.
 - **Not tested:** `PaymentMismatch` (needs a fee-on-transfer token, out of scope), `UnexpectedDelta` in
   `withdraw`, and the defensive sign checks on removal amounts.
-- **The size margin is small.** The production runtime is 81 bytes under EIP-170; any addition to the
-  hook will need the size measures of deviation 4 or a split.
+- **The size margin is 1,000 bytes.** Revision 3 made room by moving the receipt and the curator record
+  out of the hook. A larger addition will still need the size measures of deviation 4 or a split.
 - **Routing cost.** A trader crossing a cap still pays for closing the position. See the paired measurements under Gas.
 - The [signed Anvil demo](../../demo/rangecall/README.md) mines a CREATE2 address and exercises the deployed hook through a wallet. Routing by a public interface and live network deployment remain unverified.
 
@@ -175,6 +216,18 @@ orders (base = `currency0` and base = `currency1`).
 10. Tokens or PoolManager claims sent to the hook cannot be recovered.
 11. Not audited. No real funds.
 
+Added by the floor (SPEC §0.5):
+
+12. The floor earns no swap fees. After a knock-out its value to the holder grows with the price, but the
+    auction's start price is capped at `capQuote(base0 + escrow)`.
+13. After a knock-out with the floor pending, every LP waits until expiry for the whole payout, not only
+    the floor. A holder who sits on the right keeps LP funds in the hook for up to the full term.
+14. `lpVsPlain` with a floor is an estimate marked at the knock-out price, not a ledger value.
+15. The floor is rounded up per deposit and down per withdrawal; an LP that withdraws in many pieces can
+    lose a few wei to the remaining LPs.
+16. At `floorBps = 0` a live exercise still reads and clears the escrow slot, which costs some gas.
+17. Receipt tools need `seriesSlots`, which hooks deployed under revision 2 do not have.
+
 ## Scenario table (Z1)
 
 Output of `test_I18_I9_scenarioTable` (`RangeCallScenario.t.sol`), base = `currency0`. The run with
@@ -208,6 +261,12 @@ locks the claim: the plain range left to expiry would have bought the base back 
 range's larger cap.
 
 ## Gas
+
+Every measurement in this section was taken on revision 2 builds, before the floor, and has not been
+re-measured on revision 3. Revision 3 removed the curator record writes and added escrow reads and
+writes to deposit, withdrawal, auction and exercise, so these figures are not current. The fork run in
+`research/stock-floor` records revision 3 gas on Anvil: 358,210 for a knock-out swap through the hook
+(233,370 without it) and 280,473 for a Safe transaction that takes the floor after a knock-out.
 
 ### Settlement gas with the packed base ledger
 
@@ -294,9 +353,13 @@ Logged by the tests (`-vv`); measured inside the test, indicative only.
 | same swap, twin pool without a hook | 179,952 | 186,633 |
 | crossing swap, cold, without / with the latch (`test_I22_tooLittleGasForTheLatch_revertsAsAWhole`) | 220,296 / 462,700 | 226,888 / 469,754 |
 
-Contract size (`FOUNDRY_PROFILE=rangecall forge build --sizes --skip "test/**"`): `RangeCallHook` runtime
-24,495 B, compiled creation bytecode 26,184 B, runtime margin 81 B. The CREATE2 deployment
-appends nine 32-byte constructor arguments, bringing the actual initcode to 26,472 B.
+Contract size of that build: `RangeCallHook` runtime 24,495 B, creation bytecode 26,184 B, nine
+constructor arguments.
+
+Contract size of revision 3 (`FOUNDRY_PROFILE=rangecall forge build --sizes --skip "test/**"`):
+`RangeCallHook` runtime 23,576 B, compiled creation bytecode 25,371 B, runtime margin 1,000 B. The
+CREATE2 deployment appends ten 32-byte constructor arguments, bringing the actual initcode to
+25,691 B. `RangeCallExerciseLens` runtime 5,179 B.
 
 ## Tests by invariant
 
@@ -332,6 +395,11 @@ inside `onExercise` (fix round 1 removed a check after the entry point returned,
 | I23 | `RangeCallInvariants.test_I23_noPrivilege`, `RangeCallSeries.test_I23_curator_hasNoOtherPower` |
 | I24 | `RangeCallReceipt.test_I24_I25_I18_recordAndLedgers_overEveryOutcome`, `RangeCallExercise.test_I6_I4_I24_callbackSwapLatchesASecondSeries`, `RangeCallWatch.test_I6_I24_slot1Latches_slot0LiveUnchanged`, `RangeCallWatch.test_I6_I24_freedSlot0Reused_whileSlot1Live_thenSlot1Latches`, `RangeCallInvariants.invariant_V1_I3_I6_I16_I24_I25`, `RangeCallInvariants.test_V2_deterministicWalk_everyActionSucceeds` |
 | I25 | `RangeCallPremium.test_I17_I25_premiumAndRedeem_everyOrder_identicalPayouts`, `RangeCallPremium.test_I17_I25_premiumAndRedeem_everyOrder_afterExerciseWithFees`, `RangeCallReceipt.test_I24_I25_I18_recordAndLedgers_overEveryOutcome`, `RangeCallInvariants.invariant_V1_I3_I6_I16_I24_I25` |
+| F1, F2, F3, F5, F7 | `RangeCallInvariants.invariant_V1_I3_I6_I16_I24_I25` in `RangeCallInvariantsFloor{2500,10000}Base{0,1}Test`, `RangeCallInvariantsFloor.test_V3_floorWalk_everySettlementPath` |
+| F4 | `RangeCallFloor.test_F4_latchInAThirdPartySwap_thenTheFloorAtTheStrike`, `RangeCallInvariants.invariant_V1_I3_I6_I16_I24_I25` (floor configurations) |
+| F5 | `RangeCallFloor.test_F5_I13_latchExpiryRedeem_releasesTheFloor_claimStillPays` |
+| F6 | `RangeCallFloor.test_F_depositWithdraw_threeLpsInEveryOrder_lastLeavesNoEscrow`, the V1 handler's deposit and withdraw actions |
+| Floor, other | `RangeCallFloor.test_F_knockOutSwap_sameDeltaAsAFloorZeroTwin`, `RangeCallFloor.test_F_record_latchedFloorExercise_countsTheSeriesOnce`, `RangeCallFloor.test_F_constructor_invalidFloor`, `RangeCallFloor.test_F_maxFloor_minLot_widestRange_latchNeverRevertsTheSwap` |
 | I26 | `RangeCallExercise.test_I26_pushUnderTheStrike_thenThePushProofCall`, `RangeCallExercise.test_I26_smallTradesBreakQuoteCopiedGuards_notThePushProofCall`, `RangeCallExercise.testFuzz_I26_pushProofCall_afterAnyStrangerSwap` |
 
 Other stage 3 tests: `RangeCallExercise.test_reentrancyFromTheCallback_fails`,
@@ -358,10 +426,12 @@ Full text with reasons in `PROGRESS.md` ("Deviations"). In short:
 7. `redeem` zeroes the shares instead of setting `premiumClaimed`.
 8. The exercise's unlock payload has its own encoding (internal only).
 9. `forge build --sizes` without `--skip "test/**"` exits non-zero because the test-only harness is above
-   EIP-170; the production hook is 81 B under it and is deployed with a real CREATE2 in a test.
+   EIP-170; the production hook is 1,000 B under it and is deployed with a real CREATE2 in a test.
 10. A series without a watch entry makes the entry lookup panic (`0x01`) instead of falling back to the
     other entry; unreachable while the invariants hold.
 11. The V1 handler shapes its inputs (lead, auction length, deposit size, warp and swap steps) so that
     series are sold and exercised; V2 drives every action once.
 12. The test ids A1-A4 of §10.3 live in `RangeCallSeries.t.sol` and `RangeCallLifecycle.t.sol`; there is
     no separate `RangeCallAccess.t.sol`.
+13. Revision 3: the curator `Record`, `records`, `record`, `lpVsPlain` and `receipt` left the hook to
+    make room for the floor. The receipt is on the lens; the record is rebuilt from events.

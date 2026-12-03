@@ -5,6 +5,7 @@ import json
 import runpy
 
 from compare import ROOT, ZERO, address, calldata, cast, rpc_transport, words
+from run import read_receipt
 from safe_prepare import (
     HASH_TX,
     MANAGER,
@@ -130,7 +131,7 @@ def preview(rpc, holder, nft, hook, series, target, max_weth, deadline=None, blo
         and read(hook, "baseIsCurrency0()") == [0],
         "Expected the WETH-base RangeCall pool on the canonical v4 manager.",
     )
-    receipt = read(hook, "receipt(uint256)", series)
+    receipt = read_receipt(read, hook, series)
     check(
         read(hook, "phase(uint256)", series) == [1] and list(map(signed, receipt[2:4])) == [lo, hi],
         "Need an open RangeCall series with the NFT's exact ticks.",

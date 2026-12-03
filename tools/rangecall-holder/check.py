@@ -135,7 +135,7 @@ def check_order(n, url, base0):
     base, quote = (c0, c1) if base0 else (c1, c0)
     code = demo.initcode(
         "RangeCallHook",
-        "address,address,address,uint24,int24,uint160,bool,address,uint256",
+        demo.HOOK_CONSTRUCTOR,
         manager,
         c0,
         c1,
@@ -145,6 +145,7 @@ def check_order(n, url, base0):
         str(base0).lower(),
         admin,
         10**6,
+        0,
     )
     mined = demo.cast(
         "create2",
@@ -204,6 +205,15 @@ def check_order(n, url, base0):
 
     def read(to, sig, *args):
         return demo.words(n.call(holder, to, sig, *args))
+
+    def lens_receipt():
+        # The lens receipt, cross-checked against the lens-free decoder the user tools use.
+        words = read(lens, demo.LENS_RECEIPT, hook, 1)
+        demo.check(
+            len(words) == demo.RECEIPT_WORDS and demo.read_receipt(read, hook, 1) == words,
+            "The seriesSlots decoder disagrees with the lens receipt",
+        )
+        return words
 
     def wallet():
         return [read(token, "balanceOf(address)", holder)[0] for token in (base, quote)]
@@ -595,7 +605,8 @@ def check_order(n, url, base0):
     demo.check(
         partial_wallet == [before[0] + inventory, before[1] - route["exerciseNetQuoteRaw"]]
         and partial_wallet[1] == route["postExerciseQuoteBalanceRaw"]
-        and read(hook, "balanceOf(address,uint256)", holder, 1)[0] == 0,
+        and read(hook, "balanceOf(address,uint256)", holder, 1)[0] == 0
+        and lens_receipt()[11] == inventory,
         "First leg must retire the right and supply only the inventory component",
     )
     buy(deficit)
@@ -774,7 +785,7 @@ def check_order(n, url, base0):
     assert cap_budget["inventoryPlusSpot"]["status"]=="unavailable"
     execute_budget(cap_budget,["cashPlusSpot","spotOnly"])
     cap_route = capped["cashPlusSpot"]
-    cap_amount = read(hook, "receipt(uint256)", 1)[9]
+    cap_amount = lens_receipt()[9]
     demo.check(
         cap_amount > 0
         and read(hook, "quote(uint256)", 1)[1:4] == [0, 0, 0]
@@ -816,7 +827,7 @@ def check_order(n, url, base0):
     claim_receipt = n.tx(holder, cap_route["cashTransaction"]["data"], hook)
     demo.check(
         wallet() == [before_cap[0], before_cap[1] + cap_amount]
-        and read(hook, "receipt(uint256)", 1)[10] == 1,
+        and lens_receipt()[10] == 1,
         "Funded claim and signed wallet payout differ",
     )
     spent_exit = compare(liquidate=True)

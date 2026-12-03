@@ -27,8 +27,8 @@ def setup(n, *, bounded_bid=None, seed_writers=None):
     modify = deploy("PoolModifyLiquidityTest", "deploy.modify", "address", fork.MANAGER)
     swaps = deploy("PoolSwapTest", "deploy.swaps", "address", fork.MANAGER)
     lens = deploy("RangeCallExerciseLens", "deploy.lens")
-    init = d.initcode("RangeCallHook", "address,address,address,uint24,int24,uint160,bool,address,uint256",
-                      fork.MANAGER, base, quote, 500, 10, d.Q96, "true", admin, 10**6)
+    init = d.initcode("RangeCallHook", d.HOOK_CONSTRUCTOR,
+                      fork.MANAGER, base, quote, 500, 10, d.Q96, "true", admin, 10**6, 0)
     mined = d.cast("create2", "--no-random", "--threads", 1, "--deployer", d.FACTORY,
                    "--ends-with", "2040", "--init-code-hash", d.cast("keccak", init))
     hook = re.search(r"Address:\s*(0x[0-9a-fA-F]{40})", mined).group(1)

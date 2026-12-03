@@ -123,3 +123,5 @@ Verify the holder signature and transaction hash offline using the [335-byte sig
 cast decode-transaction --json "$(cat demo/rangecall/example-exercise.hex)"
 cast keccak "$(cat demo/rangecall/example-exercise.hex)"
 ```
+
+> Note (2026-12-04): the gas figures on this page were measured on the hook before the escrowed-floor change (commit 327616b). Token amounts are unchanged on the current hook at `floorBps = 0`; gas is lower on every successful path. See the top-level README for current figures.

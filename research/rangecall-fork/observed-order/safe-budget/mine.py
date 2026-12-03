@@ -101,7 +101,7 @@ def collect(safe, hook, lens, base, quote, key, budget, minimum, source, referen
             managerWallet=[safe.read(token, "balanceOf(address)", f.MANAGER)[0] for token in (base, quote)],
             right=safe.read(hook, "balanceOf(address,uint256)", who, 1)[0],
             nonce=safe.nonce(),
-            receipt=safe.read(hook, "receipt(uint256)", 1),
+            receipt=d.read_receipt(safe.read, hook, 1),
             spotSlot=safe.read(f.STATE, "getSlot0(bytes32)", pid),
             allowance=safe.read(quote, "allowance(address,address)", who, hook)[0],
             permit2=safe.read(PERMIT2, "allowance(address,address,address)", who, quote, ROUTER),

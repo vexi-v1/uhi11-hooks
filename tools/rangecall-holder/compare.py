@@ -15,7 +15,7 @@ from urllib.request import Request, urlopen
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "demo/rangecall"))
-from run import KEY, ZERO, calldata, cast, words
+from run import KEY, RECEIPT_WORDS, ZERO, calldata, cast, read_receipt, words
 
 MAINNET_MANAGER = "0x000000000004444c5dc75cb358380d2e3de08a90"
 MAINNET_QUOTER = "0x99bd42b2b22e531f283b7f8a86dff631eb16a9d1"
@@ -238,8 +238,8 @@ def decision(rpc, options):
 
     receipt = None
     if budget is not None:
-        receipt = read(hook, "receipt(uint256)", options.series)
-        if len(receipt) != 20:
+        receipt = read_receipt(read, hook, options.series)
+        if len(receipt) != RECEIPT_WORDS:
             raise ValueError("Malformed RangeCall receipt")
         out["holderQuoteBalanceRaw"] = uint(quote, "balanceOf(address)", holder)
 
@@ -260,9 +260,12 @@ def decision(rpc, options):
     capped = phase == "KnockedOut"
     if capped:
         # The live quote intentionally returns zero after closure. The receipt records the funded payout.
-        receipt = receipt or read(hook, "receipt(uint256)", options.series)
-        if len(receipt) != 20 or receipt[0] != 4 or receipt[10] != 0:
+        receipt = receipt or read_receipt(read, hook, options.series)
+        if len(receipt) != RECEIPT_WORDS or receipt[0] != 4 or receipt[10] != 0:
             raise ValueError("Expected a closed range with an unpaid knock-out claim")
+        if receipt[20]:
+            # claim() would forfeit the escrowed floor; floor delivery after a knock-out is not priced here.
+            raise ValueError("The knocked-out series still holds an escrowed floor, which this tool does not price")
         claim, inventory = receipt[9], 0
     else:
         _, claim, inventory, _, _ = read(hook, "quote(uint256)", options.series)

@@ -39,3 +39,5 @@ A subsequent revision checks each ordered transfer against the corresponding exe
 | [Cash and spot](https://github.com/vexi-v1/uhi11-hooks/actions/runs/47111876595/job/144272473739) | 99 s | 517,410 | `6b231736a7ce525198f9fd356222ffb449fa64ca416d525e1fc528b4744ad9ea` |
 
 In the inventory-first purchase, receipt log 5 delivered 0.683634796190046459 WETH and log 6 delivered 0.066365203809953541 WETH. The separate spot swap used 121.810223 USDC. After downloading the receipt, use the same `--verify` command above with its path. These timings describe the two runners and include installing the pinned toolchain.
+
+> Note (2026-12-04): the gas figures on this page were measured on the hook before the escrowed-floor change (commit 327616b). Token amounts are unchanged on the current hook at `floorBps = 0`; gas is lower on every successful path. See the top-level README for current figures.
