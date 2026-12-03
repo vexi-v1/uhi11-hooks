@@ -32,6 +32,8 @@ At Ethereum block 26,037,056 (01:59:11 UTC) the morning branch used actual ordin
 
 Each LP deposited 0.999999999999999833 WETH for 2,190,443,555,907,348 liquidity at ticks 196420–196910. Both were entirely in QUOTE at the cap. The writer redeemed **2,814.550608 USDC** and the ordinary LP withdrew **2,881.322013 USDC**, with identical wallet WETH before and after. The difference equals premium minus claim. The recorded withdrawals used 106,386 and 147,742 gas respectively. A cap-triggering swap on the private path accrued 1.440661 USDC in fees for each position. The historical quote-fee bounds are 0.058377–10.502214 USDC, with an additional 0–0.000614474831657353 WETH. The matched private path demonstrates the transfer between writer and holder. Historical absolute LP proceeds depend on the full swap path. [Historical writer bounds](../writer.json.gz)
 
+The ordinary pool held zero liquidity at the modeled exact tick pairs on the two budget-rescue dates. New funds or a change of range would be needed. At a 10-bp reserve, deposits of about 0.21 and 0.24 WETH could have funded the respective orders if the cap and closing spot executions had stayed the same. The latter leaves 0.002453 USDC before gas. [Existing positions and missing-claim shortfalls](supply/README.md) · [One-percentage-point sizing grid](SIZE.md).
+
 ## Reproduce
 
 From the repository root, verify the fixture and Safe EIP-712 signatures offline using Python and Foundry.

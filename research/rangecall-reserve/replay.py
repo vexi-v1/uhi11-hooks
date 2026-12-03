@@ -56,7 +56,7 @@ def offer_rows():
     return rows
 
 
-def priced(row, mark, reserves=RESERVES, ceilings=CEILINGS):
+def priced(row, mark, reserves=RESERVES, ceilings=CEILINGS, *, liquidity=None):
     day, height, _, utc, sqrt_string = mark
     midnight = (date.fromisoformat(day) - date(1970, 1, 1)).days * 86400
     assert row["date"] == day and 23 * 3600 + 59 * 60 <= utc - midnight < 86400
@@ -64,7 +64,8 @@ def priced(row, mark, reserves=RESERVES, ceilings=CEILINGS):
     spot = D(10**12) * Q96**2 / sqrt**2  # human USDC/WETH
     far_ideal, lower = bounds(row["far"])
     near_ideal, upper = bounds(row["near"])
-    liquidity = WETH * Q96 // (near_ideal - far_ideal)
+    if liquidity is None:
+        liquidity = WETH * Q96 // (near_ideal - far_ideal)
     sale_base = liquidity * (upper - lower) // Q96
 
     def strike(base):
