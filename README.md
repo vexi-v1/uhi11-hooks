@@ -89,6 +89,10 @@ verified four purchases and one rejected order. A spot limit one USDC atom too l
 whole batch and left the right in the Safe. Archive and download speeds affect the time.
 [Measured revision](https://github.com/vexi-v1/uhi11-hooks/tree/ea37a61b6b55ac1dcced9313a85fa85242b521f3) · [Matched receipts, limits and gas](research/rangecall-fork/SAFE.md) · [Presenter guide](docs/finalist-demo.md).
 
+For an existing Safe 1.4.1 holder, the read-only CLI can prepare both legs from a single block
+quote for review and signing. In the sample it saved 78,960 gas compared with sending the two
+legs separately. [Prepare an unsigned Safe transaction](tools/rangecall-holder/README.md) · [Quoted and executed amounts](research/rangecall-fork/SAFE-PREPARED.md).
+
 ### Offline alternative
 
 With the project built, `python3 demo/rangecall/run.py --present` mines a complete 100 BASE example

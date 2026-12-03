@@ -516,6 +516,11 @@ def verify(f, sample):
                 result["netUSDC"],
                 "raw USDC; owner and Safe signatures verified",
             )
+    if sample.get("kind") == "safe-prepared-routes":
+        assert set(sample["receipts"]) == set(sample["safeSignatures"]) == set(sample["outcomes"]) == {
+            "safe.twin.split", "safe.twin.cashSpot"
+        }
+        return
     if sample.get("kind") == "safe-entry-control":
         from safe_entry import verify_spot
         verify_spot(f, sample)

@@ -16,6 +16,27 @@ Drop `--human` for JSON. The series ID and fields ending in `Raw` are decimal st
 
 On Ethereum the tool uses the canonical PoolManager and V4Quoter. Elsewhere, pass the trusted official `--quoter` deployment for that network. It must report the same immutable PoolManager as the hook. The ordinary PoolKey always uses the hook's two sorted currencies and a zero hook address. Fee and spacing default to the series pool's values. Specify the fee and spacing of the independent ordinary pool you want to compare. Pass its expected bytes32 ID with `--spot-pool-id` to reject a mismatched pair, fee or spacing. The cash-only exercise can remove liquidity from the hooked pool, so its pre-exercise depth cannot price this second route. [Ethereum deployments](https://developers.uniswap.org/docs/protocols/v4/deployments)
 
+## Prepare a two-call Safe transaction
+
+A Safe that owns a live right can prepare the entire acquisition in one unsigned transaction. Supply its address as `--holder`. Use the actual live hook, lens, series, desired BASE amount, ordinary pool fee and tick spacing. Specify `--safe-route partialPlusSpot` to take the remaining deliverable BASE and buy the shortfall, or `--safe-route cashPlusSpot` to take the claim and buy the full amount.
+
+```sh
+python3 tools/rangecall-holder/compare.py --chain-id 1 --block latest \
+  --holder "$SAFE" --hook "$RANGECALL_HOOK" --lens "$EXERCISE_LENS" --series "$SERIES_ID" \
+  --base 0.75 --spot-fee "$FEE" --spot-spacing "$SPACING" --spot-pool-id "$ORDINARY_POOL_ID" \
+  --safe-route partialPlusSpot --deadline-seconds 120
+```
+
+The `safeBatch` object identifies the Safe, nonce, threshold, chain, pinned block and SafeTx digest. Its two `innerCalls` specify a zero-value CALL to the RangeCall hook followed by a zero-value CALL to the Universal Router. The first fixes minimum BASE delivery, minimum cash claim and maximum gross strike. The second fixes exact BASE output to this Safe and caps QUOTE input at the official Quoter's pinned quote. The outer `safeTransaction` has operation 1 (DELEGATECALL) to the verified MultiSendCallOnly. Both calls succeed together or the entire batch reverts. All `Raw` amounts are decimal strings in the displayed token's smallest units.
+
+Review the fields and unsigned payload in the owner's Safe signing workflow. The CLI only makes chain reads. It supplies no owner or relayer signature. The Safe transaction service and a relayer are outside this workflow. Run each alternative separately from the same block hash to compare its unsigned payload. They reference the same Safe nonce.
+
+- **Deployments and authorization.** Preparation supports the standard Safe 1.4.1 singleton/proxy, MultiSendCallOnly, Universal Router, Permit2, PoolManager and Quoter at the pinned Ethereum addresses and runtime hashes. Chain 31337 supports testing those same deployments on an Ethereum fork. The holder must own the right and the chosen independent ordinary pool must quote the exact shortfall. The tool reads the Safe's QUOTE allowance to the hook, its ERC-20 allowance to Permit2, and Permit2's amount and expiration for the router. Missing, inadequate or expired allowances suppress the unsigned transaction. It adds no approvals. Supply a trusted RangeCall hook and exercise lens, and standard ERC-20 assets. The swap direction is derived from the supplied pool's sorted currencies.
+- **Time and price.** The router deadline is measured from the pinned block timestamp. `lastValidTimestamp` is the earliest of that deadline, Permit2 expiry and the last second before the live series expires. Inspect it against the current chain time before signing. A later price, inventory, balance, allowance or Safe nonce can invalidate this exact quote. A historical quote retains its historical deadline.
+- **Simulation.** A successful `Safe.simulateAndRevert` confirms that both inner calls ran together in the Safe's context at that block. It omits owner signatures, Safe guards, relayer authorization and future inclusion. A known inner failure suppresses the batch. If a provider omits the structured revert bytes, `safeBatch.status` can be `prepared` with `simulation.status = unknown`. The data then remains available for inspection. Signing, guard checks and execution still take place in the actual Safe. The quoted amounts exclude buyer gas. [Safe simulation implementation](https://github.com/safe-global/safe-smart-account/blob/v1.4.1/contracts/common/StorageAccessible.sol)
+
+The signed fork check feeds the CLI output verbatim to an existing Safe signer. It compares the resulting raw transaction, amount and gas with the previously hand-constructed batch, and separately executes the two legs as two Safe transactions. With BASE as currency1 (WETH) and QUOTE as currency0 (USDC), the fork checks the public CLI, full Safe-context simulation and mined Safe receipts. For BASE as currency0, the new offline encoder check independently decodes the router command, both token addresses, direction, funding cap and exact delivery. The pre-existing local PoolManager/Quoter integration also executes the planner's separate legs in both orders. Only the WETH-as-currency1 order has a complete signed Safe batch in the published sample. [Measured comparison and rerun commands](../../research/rangecall-fork/SAFE-PREPARED.md) · [Encoder and allowance checks](check_safe.py)
+
 ## Read the decision
 
 | Output | What the tool checked |
@@ -43,7 +64,7 @@ At the demo price of 1.0404, a holder needing **800 BASE** can take **715.107539
 
 Inventory plus spot cost **813.079761 QUOTE**, compared with **829.120289 QUOTE** for cash plus spot. The difference was **16.040528 QUOTE** before gas. With only one BASE atom left in the range, the same comparison for a 100-BASE order favored taking cash by **two QUOTE atoms** in both orders.
 
-`exerciseBaseRaw` is all the first transaction delivers. `spotBaseRaw` still depends on a separate purchase. The tool supplies inventory-exercise calldata only when the full proposed route fits the wallet balance and the ordinary pool can quote the shortfall. The second transaction needs its own maximum input and router authorization. Even after a successful first transaction, the second can revert or become more expensive. The tool leaves that risk, wallet execution and buyer gas visible to the decision maker.
+`exerciseBaseRaw` is all the first transaction delivers. `spotBaseRaw` still depends on a separate purchase. The default comparison supplies inventory-exercise calldata only when the full proposed route fits the wallet balance and the ordinary pool can quote the shortfall. A separate second transaction needs its own maximum input and router authorization. Eligible Safe holders can request the atomic batch above. Even after a successful first transaction, the second can revert or become more expensive. The tool leaves that risk, wallet execution and buyer gas visible to the decision maker.
 
 ### When a swap has reached the cap
 

@@ -23,7 +23,9 @@ PREPARE = "prepareExerciseWithMinBase(address,uint256,uint128,uint128,uint16,byt
 
 
 class Reverted(RuntimeError):
-    pass
+    def __init__(self, message, data=None):
+        super().__init__(message)
+        self.data = data
 
 
 def address(text):
@@ -53,7 +55,7 @@ def rpc_transport(url):
         if "error" in reply:
             error = reply["error"]
             if error.get("code") == 3 or "revert" in str(error.get("message", "")).lower():
-                raise Reverted("Contract reverted at the pinned block")
+                raise Reverted("Contract reverted at the pinned block", error.get("data"))
             raise RuntimeError(
                 f"{method} failed (RPC code {error.get('code')}). Pinned reads require EIP-1898."
             )
@@ -444,6 +446,10 @@ def main():
     parser.add_argument(
         "--spot-spacing", type=int, help="ordinary pool tick spacing; default to the series pool spacing"
     )
+    parser.add_argument("--safe-route", choices=("partialPlusSpot", "cashPlusSpot"),
+                        help="prepare one unsigned standard Safe batch from this comparison")
+    parser.add_argument("--deadline-seconds", type=int, default=120,
+                        help="router deadline in seconds from the pinned block (default 120)")
     parser.add_argument("--human", action="store_true", help="print a wallet summary instead of JSON")
     options = parser.parse_args()
     if not options.rpc or not options.rpc.startswith(("https://", "http://")):
@@ -451,12 +457,18 @@ def main():
     try:
         rpc = rpc_transport(options.rpc)
         result = decision(rpc, options)
+        if options.safe_route:
+            from safe_prepare import prepare
+            result["safeBatch"] = prepare(rpc, result, options.safe_route, options.deadline_seconds)
         canonical = rpc("eth_getBlockByNumber", hex(result["block"]["number"]), False)
         if not canonical or canonical["hash"] != result["block"]["hash"]:
             raise ValueError("Observation block changed during comparison")
     except (RuntimeError, ValueError, subprocess.SubprocessError) as e:
         parser.exit(2, f"Read failed: {e}\n")
-    if options.human:
+    if options.human and options.safe_route:
+        from safe_prepare import present_safe
+        present_safe(result["safeBatch"])
+    elif options.human:
         present(result)
     else:
         # JavaScript wallets can parse these amounts as BigInt without losing token atoms.

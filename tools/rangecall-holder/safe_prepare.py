@@ -1,0 +1,192 @@
+"""Prepare an unsigned, exact-output, two-call batch for a standard Ethereum Safe 1.4.1."""
+import json
+import re
+
+from run import KEY, ZERO, calldata, cast, words
+
+SAFE = "0x41675c099f32341bf84bfc5382af534df5c7461a"
+MULTISEND = "0x9641d764fc13c8b624c04430c7356c1c7c8102e2"
+ROUTER = "0x66a9893cc07d91d95644aedd05d03f95e1dba8af"
+PERMIT2 = "0x000000000022d473030f116ddee9f6b43ac78ba3"
+MANAGER = "0x000000000004444c5dc75cb358380d2e3de08a90"
+QUOTER = "0x99bd42b2b22e531f283b7f8a86dff631eb16a9d1"
+PROXY_HASH = "0xd7d408ebcd99b2b70be43e20253d6d92a8ea8fab29bd3be7f55b10032331fb4c"
+# Verified Ethereum deployment runtime hashes. The same exact contracts support isolated Ethereum forks.
+RUNTIMES = {
+    SAFE: "0x1fe2df852ba3299d6534ef416eefa406e56ced995bca886ab7a553e6d0c5e1c4",
+    MULTISEND: "0xecd5bd14a08c5d2122379900b2f272bdf107a7e92423c10dd5fe3254386c9939",
+    ROUTER: "0x6a5f46971b50c6e1b7eef97902311444e479d734e4f80ad88367783cf373fe7f",
+    PERMIT2: "0xc67d1657868aa5146eaf24fb879fb1fdec3d2d493b3683a61c9c2f4fb2851131",
+    MANAGER: "0x785f1014552b7ce7d5fb7d0c970ca60edee94fd00425d7ca21609acac7ce1293",
+    QUOTER: "0x6ea0b89e6ad804a982d971baa5dfbeaad9ecc5ecd5f45371bb88180111eccc5b",
+}
+HASH_TX = "getTransactionHash(address,uint256,bytes,uint8,uint256,uint256,uint256,address,address,uint256)"
+
+
+def router_call(pool_key, zero_for_one, base, quote, quantity, maximum, deadline):
+    def abi(types, *args):
+        return cast("abi-encode", "x(" + types + ")", *args)
+
+    params = abi(f"({KEY},bool,uint128,uint128,bytes)",
+                 f"({pool_key},{str(zero_for_one).lower()},{quantity},{maximum},0x)")
+    settle = abi("address,uint256", quote, maximum)
+    take = abi("address,uint256", base, quantity)
+    # SWAP_EXACT_OUT_SINGLE, SETTLE_ALL from the Safe via Permit2, TAKE_ALL to the Safe.
+    plan = abi("bytes,bytes[]", "0x080c0f", f"[{params},{settle},{take}]")
+    return calldata("execute(bytes,bytes[],uint256)", "0x10", f"[{plan}]", deadline)
+
+
+def multisend(calls):
+    payload = ""
+    for call in calls:
+        body = bytes.fromhex(call["data"][2:])
+        payload += "00" + call["to"][2:] + "00" * 32 + f"{len(body):064x}" + body.hex()
+    return calldata("multiSend(bytes)", "0x" + payload)
+
+
+def simulate(rpc, holder, data, pin):
+    # Safe's simulateAndRevert returns [success, returndata length, raw returndata] via REVERT.
+    # MultiSendCallOnly.multiSend has no return value. Accept only its exact success envelope.
+    simulation = "simulateAndRevert(address,bytes)"
+    try:
+        rpc("eth_call", {"from": holder, "to": holder, "data": calldata(simulation, MULTISEND, data)}, pin)
+    except RuntimeError as exc:
+        raw = getattr(exc, "data", None)
+        if raw == "0x" + f"{1:064x}" + "00" * 32:
+            return dict(status="succeeded", scope="Both inner calls in Safe context at the pinned block. Owner signatures, guards, relayer and future inclusion are outside this simulation.")
+        if isinstance(raw, str) and re.fullmatch(r"0x(?:[0-9a-fA-F]{2}){64,}", raw):
+            result = bytes.fromhex(raw[2:])
+            if int.from_bytes(result[:32], "big") == 0 and int.from_bytes(result[32:64], "big") == len(result) - 64:
+                return dict(status="reverted", reason="The two-call Safe delegatecall reverted at the pinned block.")
+    return dict(status="unknown", reason="The RPC did not return the expected Safe simulation envelope.")
+
+
+def authorizations(read, holder, quote, hook_allowance, hook_due, maximum, expiry, deadline, now):
+    info = dict(hookDueRaw=str(hook_due), hookAllowanceRaw=str(hook_allowance), routerMaximumQuoteRaw=str(maximum))
+    try:
+        erc20 = read(quote, "allowance(address,address)", holder, PERMIT2)
+        permit = read(PERMIT2, "allowance(address,address,address)", holder, quote, ROUTER)
+        if len(erc20) != 1 or len(permit) != 3 or permit[0] >= 2**160 or max(permit[1:]) >= 2**48:
+            raise ValueError("Malformed allowance record")
+    except (RuntimeError, ValueError):
+        return info, "Could not verify ERC-20 and Permit2 allowances at the pinned block."
+    info.update(erc20ToPermit2Raw=str(erc20[0]), permit2ToRouterRaw=str(permit[0]),
+                permit2Expiry=permit[1], permit2Nonce=str(permit[2]))
+    if min(erc20[0], permit[0]) < maximum or hook_allowance < hook_due:
+        return info, "At least one existing allowance is below its leg's maximum payment."
+    if min(deadline, permit[1], expiry - 1) <= now:
+        return info, "The series, router deadline or Permit2 approval leaves no later valid timestamp."
+    return info, None
+
+
+def prepare(rpc, decision, route_name, ttl_seconds=120):
+    if route_name not in ("partialPlusSpot", "cashPlusSpot"):
+        raise ValueError("Choose partialPlusSpot or cashPlusSpot")
+    if not 0 < ttl_seconds <= 2**48 - 1:
+        raise ValueError("The deadline offset must be a positive uint48 in seconds")
+    block = decision["block"]
+    holder = decision["holder"]
+    now = block["timestamp"]
+    deadline = now + ttl_seconds
+    pin = dict(blockHash=block["hash"], requireCanonical=True)
+    out = dict(status="unavailable", route=route_name, chainId=decision["chainId"], block=block,
+               safe=holder, hook=decision["hook"], lens=decision["lens"], series=str(decision["series"]),
+               deadline=deadline, exactRequestedBaseRaw=str(decision["requestedBaseRaw"]),
+               baseToken=decision["baseToken"], quoteToken=decision["quoteToken"],
+               baseDecimals=decision["baseDecimals"], quoteDecimals=decision["quoteDecimals"])
+
+    def unavailable(reason):
+        return dict(out, reason=reason)
+
+    def read(to, signature, *args):
+        return words(rpc("eth_call", {"from": holder, "to": to, "data": calldata(signature, *args)}, pin))
+
+    def uint(to, signature, *args):
+        result = read(to, signature, *args)
+        if len(result) != 1:
+            raise ValueError(f"Unexpected response to {signature}")
+        return result[0]
+
+    if decision["chainId"] not in (1, 31337) or decision["poolManager"] != MANAGER or decision["spot"]["quoter"] != QUOTER:
+        return unavailable("Requires the supported Ethereum deployments on Ethereum or a chain-31337 fork.")
+    if decision["phase"] != "Live" or decision["holderRight"] != 1:
+        return unavailable("The Safe must own one right in a live series.")
+    route = decision.get(route_name, {})
+    if route.get("status") != "conditional":
+        return unavailable(route.get("reason", "This two-leg route was unavailable in the pinned comparison."))
+    if route["spotInputRaw"] >= 2**128:
+        return unavailable("The ordinary spot quote exceeds the router's uint128 input limit.")
+    for addr, expected in [(holder, PROXY_HASH), *RUNTIMES.items()]:
+        code = rpc("eth_getCode", addr, pin)
+        if code == "0x" or cast("keccak", code) != expected:
+            return unavailable(f"Unsupported deployed runtime at {addr}.")
+    if uint(holder, "masterCopy()") != int(SAFE, 16) or uint(ROUTER, "poolManager()") != int(MANAGER, 16):
+        return unavailable("Safe singleton or Universal Router PoolManager differs from the supported deployment.")
+    owners = read(holder, "getOwners()")
+    threshold = uint(holder, "getThreshold()")
+    if len(owners) < 3 or owners[:2] != [32, len(owners)-2] or not 0 < threshold <= len(owners)-2:
+        return unavailable("The Safe has no supported owner threshold.")
+    nonce = uint(holder, "nonce()")
+    hook, base, quote = decision["hook"], decision["baseToken"], decision["quoteToken"]
+    receipt = read(hook, "receipt(uint256)", decision["series"])
+    if len(receipt) != 20:
+        return unavailable("Series expiry could not be read.")
+    expiry = receipt[4]
+    out.update(singleton=SAFE, threshold=threshold, safeNonce=str(nonce), seriesExpiry=expiry,
+               ordinaryPool=decision["spot"], router=ROUTER, permit2=PERMIT2, multiSendCallOnly=MULTISEND)
+    partial = route_name == "partialPlusSpot"
+    first = route["exerciseTransaction" if partial else "cashTransaction"]
+    strike = route["grossStrikeRaw"] if partial else 0
+    claim = route["cashClaimRaw"]
+    shortfall = route["spotBaseRaw"] if partial else decision["requestedBaseRaw"]
+    base_from_hook = decision["requestedBaseRaw"] - shortfall
+    maximum = route["spotInputRaw"]
+    auth, reason = authorizations(read, holder, quote, decision["holderHookAllowanceRaw"],
+                                  max(0, strike - claim), maximum, expiry, deadline, now)
+    out["authorizations"] = auth
+    if reason:
+        return unavailable(reason)
+    out["lastValidTimestamp"] = min(deadline, auth["permit2Expiry"], expiry - 1)
+    out["holderQuoteBalanceRaw"] = str(decision["holderQuoteBalanceRaw"])
+    spot_data = router_call(decision["spot"]["poolKey"], decision["spot"]["zeroForOne"], base, quote,
+                            shortfall, maximum, deadline)
+    calls = [
+        dict(to=hook, value="0", operation=0, data=first["data"], action="guarded exercise",
+             baseRecipient=holder, minimumBaseRaw=str(base_from_hook), minimumClaimRaw=str(claim),
+             maximumGrossStrikeRaw=str(strike)),
+        dict(to=ROUTER, value="0", operation=0, data=spot_data, action="ordinary v4 exact output",
+             baseRecipient=holder, quotePayer=holder, exactBaseRaw=str(shortfall), maximumQuoteRaw=str(maximum)),
+    ]
+    data = multisend(calls)
+    simulation = simulate(rpc, holder, data, pin)
+    out["simulation"] = simulation
+    if simulation["status"] == "reverted":
+        return unavailable(simulation["reason"])
+    safe_tx = dict(to=MULTISEND, value="0", data=data, operation=1, safeTxGas="0", baseGas="0", gasPrice="0",
+                   gasToken=ZERO, refundReceiver=ZERO, nonce=str(nonce))
+    digest = uint(holder, HASH_TX, MULTISEND, 0, data, 1, 0, 0, 0, ZERO, ZERO, nonce)
+    return dict(out, status="prepared", innerCalls=calls, safeTransaction=safe_tx,
+                safeTransactionHash=f"0x{digest:064x}", netQuoteRaw=str(route["netQuoteRaw"]))
+
+
+def present_safe(plan):
+    block = plan["block"]
+    print(f"Unsigned Safe batch  {plan['status']}  |  {plan['route']}")
+    print(f"Chain {plan['chainId']}  |  block {block['number']}  {block['hash']}  |  timestamp {block['timestamp']}")
+    print(f"Holder {plan['safe']}")
+    if plan["status"] != "prepared":
+        print(plan["reason"])
+        return
+    print(f"BASE {plan['baseToken']}  |  QUOTE {plan['quoteToken']}")
+    print(f"Series expiry {plan['seriesExpiry']}  |  router deadline {plan['deadline']}  |  last valid second {plan['lastValidTimestamp']}")
+    auth = plan["authorizations"]
+    print(f"QUOTE allowances in raw units  |  hook {auth['hookAllowanceRaw']}  |  ERC-20 to Permit2 {auth['erc20ToPermit2Raw']}")
+    print(f"Permit2 to router {auth['permit2ToRouterRaw']} raw QUOTE  |  expires {auth['permit2Expiry']}")
+    exercise, spot = plan["innerCalls"]
+    print(f"1. CALL {exercise['to']}  |  minimum {exercise['minimumBaseRaw']} raw BASE to Safe")
+    print(f"   Minimum claim {exercise['minimumClaimRaw']}  |  maximum gross strike {exercise['maximumGrossStrikeRaw']} raw QUOTE")
+    print(f"2. CALL {spot['to']}  |  exact {spot['exactBaseRaw']} raw BASE to Safe  |  at most {spot['maximumQuoteRaw']} raw QUOTE")
+    sim = plan["simulation"]
+    print(f"Safe-context simulation {sim['status']}  |  {sim.get('scope', sim.get('reason'))}")
+    print(f"Review and authorize any execution in your Safe. Threshold {plan['threshold']}  |  SafeTx hash {plan['safeTransactionHash']}")
+    print(json.dumps(plan["safeTransaction"], indent=2))
