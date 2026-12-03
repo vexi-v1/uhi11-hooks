@@ -8,7 +8,7 @@ With the submodules initialized, Foundry and Solidity 0.8.26 installed, and Pyth
 python3 demo/rangecall/run.py --present
 ```
 
-Press Enter after the two quotes appear to sign and mine the guarded exercise. For unattended playback, run `python3 demo/rangecall/run.py`. For exact integers, signed transaction inputs, receipts, gas and ERC-20 balances, run `python3 demo/rangecall/run.py --json`. The runner builds offline and starts a private Anvil chain on localhost with disposable accounts and an IPC socket. Cached runs took about 1.7 seconds each, plus any time spent at the prompt.
+Press Enter after the quotes appear to mine the successful guarded exercise. The runner has already checked the failed fill on a separate local branch. For unattended playback, run `python3 demo/rangecall/run.py`. For exact integers, signed transaction inputs, receipts, gas and ERC-20 balances, run `python3 demo/rangecall/run.py --json`. The runner builds offline and starts a private Anvil chain on localhost with disposable accounts and an IPC socket. Cached runs took about 1.7 seconds each, plus any time spent at the prompt.
 
 ## The buyer's decision
 
@@ -24,7 +24,9 @@ Both Uniswap v4 pools start at the same price with the same 0.05% swap fee, iden
 | Total RangeCall cost, including premium | 103.277720844350157481 |
 | Spot minus RangeCall, before gas | **+0.833633102484215738** |
 
-The spot purchase moves the pool price as it fills the order. The pretrade midprice values 100 BASE at approximately 104.04 QUOTE. The receipt records the buyer's actual debit of 104.111353946834373219 QUOTE. The runner takes an EVM snapshot, mines the signed exact-output swap, checks the wallet and the v4 Swap event, and restores the exact parent block before mining the signed exercise. The alternative first transactions use the same buyer nonce, starting balances, execution timestamp, base fee and fixed 1 gwei local gas price. This also preserves the untouched plain range for the writer comparison.
+The complete buyer comparison starts before the auction with **0 BASE, 250 QUOTE and zero rights**. On the spot-only branch the wallet skips the bid, keeps all 250 QUOTE until purchase, then ends with **100 BASE, 145.888646053165626781 QUOTE and zero rights**. Buying and exercising the right ends with **100 BASE, 146.722279155649842519 QUOTE and zero rights**. This 0.833633102484215738 QUOTE difference comes directly from the two ending wallets. The spot-only purchase uses nonce 2. The successful exercise uses nonce 3 after the wallet spent nonce 2 on its bid. [No-bid transaction and wallet record](example-no-bid.json)
+
+The independent spot control for a wallet that already owns the right branches from the same pre-exercise block as physical delivery. Its first transaction uses the same nonce, starting balances, timestamp and base fee. The runner also checks the pre-bid and post-bid spot controls deliver the same 100 BASE on the hookless pool, at the same timestamp, price impact, fee and gas. At the initial pool mark 100 BASE is worth approximately 104.04 QUOTE. Both spot purchases debit 104.111353946834373219 QUOTE. Restoring the branches preserves the plain LP position for the writer comparison.
 
 | Buyer gas measured from receipts | RangeCall | Spot |
 | --- | ---: | ---: |

@@ -187,22 +187,60 @@ def exercise_demo(n, present=False):
     check(deposit == control_start[0] - balances(control)[0], "Initial base deposits diverged")
     check(lp_start[1] == balances(writer)[1] and control_start[1] == balances(control)[1], "Unexpected quote deposit")
 
-    n.timestamp = start + 1800 - 1
-    buyer_start = balances(holder)
-    bid = n.send(holder, hook, "bid(uint256,uint256,address)", 1, MAX, holder)
-    premium = buyer_start[1] - balances(holder)[1]
-
+    amount, minimum = 100 * UNIT, 100 * UNIT
     target = Q96 * 102 // 100
     swap_topic = cast("keccak", "Swap(bytes32,address,int128,int128,uint160,uint128,int24,uint24)")
+    spot_call = calldata(SWAP, twin, f"(false,{amount},{MAX_SQRT_PRICE_MINUS_ONE})", "(false,false)", "0x")
+
+    def swap_amounts(receipt):
+        log = next(e for e in receipt["logs"] if e["topics"][0] == swap_topic and e["address"].lower() == manager.lower())
+        return words(log["data"])
+
     def advance(pool):
         tx = n.send(trader, swaps, SWAP, pool, f"(false,{-10**26},{target})", "(false,false)", "0x")
-        log = next(e for e in tx["logs"] if e["topics"][0] == swap_topic and e["address"].lower() == manager.lower())
-        return tx["transactionHash"], words(log["data"])
+        return tx["transactionHash"], swap_amounts(tx)
+
+    def holder_right():
+        return words(n.call(holder, hook, "balanceOf(address,uint256)", holder, 1))[0]
+
+    # Branch before the auction decision. An empty block occupies the bid's time on the no-bid route.
+    pre_bid = n.rpc("eth_getBlockByNumber", "latest", False)
+    pre_bid_nonce = n.rpc("eth_getTransactionCount", holder, "latest")
+    buyer_start = balances(holder)
+    no_bid_snapshot = n.rpc("evm_snapshot")
+    n.timestamp = start + 1800
+    n.rpc("evm_setNextBlockTimestamp", n.timestamp)
+    n.rpc("evm_mine")
+    _, no_bid_hook_move = advance(key)
+    _, no_bid_plain_move = advance(twin)
+    no_bid_before = balances(holder)
+    no_bid_right_before = holder_right()
+    no_bid_tx = n.tx(holder, spot_call, swaps)
+    no_bid_signed = n.rpc("eth_getTransactionByHash", no_bid_tx["transactionHash"])
+    no_bid_block = n.rpc("eth_getBlockByHash", no_bid_tx["blockHash"], False)
+    no_bid_end = balances(holder)
+    no_bid_right_after = holder_right()
+    no_bid_paid = no_bid_before[1] - no_bid_end[1]
+    check(no_bid_before == buyer_start and no_bid_right_before == no_bid_right_after == 0,
+          "The spot-only buyer must retain the premium and hold no right")
+    check(no_bid_signed["from"].lower() == holder.lower() and no_bid_signed["to"].lower() == swaps.lower() and
+          no_bid_signed["nonce"] == pre_bid_nonce and no_bid_signed["input"] == spot_call,
+          "The skipped bid must leave the wallet's original nonce for its spot purchase")
+    check(no_bid_end[0] - no_bid_before[0] == amount and no_bid_paid > 0 and
+          swap_amounts(no_bid_tx)[:2] == [amount, 2**256 - no_bid_paid], "No-bid wallet and v4 swap disagree")
+    check(n.rpc("evm_revert", no_bid_snapshot) and
+          n.rpc("eth_getBlockByNumber", "latest", False)["hash"] == pre_bid["hash"] and
+          n.rpc("eth_getTransactionCount", holder, "latest") == pre_bid_nonce and balances(holder) == buyer_start,
+          "Could not restore the shared pre-bid portfolio")
+
+    n.timestamp = start + 1800 - 1
+    bid = n.send(holder, hook, "bid(uint256,uint256,address)", 1, MAX, holder)
+    premium = buyer_start[1] - balances(holder)[1]
     hooked_swap, spot = advance(key)
     plain_swap, plain_spot = advance(twin)
-    check(spot == plain_spot and spot[2] == target, "Swap paths, liquidity or final prices diverged")
+    check(spot == plain_spot == no_bid_hook_move == no_bid_plain_move and spot[2] == target,
+          "Swap paths, liquidity or final prices diverged between the purchased and skipped rights")
 
-    amount, minimum = 100 * UNIT, 100 * UNIT
     lens_result = n.call(holder, lens, "prepareExerciseWithMinBase(address,uint256,uint128,uint128,uint16,bytes)",
                          hook, 1, amount, minimum, 0, "0x")
     values = words(lens_result)
@@ -221,7 +259,6 @@ def exercise_demo(n, present=False):
     saved_timestamp = n.timestamp
     saved_nonces = {account: n.rpc("eth_getTransactionCount", account, "latest") for account in (holder, trader)}
     snapshot = n.rpc("evm_snapshot")
-    spot_call = calldata(SWAP, twin, f"(false,{amount},{MAX_SQRT_PRICE_MINUS_ONE})", "(false,false)", "0x")
     spot_tx = n.tx(holder, spot_call, swaps)
     spot_signed = n.rpc("eth_getTransactionByHash", spot_tx["transactionHash"])
     check(spot_signed["from"].lower() == holder.lower() and spot_signed["to"].lower() == swaps.lower() and
@@ -230,12 +267,14 @@ def exercise_demo(n, present=False):
     spot_after = balances(holder)
     spot_cost = before[1] - spot_after[1]
     check(spot_after[0] - before[0] == amount and spot_cost > 0, "Spot did not deliver exactly the requested base")
-    spot_log = next(e for e in spot_tx["logs"] if e["topics"][0] == swap_topic and e["address"].lower() == manager.lower())
-    swap_amounts = words(spot_log["data"])
-    check(swap_amounts[0] == amount and swap_amounts[1] == 2**256 - spot_cost, "Spot event and wallet differ")
-    check(swap_amounts[2] > target and swap_amounts[5] == 500, "Expected the matched spot price impact and fee")
+    spot_delta = swap_amounts(spot_tx)
+    check(spot_delta[0] == amount and spot_delta[1] == 2**256 - spot_cost, "Spot event and wallet differ")
+    check(spot_delta[2] > target and spot_delta[5] == 500, "Expected the matched spot price impact and fee")
     spot_block = n.rpc("eth_getBlockByHash", spot_tx["blockHash"], False)
     check(spot_block["parentHash"] == parent["hash"], "Incorrect spot comparison parent")
+    check(no_bid_block["timestamp"] == spot_block["timestamp"] and swap_amounts(no_bid_tx) == spot_delta and
+          no_bid_paid == spot_cost and no_bid_tx["gasUsed"] == spot_tx["gasUsed"],
+          "The true no-bid purchase must match the spot control's execution time, amounts and gas")
     def restore_parent(branch):
         check(n.rpc("evm_revert", branch), "Could not restore comparison branch")
         n.timestamp = saved_timestamp
@@ -319,7 +358,7 @@ def exercise_demo(n, present=False):
         print(f"Auction paid: {Decimal(premium)/UNIT:.6f} QUOTE. Pool price: {price:.4f} QUOTE/BASE.", flush=True)
         print(f"Spot bought 100 BASE for {Decimal(spot_cost)/UNIT:.6f} QUOTE on the comparison branch.", flush=True)
         print(f"Guarded exercise will buy 100 BASE for {Decimal(values[2]-values[1])/UNIT:.6f} QUOTE now.", flush=True)
-        input("Press Enter to sign and mine the guarded exercise on the local chain. ")
+        input("Press Enter to mine the successful guarded exercise on the restored branch. ")
     exercise = n.tx(holder, call, hook)
     signed = n.rpc("eth_getTransactionByHash", exercise["transactionHash"])
     check(signed["from"].lower() == holder.lower() and signed["to"].lower() == hook.lower() and
@@ -351,7 +390,13 @@ def exercise_demo(n, present=False):
 
     range_cost = premium + strike - claim
     check(range_cost == buyer_start[1] - after[1], "Premium-inclusive RangeCall cost does not match wallet")
-    edge = spot_cost - range_cost
+    edge = no_bid_paid - range_cost
+    check(holder_right() == 0 and after[0] == no_bid_end[0] and after[1] - no_bid_end[1] == edge,
+          "The two full buyer portfolios must finish with equal base and no right")
+    no_bid_control = dict(commonPreBidBlockHash=pre_bid["hash"], buyerNonceBeforeBid=int(pre_bid_nonce, 16),
+                          executionTimestamp=int(no_bid_block["timestamp"], 16), walletBefore=no_bid_before,
+                          walletAfter=no_bid_end, rightBefore=no_bid_right_before, rightAfter=no_bid_right_after,
+                          quotePaid=no_bid_paid, spotReceipt=no_bid_tx, spotSignedTransaction=no_bid_signed)
     holder_option_cost = before[1] - holder_end[1]
     physical_saving = holder_option_cost - (strike - claim)
     check(physical_saving == spot_cost - strike, "Existing-holder comparison did not preserve the same cash claim")
@@ -362,7 +407,7 @@ def exercise_demo(n, present=False):
                           gasUsedCashOnly=int(cash_only["gasUsed"], 16), gasUsedSpot=int(holder_spot["gasUsed"], 16))
     gas = {name: int(receipt["gasUsed"], 16) for name, receipt in (
         ("approveHook", hook_approval), ("bid", bid), ("exercise", exercise),
-        ("approveSpotRouter", spot_approval), ("spotSwap", spot_tx))}
+        ("approveSpotRouter", spot_approval), ("spotSwap", no_bid_tx))}
     route_gas = gas["bid"] + gas["exercise"]
     gas_deltas = {
         "allowancesAlreadySet": route_gas - gas["spotSwap"],
@@ -382,11 +427,11 @@ def exercise_demo(n, present=False):
                       spotBlockHash=spot_tx["blockHash"], exerciseBlockHash=exercise["blockHash"],
                       baseBoughtOnBothRoutes=amount, spotQuotePaid=spot_cost, premiumIncludedRangeQuotePaid=range_cost,
                       extraSpotQuoteBeforeGas=edge, spotWalletBefore=before, spotWalletAfter=spot_after,
-                      preTradeSqrtPriceX96=target, spotPostSwapSqrtPriceX96=swap_amounts[2], poolFeePips=swap_amounts[5],
+                      preTradeSqrtPriceX96=target, spotPostSwapSqrtPriceX96=spot_delta[2], poolFeePips=spot_delta[5],
                       markValueAtPreTradePriceRoundedDown=amount * target**2 // Q96**2,
                       spotReceipt=spot_tx, spotSignedTransaction=spot_signed, bidReceipt=bid,
                       approvalReceipts={"hook": hook_approval, "spotRouter": spot_approval},
-                      existingHolderComparison=holder_control,
+                      noBidControl=no_bid_control, existingHolderComparison=holder_control,
                       gasUsed=gas, additionalRangeGas=gas_deltas, breakEven=thresholds,
                       spotMinusRangeQuoteAt1GweiAnd3000QuotePerNative=illustrative_difference)
     return dict(chainId=31337, buyerComparison=comparison, staleFillControl=stale_control, tokenDecimals=18, baseToken=base, quoteToken=quote,
@@ -420,6 +465,8 @@ def show(r):
     g = c["gasUsed"]
     print(f"Buyer cost for the same 100 base: spot {units(c['spotQuotePaid'])} quote incl. fee and impact; "
           f"RangeCall {units(c['premiumIncludedRangeQuotePaid'])} quote incl. the earlier premium.")
+    skipped = c["noBidControl"]
+    print(f"Skipped auction wallet ends with {pair(skipped['walletAfter'])} and zero rights.")
     print(f"Spot minus RangeCall before gas: {units(c['extraSpotQuoteBeforeGas'])} quote.")
     print(f"Measured gas: bid {g['bid']:,} + exercise {g['exercise']:,}; spot swap {g['spotSwap']:,}. "
           f"First approval: hook {g['approveHook']:,}, spot router {g['approveSpotRouter']:,}.")
@@ -452,7 +499,7 @@ def show(r):
 def main():
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument("--json", action="store_true", help="print receipts, balances and transaction IDs in raw units")
-    args.add_argument("--present", action="store_true", help="wait for Enter immediately before signing the local exercise")
+    args.add_argument("--present", action="store_true", help="wait for Enter before mining the successful local exercise")
     options = args.parse_args()
     if options.present and options.json:
         args.error("--present is interactive; use --json separately for machine-readable output")
