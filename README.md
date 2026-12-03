@@ -40,13 +40,13 @@ mechanisms that failed, and what RangeCall does and does not claim.
 
 | Hook | Tests | Hook permissions | Runtime size |
 | --- | ---: | --- | ---: |
-| RangeCall | 312 passing | `beforeInitialize`, `afterSwap` (0x2040) | 24,495 B |
+| RangeCall | 328 passing | `beforeInitialize`, `afterSwap` (0x2040) | 24,495 B |
 | FloorRange | 240 passing | `beforeInitialize`, `afterSwap` (0x2040) | 23,469 B |
 
 Both run against the real `PoolManager`, in both token orders, with a static fee, no return-delta permission,
 no owner and no price oracle.
 
-The full suite has 561 tests, including three shared fixture tests and six V4Quoter integration tests.
+The full suite has 577 tests, including three shared fixture tests and six V4Quoter integration tests.
 The latter compare exact-input and exact-output quotes to executed swaps in both directions and token
 orders. They also exercise the swap that closes a RangeCall series at its cap.
 
@@ -114,6 +114,9 @@ python3 scripts/compare_scenarios.py --downside-weight 0.05
 
 RangeCall buyers can [find the first affordable auction second](docs/rangecall/BID-WINDOW.md) for a
 signed maximum premium. The read-only tool uses a pinned fork and the actual hook quote.
+Before committing inventory, an LP can compare its own premium for keeping or adding liquidity. The
+planner shows how late a bid can arrive and still meet the LP's minimum. An unsold lot pays zero.
+[Writer planner and two executed LP claims](docs/rangecall/WRITER-WINDOW.md).
 They can also [check how much base a lot could deliver at a chosen price](docs/rangecall/CAPACITY.md)
 and see the exact price boundary for their minimum order before bidding.
 RangeCall holders can [preview exercise and prepare a transaction](docs/rangecall/RESULT.md#preparing-an-exercise-from-a-wallet).

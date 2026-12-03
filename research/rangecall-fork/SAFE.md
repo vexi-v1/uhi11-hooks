@@ -23,6 +23,18 @@ if the ordinary buyer planned to purchase at close. A fully funded buyer with a 
 saved 50.829415 USDC before gas by buying all 0.75 WETH at entry.
 [No-bid Safe and ordinary LP transactions](joint/README.md) · [Buy early or reserve inventory](SAFE-ENTRY.md).
 
+### Where the writer's 1,810.333464 USDC came from
+
+The bid receipt contains no PoolManager liquidity change. At exercise the hook removed the same
+1,756,134,539,890,967 liquidity units at ticks 200840–201330 as the ordinary LP control. Using
+the exercise event's square-root price, the core withdrawal formula gives 0.683634796190046459
+WETH and 575.854788 USDC of principal. The ordinary LP received that principal plus **0.288071
+USDC in swap fees**. The covered LP received 575.854788 in sale proceeds, less the holder's
+4.408968 cash claim, plus 1,234.839488 in strike payments, 3.760085 in premium and the same
+**0.288071 USDC** of swap fees. Its remaining WETH went to the holder. The offline verifier
+checks this decomposition against both signed withdrawals and the holder's exercise receipt.
+[Focal and ordinary-pool receipts](safe-example.json).
+
 ## Reproduce
 
 From a checkout with Foundry and recursive submodules, run the commands below. The live run took 28.75 seconds after compilation using cached fork reads; an uncached archive may take longer. The verifier uses a fresh, non-forked loopback Anvil for the EVM signature-recovery precompile. It checks outer signed envelopes, EIP-712 owner signatures, Safe success events, the mint/burn, swap receipts and underlying token transfers. Signatures and exact gas can vary with fresh local addresses.

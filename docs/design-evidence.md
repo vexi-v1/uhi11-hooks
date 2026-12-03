@@ -79,6 +79,15 @@ gains the corresponding **11.249887**, after the premium. At the cap the range i
 swap. Run the [scenario](rangecall/RESULT.md#scenario-table-z1) to see the buyer's balance, the seller's
 balance and the comparison position on each path. Liquidity, strikes and premium are fixture inputs.
 
+An LP deciding whether to add inventory previously saw only the whole-lot ask. The writer planner
+now simulates an optional deposit from the LP's funded wallet and shows its personal premium at
+each end of the auction. One LP with a 3 QUOTE minimum could receive at most 2.414122 on its
+existing shares. It added 167.722259 BASE, and an opening bid paid it 3.783004 QUOTE. A bid after
+the 993rd second would pay less than 3 QUOTE. The wallet's threshold informs deposit or withdrawal
+while those actions are open. The auction can still clear below it. The finalist's original
+one-writer lot offered at most 14.450284 USDC, below both retrospective ordinary-LP break-evens.
+[Wallet funding, signed claims in both token orders and finalist replay](rangecall/WRITER-WINDOW.md).
+
 The operational questions are how much base is still deliverable, how much quote the holder needs,
 and which amounts should cause the exercise to revert if state changes before inclusion.
 The [holder quote](../src/rangecall/RangeCallExerciseLens.sol) and its [execution tests](../test/rangecall/RangeCallExerciseLens.t.sol)

@@ -559,3 +559,45 @@ def verify(f, sample):
         tx = sample["receipts"][name]
         values = [token_net(tx["receipt"], token, tx["signer"]) for token in (f.WETH, f.USDC)]
         assert values == sample["plainWriterControl"]["proceeds"]
+    verify_writer_fees(f, sample)
+
+
+def verify_writer_fees(f, sample):
+    """Reconcile the two LPs' fee income from the finalist's signed exercise and withdrawals."""
+    d = f.demo
+    receipts = sample["receipts"]
+    modify = d.cast("keccak", "ModifyLiquidity(bytes32,address,int24,int24,int256,bytes32)")
+    exercised = d.cast("keccak", "Exercised(uint256,address,uint256,uint256,uint256,uint160)")
+
+    def logs(label, contract, topic):
+        return [event for event in receipts[label]["receipt"]["logs"]
+                if event["address"].lower() == contract.lower() and event["topics"][0] == topic]
+
+    assert not logs("safe.bid", f.MANAGER, modify)
+    (covered,) = logs("safe.twin.split", f.MANAGER, modify)
+    (plain,) = logs("plain.sameMarkWithdrawal", f.MANAGER, modify)
+    assert plain["topics"][1] == sample["initial"]["pools"]["twin"]["poolId"]
+    assert covered["topics"][1] != plain["topics"][1]
+    assert int(covered["topics"][2], 16) == int(sample["hook"], 16)
+    assert int(plain["topics"][2], 16) == int(receipts["plain.sameMarkWithdrawal"]["receipt"]["to"], 16)
+    lo, hi, raw_delta, series = d.words(covered["data"])
+    assert series == 1 and d.words(plain["data"]) == [lo, hi, raw_delta, 0]
+    assert (lo, hi) == (200840, 201330) and raw_delta >= 2**255
+    liquidity = 2**256 - raw_delta
+
+    (exercise,) = logs("safe.twin.split", sample["hook"], exercised)
+    assert [int(topic, 16) for topic in exercise["topics"][1:]] == [series, int(sample["safe"], 16)]
+    bought, strike, claim, price = d.words(exercise["data"])
+    lower, upper = f.sqrt_even_tick(lo), f.sqrt_even_tick(hi)
+    assert lower < price < upper and price == sample["initial"]["pools"]["twin"]["slot0"][0]
+    assert sample["reference"]["bid"]["slot0"][0] >= upper
+    # WETH is currency1. Core rounds both principal amounts down when removing liquidity.
+    base = liquidity * (price - lower) // d.Q96
+    quote = liquidity * d.Q96 * (upper - price) // upper // price
+    assert bought == base and quote >= claim
+    plain_base, plain_quote = sample["plainWriterControl"]["proceeds"]
+    writer_base, writer_quote = sample["outcomes"]["safe.twin.split"]["writer"]["redeemable"]
+    plain_fees = (plain_base - base, plain_quote - quote)
+    writer_fees = (writer_base, writer_quote - (quote - claim + strike + sample["premiumUSDC"]))
+    assert plain_fees == writer_fees and plain_fees[0] == 0 and plain_fees[1] > 0
+    print(f"Writer and ordinary LP each received {Decimal(plain_fees[1]).scaleb(-6):f} USDC in swap fees.")

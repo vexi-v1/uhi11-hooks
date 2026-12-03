@@ -2,6 +2,8 @@
 
 Give the planner a maximum total premium in raw quote-token units. It returns the first auction second at or below that price, the first affordable second still ahead of the observed block and the exact calldata for `bid(id,maxPrice,recipient)`. It also shows the additional discount available at the last admissible second if the right survives that long. The script runs on a local fork and needs neither funds nor a wallet key. [Planner](../../script/RangeCallBidWindow.s.sol)
 
+LPs can compare their own rounded claim before and after a funded hypothetical deposit. [Writer premium window](WRITER-WINDOW.md)
+
 ## Run
 
 Use an RPC endpoint that serves the pinned block's state and the series-opening block's logs. Set `OPENING_BLOCK` to the block containing the hook's `SeriesOpened` event and `OBSERVATION_BLOCK` to the block whose pool and lot state you want to evaluate. Supply the intended hook, series id and nonzero rights recipient. For an 18-decimal quote token, a four-token premium limit is `4000000000000000000`.
