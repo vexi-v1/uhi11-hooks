@@ -220,6 +220,21 @@ The 2026 late-bid sample also lost 16.33 bp. The demo proves a specific existing
 choice. An ex-ante buyer also needs an affordable ask for the quantity it expects to use.
 [Fixed-quantity procurement and plain LP reconciliation](../research/requested-quantity/README.md).
 
+A buyer with a known requirement and cash available can buy immediately. In the signed demo, buying
+100 BASE at the bid time cost **100.070039 QUOTE**, compared with **103.277721** for the complete
+RangeCall route and **104.111354** for buying spot after the rally. The early buyer committed
+93.958957 more quote upfront than the option premium and took the full price risk. The unresolved
+customer question is how much a buyer would pay to defer that decision when its future need is uncertain.
+[Three executed procurement alternatives](../demo/rangecall/README.md#if-the-buyer-already-knows-it-will-need-100-base).
+
+Selling the right over a smaller part of the same total LP liquidity trades a lower premium for less
+available inventory. At the original close, rights over all, half and one-sixth of the range all
+delivered 100 BASE for 103.2777, 102.6489 and 102.2296 QUOTE including premium. At pool tick +600
+the half-size right still had **108.9246 BASE** available, while the one-sixth right held only
+**36.3082 BASE** and the original order reverted. Each split also added over 281,900 gas for the
+writer with existing allowances. The demo retains the full position. The seller can choose a size
+based on the buyer's required amount and price stress. [Nine executed sizing scenarios](../research/rangecall-sizing/README.md).
+
 On the exact Ethereum pool and dates used for the underwriting comparison, all 14 terms passed the
 market-price screen. The modeled buyer netted −38.60 bp per offered term at the midpoint and
 −9.00 bp at the last full minute. Two physical exercises and zero cap latches account for those
