@@ -134,6 +134,16 @@ quote swaps. A single guarded exercise shows the actual base delivered, the cash
 and the price the LP accepted for selling the right. The same-close withdrawal of a plain LP identifies
 the cost borne by the seller.
 
+**Use the 0.75 WETH Safe order for the final pitch.** The holder's need exceeds the remaining
+0.683635 WETH. One standard Safe batch exercises for that inventory and buys the shortfall.
+The same Safe also executes the cash-and-all-spot alternative on the same-depth ordinary twin.
+It saves 22.030079 USDC before gas on the exercise route, which uses 52,409 extra gas in the
+published example. The writer ends 19.777109 USDC behind a plain LP at the common mark. A
+one-atom tighter spot limit returns the entire batch to its pre-exercise token state. This
+decision makes the inventory constraint visible using WETH, USDC and standard deployed contracts.
+The 100 BASE demonstration remains reproducible with a local EVM and no archive endpoint.
+[Safe decision and signed controls](../research/rangecall-fork/SAFE.md) · [Offline 100 BASE demonstration](../demo/rangecall/README.md).
+
 FloorRange led after the first signed demos because its protected exit is easy to explain. The
 14-term replay changed our choice. In the sampled v4 pool the writer had positive expected gross
 income *in the sample at marginal size*. At 5% carrying cost, accounting for the observed starting

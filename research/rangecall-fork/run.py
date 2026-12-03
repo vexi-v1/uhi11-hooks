@@ -183,7 +183,7 @@ def sqrt_even_tick(tick):
     return (demo.Q96 * 10_001 ** (tick // 2) + denominator - 1) // denominator
 
 
-def run(n, row, safe_batch=False):
+def run(n, row, safe_batch=False, presenter=None):
     admin, writer, buyer, plain_lp = n.actors
     head = n.rpc("eth_getBlockByNumber", "latest", False)
     close_block = row["closeBlock"]
@@ -340,7 +340,7 @@ def run(n, row, safe_batch=False):
             after = wallet(plain_lp)
             return dict(before=before, after=after, proceeds=[a - b for a, b in zip(after, before)])
         markets = {"twin": plain, "historical": original}
-        return safe.decide(hook,lens,markets,quote,wallet,3*10**18//4,mark,anchors,premium,writer,plain_exit)
+        return safe.decide(hook,lens,markets,quote,wallet,3*10**18//4,mark,anchors,premium,writer,plain_exit,presenter=presenter)
 
     # Branch before the bid. Both alternatives begin with the same balance and two existing allowances.
     snapshot = n.rpc("evm_snapshot")
@@ -501,7 +501,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verify", type=Path, metavar="JSON", help="verify the captured signed envelopes offline with cast")
     parser.add_argument("--safe", action="store_true", help="compare two signed atomic Safe batches on the private fork")
+    parser.add_argument("--present", action="store_true", help="pause before authorizing the matched-pool Safe exercise")
+    parser.add_argument("--evidence", type=Path, metavar="JSON", help="save this run's full evidence in a new file")
     options = parser.parse_args()
+    if options.present and (not options.safe or options.verify):
+        parser.error("--present requires a live local --safe run")
+    if options.evidence and (options.verify or options.evidence.exists()):
+        parser.error("--evidence needs a new path for a live run")
     if options.verify:
         sample = json.loads(options.verify.read_text())
         if "safeSignatures" in sample:
@@ -514,8 +520,21 @@ def main():
     physical = next(day["call"]["119"] for day in data["daily"] if day["call"]["119"]["exactOutcome"] == "exercise")
     demo.check(physical["date"] == "2026-11-15" and physical["closeBlock"] == 26423850, "Holdout selection changed")
     subprocess.run(["forge", "build", "--quiet"], cwd=ROOT, env={**os.environ, "FOUNDRY_PROFILE": "default"}, check=True)
+    presenter = None
+    if options.present:
+        import safe_present as presenter
     with fork(physical["closeBlock"]) as node:
-        print(json.dumps(run(node, physical, options.safe), indent=2))
+        result = run(node, physical, options.safe, presenter)
+    if options.evidence:
+        with options.evidence.open("x") as output:
+            json.dump(result, output, indent=2)
+            output.write("\n")
+    if presenter is None:
+        print(json.dumps(result, indent=2))
+    else:
+        presenter.report(result)
+        if options.evidence:
+            print(f"Evidence       {options.evidence}")
 
 
 if __name__ == "__main__":

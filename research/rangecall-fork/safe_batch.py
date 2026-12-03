@@ -157,7 +157,7 @@ class SafeHolder:
         return d.calldata("execute(bytes,bytes[],uint256)", "0x10", f"[{plan}]", deadline)
 
     def decide(
-        self, hook, lens, markets, quote, wallet, quantity, mark, anchors, premium, writer, plain_exit
+        self, hook, lens, markets, quote, wallet, quantity, mark, anchors, premium, writer, plain_exit, presenter=None
     ):
         d, n = self.f.demo, self.n
         parent = n.rpc("eth_getBlockByNumber", "latest", False)["hash"]
@@ -222,6 +222,10 @@ class SafeHolder:
                 exercise = "0x" + raw[off + 32 : off + 32 + length].hex()
                 rem = quantity - buy
                 maximum, quoter_gas = quote(key, rem)
+                focal = presenter is not None and label == presenter.FOCAL
+                if focal:
+                    presenter.before_sign(initial, quantity, buy, rem, claim, strike, maximum,
+                                          int(n.rpc("eth_chainId"), 16), anchors["close"]["block"])
                 receipt = self.batch(
                     label, [(hook, exercise), (ROUTER, self.router(key, rem, maximum, parent_time + 120))]
                 )
@@ -277,6 +281,8 @@ class SafeHolder:
                     gasUsed=item["gasUsed"],
                 )
                 assert wallet(writer) == writer_before
+                if focal:
+                    presenter.after_mined(item, initial, after)
                 if route == "split":
                     redeemable = d.words(n.call(writer, hook, "redeem(uint256)", 1))
                     assert redeemable == [

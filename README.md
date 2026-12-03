@@ -5,10 +5,11 @@ right over a sell range that keeps serving swaps. The holder can buy the base st
 collect the cash claim on inventory already sold. If a swap reaches the cap, the hook locks in the
 cash settlement. Ordinary swap fees belong to the LP.
 
-**I own the right and need 100 BASE. Should I take delivery or take
-cash and buy on spot?** One signed local exercise delivers the 100 BASE. The buyer saves
-2.0913 QUOTE before gas against the cash-plus-spot route. The seller ends 0.7623 QUOTE behind an
-ordinary LP at the same closing price. [Run the demo](#finalist-demo) · [Inspect the signed receipt](demo/rangecall/example-receipt.json).
+**My Safe needs 0.75 WETH, and traders have already bought part of the LP’s range.** In one Safe
+transaction, the holder takes the remaining 0.683635 WETH and buys the last 0.066365 WETH in an
+ordinary v4 pool. It spends **22.030079 USDC less** than taking cash and buying all 0.75 WETH in
+that same pool, before gas. The writer finishes **19.777109 USDC behind** an equally funded
+ordinary LP at the same mark. [Run the demo](#finalist-demo) · [Inspect the signed local fork receipt](research/rangecall-fork/safe-example.json).
 
 FloorRange is the second prototype we evaluated under the cohort theme of Active Management and
 Curated Liquidity. The [selection evidence](docs/design-evidence.md#finalist-decision) covers both
@@ -45,50 +46,51 @@ orders. They also exercise the swap that closes a RangeCall series at its cap.
 
 ## Finalist demo
 
-A RangeCall buyer can purchase base still available in an LP's deposited v4 sell range. The holder signs one
-exercise with a 100-base minimum. The demo reconciles the gross strike, cash claim, wallet balances,
-writer redemption and an equally funded plain LP withdrawal against mined local receipts.
+The Safe already paid 3.760085 USDC for the right. Its decision now is how to obtain exactly
+0.75 WETH. The exercise and the ordinary swap clear in one transaction, with separate limits on
+physical delivery, the strike and the spot payment. The runner uses the Ethereum deployments of
+Safe, Uniswap v4, Universal Router, WETH, USDC and Permit2 on an isolated Anvil fork (chain 31337).
+The RangeCall, Safe, orders and receipts are local.
 
-With Git, Python 3 and Foundry installed, start from a fresh directory. The first build obtains
-the configured Solidity 0.8.26 compiler if needed. Subsequent runs build offline. Press Enter at
-the prompt to mine the successful physical exercise.
+From a fresh directory with Git, Python 3 and Foundry installed, run the following commands. The
+first build obtains Solidity 0.8.26 if needed. The fork reads a public Ethereum archive by default.
+Press Enter to authorize and mine the highlighted Safe transaction.
 
 ```sh
 git clone --depth 1 --branch codex/uhi11-exercise-and-swap-design \
   --recurse-submodules --shallow-submodules --jobs 4 https://github.com/vexi-v1/uhi11-hooks.git
 cd uhi11-hooks
 forge build
-python3 demo/rangecall/run.py --present
+python3 research/rangecall-fork/run.py --safe --present
 ```
 
-On an Apple Silicon Mac with Foundry 1.3.5, Python 3.14 and the configured compiler already installed,
-a fresh public checkout, all 19 nested dependencies, the first project build and the mined receipt took
-**81 seconds** with the presenter pressing Enter immediately. At the measured [finalist revision](https://github.com/vexi-v1/uhi11-hooks/tree/58cf22a3a39d5ad3da4a0a80e03dfc347655cb0f),
-cloning took 45.3 seconds, the first build 33.1 seconds and the demo 2.5 seconds. Network, compiler setup and presentation time vary.
-An [Ubuntu 24.04 GitHub Actions run](https://github.com/vexi-v1/uhi11-hooks/actions/runs/47058064940)
-also went from job setup to uploaded receipts in 114 seconds. That included checkout, Foundry setup,
-compilation, the full Foundry suite, both holder currency-order checks and both signed demos.
+| At the holder’s decision | WETH | USDC |
+| --- | ---: | ---: |
+| Safe before either route | 0 | 1,996.239915 |
+| After exercise and ordinary spot top-up | 0.75 | 643.999172 |
+| After claiming cash and buying all 0.75 on the matched ordinary pool | 0.75 | 621.969093 |
 
-The buyer receives 100 BASE for 97.1666 QUOTE in the highlighted transaction. With the 6.1111 QUOTE
-premium already paid, total cost is 103.2777. Buying the same 100 BASE in the control pool costs
-104.1114 including the swap fee and price impact. Gas can reverse this difference. At 3,000 QUOTE per native token, the measured break-even on the complete purchase is
-0.4565 gwei. A holder can also take the cash claim and buy on spot. The direct-wallet demo executes
-these steps in two transactions and spends 99.2580 QUOTE after the cash claim. A smart wallet can batch the steps.
+The exercise route used 52,409 extra gas in the published sample. At 1 gwei and 1,834.27 USDC/ETH,
+its saving was 21.933947 USDC after gas. The seller’s wallet stays still during exercise. A later
+redemption pays it 1,810.333464 USDC and zero WETH, including premium and fees. The ordinary LP
+received 0.683635 WETH and 576.142859 USDC. November 15 was the only physical exercise in the
+14-day historical sample. We chose the larger 0.75 WETH request to exercise the shortfall route.
 
-[Four-minute presentation guide](docs/finalist-demo.md) ·
-[RangeCall receipt and checks](demo/rangecall/README.md) ·
-[Compare physical delivery with cash plus ordinary spot for your wallet](tools/rangecall-holder/README.md) ·
-[FloorRange alternative and its signed exercise](demo/floorrange/README.md) ·
-[Why RangeCall leads](docs/design-evidence.md#finalist-decision).
+Two anonymous public clones on an Apple Silicon Mac with Foundry 1.3.5 and solc already installed
+took **113 and 129 seconds** from clone through build, signed replay and offline verification.
+The second run disabled Anvil’s RPC storage cache. Measurements cover the four successful branches
+at [revision 0dd1bea](https://github.com/vexi-v1/uhi11-hooks/tree/0dd1bea913d7a31f06dace15d8d86b5eb433a92b).
+The current runner also mines a rejected order. A spot limit one USDC atom too low rolls back the
+whole batch and leaves the right in the Safe. [Matched receipts, limits and gas](research/rangecall-fork/SAFE.md) · [Presenter guide](docs/finalist-demo.md).
 
-The [Ethereum state-fork replay](research/rangecall-fork/README.md) uses the deployed v4 PoolManager,
-WETH and USDC at block 26,423,850. On the sole physical exercise day in a 14-day window, buying
-0.08347133 WETH cost 150.124154 USDC including the right or 153.213527 in the matched ordinary pool,
-before gas. Both spot controls matched the official Quoter exactly. All replay transactions ran locally.
-On the same fork a standard Safe can [obtain exactly 0.75 WETH in one transaction](research/rangecall-fork/SAFE.md)
-when the range contains only 0.683635 WETH. The Safe exercises for that inventory and purchases
-the rest through Universal Router. On the matched ordinary pool it paid 22.030079 USDC less
-than its own single-transaction cash-plus-spot alternative, before gas.
+### Offline alternative
+
+With the project built, `python3 demo/rangecall/run.py --present` mines a complete 100 BASE example
+using two local v4 pools. Physical delivery saves the existing holder 2.091322 QUOTE before gas.
+This version took 81 seconds including a fresh checkout and build on the same Mac. The archived
+Safe signatures, receipts and token transfers can also be verified without an Ethereum archive.
+[100 BASE evidence](demo/rangecall/README.md) · [Local presenter guide](demo/rangecall/PRESENT.md) ·
+[Public Ubuntu run with the full test suite and both local demos](https://github.com/vexi-v1/uhi11-hooks/actions/runs/47058064940).
 
 ## Compare an LP's choices
 
