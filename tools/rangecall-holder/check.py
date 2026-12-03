@@ -208,7 +208,7 @@ def check_order(n, url, base0):
     def wallet():
         return [read(token, "balanceOf(address)", holder)[0] for token in (base, quote)]
 
-    def compare(amount=request, who=holder, block=None, spacing=10, expected_pool=None, liquidate=False, before_bid=False, entry_budget=None):
+    def compare(amount=request, who=holder, block=None, spacing=10, expected_pool=None, liquidate=False, before_bid=False, entry_budget=None, budget=None, minimum=None, decimal_budget=False):
         head = n.rpc("eth_getBlockByNumber", "latest", False)
         pinned = block or head
         # Historical comparisons revisit an exact hash. Fresh comparisons exercise numeric input.
@@ -236,7 +236,12 @@ def check_order(n, url, base0):
         args.extend(["--before-bid"] if before_bid else ["--lens", lens])
         if entry_budget is not None:
             args.extend(["--entry-budget-raw", str(entry_budget)])
-        args.extend(["--liquidate"] if liquidate else ["--base-raw", str(amount)])
+        if budget is not None:
+            args.extend(["--quote-budget" if decimal_budget else "--quote-budget-raw", str(budget)])
+            if minimum is not None:
+                args.extend(["--min-base-raw", str(minimum)])
+        else:
+            args.extend(["--liquidate"] if liquidate else ["--base-raw", str(amount)])
         if expected_pool is not None:
             args.extend(["--spot-pool-id", expected_pool])
             mismatch = subprocess.run(args, capture_output=True, text=True)
@@ -249,6 +254,8 @@ def check_order(n, url, base0):
         demo.check(result["series"] == "1", "Series id must survive JSON decoding without precision loss")
         for group in (
             result,
+            result.get("spotOnly", {}),
+            result.get("inventoryPlusSpot", {}),
             result.get("physical", {}),
             result.get("cashPlusSpot", {}),
             result.get("cashOnly", {}),
@@ -272,6 +279,38 @@ def check_order(n, url, base0):
             "CLI mutated the local chain or quoted a different block",
         )
         return result
+
+    def execute_budget(report, names):
+        before = wallet()
+        for name in names:
+            snap, timestamp = n.rpc("evm_snapshot"), n.timestamp
+            row = report[name]
+            assert row["status"] in ("simulated", "conditional", "hold")
+            q, strike, claim = (row[k] for k in ("exerciseBaseRaw", "grossStrikeRaw", "cashClaimRaw"))
+            if name != "spotOnly":
+                if report["phase"] == "KnockedOut":
+                    n.send(holder, hook, "claim(uint256)", 1)
+                else:
+                    n.send(holder, hook, holder_cli.EXERCISE, 1, q, q, claim, strike, "0x")
+            if row["spotInputRaw"]:
+                limit = demo.MAX_SQRT_PRICE_MINUS_ONE if base0 else 4295128740
+                n.send(
+                    holder,
+                    swaps,
+                    demo.SWAP,
+                    plain,
+                    f"({str(not base0).lower()},{-row['spotInputRaw']},{limit})",
+                    "(false,false)",
+                    "0x",
+                )
+            actual = wallet()
+            assert [actual[0] - before[0], before[1] - actual[1]] == [
+                row["baseReceivedRaw"],
+                report["closingBudgetRaw"],
+            ]
+            assert read(hook, "balanceOf(address,uint256)", holder, 1)[0] == int(name == "spotOnly")
+            assert n.rpc("evm_revert", snap)
+            n.timestamp = timestamp
 
     entry = compare(before_bid=True)
     bid = entry["bid"]
@@ -352,6 +391,9 @@ def check_order(n, url, base0):
     assert exit_at_bid["cashOnly"]["status"] == "unavailable"
     assert exit_at_bid["exerciseAndSell"]["status"] == "conditional"
     assert exit_at_bid["exerciseAndSell"]["netQuoteRaw"] > 0  # Closing now would consume QUOTE.
+    zero_cash_budget = compare(budget=800 * demo.UNIT)
+    assert zero_cash_budget["cashPlusSpot"]["status"] == "unavailable"
+    execute_budget(zero_cash_budget, ["spotOnly","inventoryPlusSpot"])
     zero_claim = compare(1_200 * demo.UNIT)
     demo.check(
         zero_claim["cashClaimRaw"] == 0
@@ -394,6 +436,55 @@ def check_order(n, url, base0):
         and cs["status"] == "conditional",
         "Wrong asset orientation, owner, amount or executable alternatives",
     )
+    # The normal CLI prices and consumes exactly the declared closing wallet amount.
+    claim, inventory, full_strike = read(hook, "quote(uint256)", 1)[1:4]
+    full_cost = full_strike - claim
+    budget_rows = []
+    for spend in (0, full_cost // 3, full_cost, full_cost + 100 * demo.UNIT):
+        fixed = compare(budget=spend)
+        assert fixed["seriesAuctionPremiumRaw"] == settled_premium
+        assert fixed["closingBudgetPlusSeriesPremiumRaw"] == spend + settled_premium
+        inv = fixed["inventoryPlusSpot"]
+        if spend < full_cost:
+            assert 0 < inv["exerciseBaseRaw"] < inventory
+            next_q = inv["exerciseBaseRaw"] + 1
+            next_strike = read(lens, holder_cli.PREPARE, hook, 1, next_q, next_q, 0, "0x")[2]
+            assert next_strike - claim > spend
+        else:
+            assert inv["exerciseBaseRaw"] == inventory
+        if spend == full_cost:
+            assert inv["spotInputRaw"] == inv["spotBaseRaw"] == 0
+        execute_budget(fixed, ["spotOnly", "cashPlusSpot", "inventoryPlusSpot"])
+        budget_rows.append([spend, inv["exerciseBaseRaw"], inv["spotInputRaw"], inv["baseReceivedRaw"]])
+    decimal = compare(budget="1.25", decimal_budget=True)
+    assert decimal["closingBudgetRaw"] == demo.UNIT * 5 // 4
+    boundary = compare(budget=full_cost, minimum=inventory)
+    assert boundary["inventoryPlusSpot"]["status"] == "simulated"
+    one_above = compare(budget=full_cost, minimum=inventory + 1)
+    assert one_above["inventoryPlusSpot"]["status"] == "below_minimum"
+    assert one_above["inventoryPlusSpot"]["baseReceivedRaw"] == inventory
+    assert one_above["inventoryPlusSpot"]["minimumSpotOutputRaw"] == 1
+    assert one_above["cashPlusSpot"]["minimumSpotOutputRaw"] == inventory + 1
+    missing_pool = compare(budget=full_cost, spacing=11)
+    assert missing_pool["inventoryPlusSpot"]["status"] == "simulated"
+    assert missing_pool["spotOnly"]["status"] == missing_pool["cashPlusSpot"]["status"] == "unavailable"
+    high = compare(budget=full_cost, minimum=fixed["comparison"]["mostBaseRaw"] + demo.UNIT * 100)
+    assert all(
+        high[k]["status"] == "below_minimum" for k in ("spotOnly", "cashPlusSpot", "inventoryPlusSpot")
+    )
+    assert high["comparison"]["status"] == "unavailable"
+    too_large = compare(budget=wallet()[1] + 1)
+    assert all(
+        too_large[k]["status"] == "unavailable" for k in ("spotOnly", "cashPlusSpot", "inventoryPlusSpot")
+    )
+    limited, timestamp = n.rpc("evm_snapshot"), n.timestamp
+    n.send(holder, quote, "approve(address,uint256)", hook, full_cost // 4)
+    limited_quote = compare(budget=full_cost)
+    assert 0 < limited_quote["inventoryPlusSpot"]["exerciseBaseRaw"] < inventory
+    assert limited_quote["inventoryPlusSpot"]["spotInputRaw"] >= full_cost - full_cost // 4
+    execute_budget(limited_quote, ["inventoryPlusSpot"])
+    assert n.rpc("evm_revert", limited)
+    n.timestamp=timestamp
     before = wallet()
     absent = compare(read(hook, "quote(uint256)", 1)[2] + 1)
     demo.check(
@@ -617,6 +708,9 @@ def check_order(n, url, base0):
         "A lapse was presented as a funded cap",
     )
     n.send(trader, hook, "close(uint256)", 1)
+    expired_budget = compare(budget=demo.UNIT)
+    assert expired_budget["spotOnly"]["status"] == "conditional" and not expired_budget["spotOnly"]["keepsUsableRight"]
+    assert all(expired_budget[k]["status"] == "unavailable" for k in ("inventoryPlusSpot","cashPlusSpot"))
     expired = compare()
     demo.check(
         expired["phase"] == "Expired"
@@ -632,6 +726,9 @@ def check_order(n, url, base0):
     beyond = demo.Q96 * 104 // 100 if base0 else demo.Q96 * 100 // 104
     move_both_pools(beyond)
     capped = compare()
+    cap_budget = compare(budget=demo.UNIT)
+    assert cap_budget["inventoryPlusSpot"]["status"]=="unavailable"
+    execute_budget(cap_budget,["cashPlusSpot","spotOnly"])
     cap_route = capped["cashPlusSpot"]
     cap_amount = read(hook, "receipt(uint256)", 1)[9]
     demo.check(
@@ -665,6 +762,9 @@ def check_order(n, url, base0):
     demo.check(
         compare()["cashPlusSpot"] == cap_route, "A funded cap payout changed when its original term ended"
     )
+    late_budget = compare(budget=demo.UNIT)
+    assert late_budget["cashPlusSpot"] == cap_budget["cashPlusSpot"]
+    execute_budget(late_budget, ["cashPlusSpot"])
     cap_exit = compare(liquidate=True, spacing=11)  # No ordinary market or remaining term is required.
     assert cap_exit["cashOnly"]["netQuoteRaw"] == -cap_amount and cap_exit["exerciseAndSell"]["status"] == "unavailable"
     assert cap_exit["cashOnly"]["cashTransaction"] == cap_route["cashTransaction"]
@@ -771,6 +871,7 @@ def check_order(n, url, base0):
     )
     return dict(
         baseIsCurrency0=base0,
+        fixedBudget=[dict(quoteBudgetRaw=row[0], exerciseBaseRaw=row[1], spotInputRaw=row[2], receivedBaseRaw=row[3]) for row in budget_rows],
         preBid=dict(ask=bid["premiumRaw"], nextBlockPremium=settled_premium, spotFull=entry["spotFull"], spotAtPremium=entry["spotAtPremium"]),
         requestedBaseRaw=request,
         physicalNetQuoteRaw=p["netQuoteRaw"],
@@ -808,7 +909,24 @@ def check_order(n, url, base0):
     )
 
 
+def check_signed_spot_boundary():
+    # The official Quoter casts exactAmount to int128 before negating it.
+    boundary = 1 << 127
+    wallet = dict(holderQuoteBalanceRaw=boundary, requestedBaseRaw=0, holderRight=0,
+                  phase="None", comparison={})
+    seen = []
+    def observe(amount):
+        seen.append(amount)
+        return 1
+    for value in (boundary - 1, boundary):
+        result = holder_cli.compare_budget(dict(wallet), [0] * 20, value, 0, observe,
+                                           holder_cli.unavailable("No right"))
+        assert result["spotOnly"]["status"] == ("conditional" if value < boundary else "unavailable")
+    assert seen == [boundary - 1]
+
+
 if __name__ == "__main__":
+    check_signed_spot_boundary()
     subprocess.run(
         ["forge", "build", "--quiet"], cwd=ROOT, env={**os.environ, "FOUNDRY_PROFILE": "default"}, check=True
     )

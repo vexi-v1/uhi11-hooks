@@ -1,6 +1,6 @@
-# How can a RangeCall holder receive the requested BASE?
+# How much BASE can a RangeCall holder buy?
 
-For an ordinary wallet that already owns a live right, compare the cost of receiving an **exact** quantity of BASE. Physical exercise delivers BASE and nets the cash claim against the strike. A cash-only route consumes the right with a cash-only exercise and uses an independent, ordinary Uniswap v4 pool to buy the same BASE. When part of the requested inventory remains, the tool also prices buying that inventory and filling the shortfall on ordinary v4. A positive `physicalSavingRaw` means physical delivery costs less QUOTE. A negative net cost means the holder receives QUOTE as well as BASE.
+A holder can compare the QUOTE cost of an exact BASE quantity or the BASE obtainable for a fixed QUOTE spend. Physical exercise delivers BASE and nets the cash claim against the strike. A cash-only route consumes the right with a cash-only exercise and uses an independent, ordinary Uniswap v4 pool to buy the same BASE. When part of the requested inventory remains, the tool also prices buying that inventory and filling the shortfall on ordinary v4. A positive `physicalSavingRaw` means physical delivery costs less QUOTE. A negative net cost means the holder receives QUOTE as well as BASE.
 
 ## Use a wallet and a block
 
@@ -15,6 +15,26 @@ python3 tools/rangecall-holder/compare.py \
 Drop `--human` for JSON. The series ID and fields ending in `Raw` are decimal strings so wallets can read every token atom exactly. Use `--base-raw` to specify the smallest token units directly. Token decimals are optional ERC-20 metadata. When missing, JSON reports `null` and the wallet summary labels the amount in raw token units. A decimal `--base` request requires BASE decimals. Pass the reported block hash to reproduce the exact observation. Every contract and bytecode read uses that hash with `requireCanonical: true`, and the tool rechecks the canonical block before returning. Use `--chain-id` to require an expected network. For a holder address with code, the output flags that its wallet's own authorization and execution path need separate verification.
 
 On Ethereum the tool uses the canonical PoolManager and V4Quoter. Elsewhere, pass the trusted official `--quoter` deployment for that network. It must report the same immutable PoolManager as the hook. The ordinary PoolKey always uses the hook's two sorted currencies and a zero hook address. Fee and spacing default to the series pool's values. Specify the fee and spacing of the independent ordinary pool you want to compare. Pass its expected bytes32 ID with `--spot-pool-id` to reject a mismatched pair, fee or spacing. The cash-only exercise can remove liquidity from the hooked pool, so its pre-exercise depth cannot price this second route. [Ethereum deployments](https://developers.uniswap.org/docs/protocols/v4/deployments)
+
+## Spend a fixed QUOTE amount at close
+
+For a sell-kind order, specify the **net QUOTE to spend now** and optionally the minimum total BASE to receive. The output compares three choices at the same pinned block and on the configured ordinary v4 pool.
+
+```sh
+python3 tools/rangecall-holder/compare.py --rpc "$UHI_READ_RPC" --chain-id 1 \
+  --holder "$HOLDER" --hook "$HOOK" --lens "$LENS" --series 1 \
+  --quote-budget 1400 --min-base 0.757276858299182323 --human
+```
+
+- **Ordinary spot** spends the budget and keeps any existing right.
+- **Cash plus spot** collects the live cash claim, or the funded cap claim even after expiry, then spends the budget plus that claim. A live zero claim cannot be collected on its own.
+- **Inventory first, then spot** buys the largest physical quantity affordable at the contractual strike under the wallet budget and its current hook allowance. It consumes the whole right even when buying just part of the lot. It spends the remaining QUOTE, including unused cash claim, on ordinary spot. An exact match to the net strike has no spot leg. Other allocations between the hook and the pool can give different results.
+
+`--quote-budget-raw` and `--min-base-raw` take token atoms. Decimal inputs require the respective token's decimals. All three alternatives target the same exact wallet debit. If the wallet lacks that much QUOTE the request is unavailable. A zero budget can use the claim. A spot leg remains conditional on router authorization and execution price. The minimum screens total BASE before gas. Each quoted route reports the outstanding minimum required from spot as `minimumSpotOutputRaw`. Use the existing exact-BASE or liquidation modes for the supported unsigned Safe batches.
+
+JSON reports each route's `netQuoteRaw`, `exerciseBaseRaw`, `spotInputRaw`, `spotBaseRaw` and `baseReceivedRaw`. A `below_minimum` result keeps the observed output visible and excludes that route from the comparison. `closingBudgetPlusSeriesPremiumRaw` adds the original series premium to the requested wallet spend. A transferee can have a different acquisition cost. Ordinary spot retains a right that might have future value.
+
+The independent Ethereum fork delivered **0.776262416891167732 WETH** when the holder had 1,400 USDC to spend at close and had paid the 3.760085 USDC premium earlier. Limiting the entire day to 1,400 USDC left 1,396.239915 at close and yielded **0.774206646672683047 WETH**. That example compared five external pools and its winning spot leg used v3. This CLI uses the specified ordinary v4 pool. [Signed fixed-budget fork outcomes](../../research/rangecall-fork/observed-order/SELL-BUDGET.md)
 
 ## Compare purchases before paying the auction premium
 

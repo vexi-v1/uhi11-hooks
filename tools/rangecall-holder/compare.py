@@ -64,15 +64,15 @@ def rpc_transport(url):
     return read
 
 
-def fixed_amount(text, decimals):
+def fixed_amount(text, decimals, token="BASE", raw_flag="--base-raw"):
     if decimals is None:
-        raise ValueError("BASE decimals are unavailable. Specify the exact quantity with --base-raw.")
+        raise ValueError(f"{token} decimals are unavailable. Specify the exact quantity with {raw_flag}.")
     if len(text) > 300 or not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", text):
         raise ValueError("Use a positive decimal amount without exponents")
     whole, _, fraction = text.partition(".")
     fraction = fraction.rstrip("0")
     if len(fraction) > decimals:
-        raise ValueError("Requested precision exceeds the base token decimals")
+        raise ValueError(f"Requested precision exceeds the {token} token decimals")
     return int(whole + fraction.ljust(decimals, "0"))
 
 
@@ -168,8 +168,16 @@ def decision(rpc, options):
         return result if result <= 255 else None
 
     base_decimals, quote_decimals = map(token_decimals, (base, quote))
+    budget = getattr(options, "quote_budget_raw", None)
+    if getattr(options, "quote_budget", None) is not None:
+        budget = fixed_amount(options.quote_budget, quote_decimals, "QUOTE", "--quote-budget-raw")
+    minimum = getattr(options, "min_base_raw", None)
+    if getattr(options, "min_base", None) is not None:
+        minimum = fixed_amount(options.min_base, base_decimals, "BASE", "--min-base-raw")
+    if budget is not None and (not 0 <= budget < 2**256 or not 0 <= (minimum or 0) < 2**256):
+        raise ValueError("Closing budget and minimum BASE must be nonnegative uint256 amounts")
     requested = 0
-    if not liquidate:
+    if not liquidate and budget is None:
         requested = options.base_raw if options.base_raw is not None else fixed_amount(options.base, base_decimals)
         if not 0 < requested < 2**128:
             raise ValueError("Base request must be a positive uint128 in raw units")
@@ -206,8 +214,22 @@ def decision(rpc, options):
         )
     if before_bid:
         return compare_entry(out, read, uint, getattr(options, "entry_budget_raw", None))
+    receipt = None
+    if budget is not None:
+        receipt = read(hook, "receipt(uint256)", options.series)
+        if len(receipt) != 20:
+            raise ValueError("Malformed RangeCall receipt")
+        out["holderQuoteBalanceRaw"] = uint(quote, "balanceOf(address)", holder)
+
+        def spot_input(spend):
+            amount, _ = read(quoter, f"quoteExactInputSingle(({KEY},bool,uint128,bytes))",
+                             f"({spot_key},{str(zero_for_one).lower()},{spend},0x)")
+            return amount
+
     if right != 1 or phase not in ("Live", "KnockedOut"):
         reason = "Wallet does not own this series right" if right != 1 else f"Series phase is {phase}"
+        if budget is not None:
+            return compare_budget(out, receipt, budget, minimum or 0, spot_input, unavailable(reason))
         if liquidate:
             return dict(out, cashOnly=unavailable(reason), exerciseAndSell=unavailable(reason))
         return dict(out, physical=unavailable(reason), cashPlusSpot=unavailable(reason))
@@ -215,13 +237,13 @@ def decision(rpc, options):
     capped = phase == "KnockedOut"
     if capped:
         # The live quote intentionally returns zero after closure. The receipt records the funded payout.
-        receipt = read(hook, "receipt(uint256)", options.series)
+        receipt = receipt or read(hook, "receipt(uint256)", options.series)
         if len(receipt) != 20 or receipt[0] != 4 or receipt[10] != 0:
             raise ValueError("Expected a closed range with an unpaid knock-out claim")
         claim, inventory = receipt[9], 0
     else:
         _, claim, inventory, _, _ = read(hook, "quote(uint256)", options.series)
-    quote_balance = uint(quote, "balanceOf(address)", holder)
+    quote_balance = out["holderQuoteBalanceRaw"] if budget is not None else uint(quote, "balanceOf(address)", holder)
     out.update(remainingBaseRaw=inventory, cashClaimRaw=claim, holderQuoteBalanceRaw=quote_balance)
     if not capped:
         allowance = uint(quote, "allowance(address,address)", holder, hook)
@@ -324,6 +346,8 @@ def decision(rpc, options):
                         cashClaimRaw=claim, grossStrikeRaw=0, netQuoteRaw=-claim)
 
     cash = cash_only()
+    if budget is not None:
+        return compare_budget(out, receipt, budget, minimum or 0, spot_input, cash, None if capped else simulate)
     if liquidate:
         out["cashOnly"] = cash
         sale = unavailable("No live physical inventory to sell")
@@ -409,6 +433,102 @@ def decision(rpc, options):
     return out
 
 
+def compare_budget(out, receipt, budget, minimum, quote_input, cash, simulate=None):
+    from tick_math import inventory_size
+
+    balance = out["holderQuoteBalanceRaw"]
+    out.pop("requestedBaseRaw")
+    out.update(
+        mode="quoteBudget",
+        closingBudgetRaw=budget,
+        minimumBaseRaw=minimum,
+        seriesAuctionPremiumRaw=receipt[8],
+        closingBudgetPlusSeriesPremiumRaw=budget + receipt[8],
+    )
+    phase, owns = out["phase"], out["holderRight"] == 1
+    keeps_right = owns and phase in ("Live", "KnockedOut")
+
+    def route(quantity, strike, claim, right_after):
+        spot_spend = budget + claim - strike
+        if spot_spend < 0:
+            raise ValueError("Exercise exceeds the closing budget")
+        if spot_spend >= 1 << 127:
+            return unavailable("Spot input exceeds the supported signed v4 delta")
+        spot_base = 0
+        if spot_spend:
+            try:
+                spot_base = quote_input(spot_spend)
+            except Reverted:
+                return unavailable("Ordinary pool could not quote the entire exact input")
+            if not 0 < spot_base < 1 << 127:
+                return unavailable("Ordinary pool could not return positive BASE within the signed v4 delta")
+        received = quantity + spot_base
+        if received < minimum:
+            status = "below_minimum"
+        elif spot_spend:
+            status = "conditional"
+        elif quantity or claim:
+            status = "simulated"
+        else:
+            status = "hold"
+        return dict(
+            status=status,
+            baseReceivedRaw=received,
+            netQuoteRaw=budget,
+            exerciseBaseRaw=quantity,
+            grossStrikeRaw=strike,
+            cashClaimRaw=claim,
+            spotInputRaw=spot_spend,
+            minimumSpotOutputRaw=max(0, minimum - quantity),
+            spotBaseRaw=spot_base,
+            keepsUsableRight=right_after,
+        )
+
+    if budget > balance:
+        reason = "Wallet QUOTE is below the requested net spend"
+        out.update(
+            spotOnly=unavailable(reason),
+            cashPlusSpot=unavailable(reason),
+            inventoryPlusSpot=unavailable(reason),
+        )
+        return out
+
+    out["spotOnly"] = route(0, 0, 0, keeps_right)
+    out["cashPlusSpot"] = cash if cash["status"] != "simulated" else route(0, 0, cash["cashClaimRaw"], False)
+    if not simulate:
+        out["inventoryPlusSpot"] = unavailable("No owned live physical inventory at this block")
+    else:
+        claim = out["cashClaimRaw"]
+        available = min(budget, out["holderHookAllowanceRaw"]) + claim
+        quantity = inventory_size(out["remainingBaseRaw"], available, receipt, not out["spot"]["zeroForOne"])
+        if not quantity:
+            out["inventoryPlusSpot"] = unavailable(
+                "No positive live inventory fits the present budget and hook allowance"
+            )
+        else:
+            try:
+                _, strike = simulate(quantity)
+            except Reverted as exc:
+                out["inventoryPlusSpot"] = unavailable(str(exc))
+            else:
+                if strike > available:
+                    raise ValueError("Rounded hook strike exceeds the authorized spend")
+                out["inventoryPlusSpot"] = route(quantity, strike, claim, False)
+    valid = {
+        k: out[k]["baseReceivedRaw"]
+        for k in ("spotOnly", "cashPlusSpot", "inventoryPlusSpot")
+        if out[k]["status"] in ("simulated", "conditional", "hold")
+    }
+    if valid:
+        largest = max(valid.values())
+        out["comparison"] = dict(
+            status="quoted_before_gas",
+            mostBaseRaw=largest,
+            mostBaseAmongCompared=[k for k, v in valid.items() if v == largest],
+        )
+    return out
+
+
 def compare_entry(out, read, uint, entry_budget=None):
     """Price the buyer’s choices from the same wallet, ordinary pool and block."""
     hook, buyer, series, target = out["hook"], out["holder"], out["series"], out["requestedBaseRaw"]
@@ -472,6 +592,23 @@ def compare_entry(out, read, uint, entry_budget=None):
 
 
 def present(result):
+    if result.get("mode") == "quoteBudget":
+        print(f"Block {result['block']['number']} ({result['block']['hash']})")
+        quote = lambda x: human_amount(x, result["quoteDecimals"], "QUOTE")
+        base = lambda x: human_amount(x, result["baseDecimals"], "BASE")
+        print(f"Closing wallet spend {quote(result['closingBudgetRaw'])}, minimum delivery {base(result['minimumBaseRaw'])}")
+        print(f"Original series auction premium {quote(result['seriesAuctionPremiumRaw'])}. A transferee can have a different cost basis.")
+        for name, label in (("spotOnly","Ordinary spot"),("cashPlusSpot","Claim and buy spot"),
+                            ("inventoryPlusSpot","Buy affordable inventory first, then spot")):
+            row = result[name]
+            if "baseReceivedRaw" in row:
+                print(f"{label}  {base(row['baseReceivedRaw'])} ({row['status']}, ordinary spot input {quote(row['spotInputRaw'])})")
+            else:
+                print(f"{label}  {row['reason']}")
+        if "mostBaseRaw" in result["comparison"]:
+            print("Largest immediate delivery among quoted routes " + base(result["comparison"]["mostBaseRaw"]))
+        print("Ordinary spot keeps any existing right. Spot legs require router authorization and inclusion at the quoted price.")
+        return
     print(f"Block {result['block']['number']}  {result['block']['hash']}  |  chain {result['chainId']}")
     print(f"Series {result['series']}  {result['phase']}  |  right balance {result['holderRight']}")
     print(
@@ -585,6 +722,11 @@ def main():
     parser.add_argument("--series", type=int, required=True)
     amt = parser.add_mutually_exclusive_group(required=True)
     amt.add_argument("--base-raw", type=int, help="exact amount in smallest token units")
+    amt.add_argument("--quote-budget-raw", type=int, help="fixed closing net QUOTE spend in token atoms")
+    amt.add_argument("--quote-budget", help="fixed closing net QUOTE spend in decimal token units")
+    limits = parser.add_mutually_exclusive_group()
+    limits.add_argument("--min-base-raw", type=int, help="minimum total BASE atoms for a fixed closing QUOTE spend")
+    limits.add_argument("--min-base", help="minimum total decimal BASE for a fixed closing QUOTE spend")
     amt.add_argument("--liquidate", action="store_true", help="compare exits retaining zero new BASE")
     amt.add_argument("--base", help="exact decimal BASE amount")
     parser.add_argument(
@@ -603,6 +745,11 @@ def main():
                         help="router deadline in seconds from the pinned block (default 120)")
     parser.add_argument("--human", action="store_true", help="print a wallet summary instead of JSON")
     options = parser.parse_args()
+    fixed_budget = options.quote_budget_raw is not None or options.quote_budget is not None
+    if fixed_budget and (options.before_bid or options.safe_route):
+        parser.error("Closing QUOTE budget accepts holder comparisons only")
+    if not fixed_budget and (options.min_base_raw is not None or options.min_base is not None):
+        parser.error("A minimum BASE requires a fixed closing QUOTE budget")
     if options.entry_budget_raw is not None and not options.before_bid:
         parser.error("--entry-budget-raw requires --before-bid")
     if options.before_bid and (options.safe_route or options.liquidate):
@@ -632,6 +779,8 @@ def main():
         result["series"] = str(result["series"])
         for group in (
             result,
+            result.get("spotOnly", {}),
+            result.get("inventoryPlusSpot", {}),
             result.get("physical", {}),
             result.get("cashPlusSpot", {}),
             result.get("cashOnly", {}),
