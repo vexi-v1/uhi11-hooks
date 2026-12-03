@@ -1,0 +1,43 @@
+name: Hook tests and signed receipts
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
+        with:
+          version: v1.3.5
+          cache: false
+
+      - name: Build with the compiler specified in foundry.toml
+        run: forge build
+
+      - name: Run the full Foundry test suite
+        run: forge test --offline
+
+      - name: Mine both local demos
+        run: |
+          mkdir -p "$RUNNER_TEMP/hook-receipts"
+          python3 demo/floorrange/run.py --evidence "$RUNNER_TEMP/hook-receipts/floorrange.json"
+          python3 demo/rangecall/run.py --json > "$RUNNER_TEMP/hook-receipts/rangecall.json"
+
+      - name: Upload signed transaction receipts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hook-receipts
+          path: ${{ runner.temp }}/hook-receipts/*.json
+          if-no-files-found: error
+          retention-days: 30
