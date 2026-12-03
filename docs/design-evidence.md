@@ -152,6 +152,13 @@ At the point of exercise, the same ordinary wallet could instead take cash and b
 Both signed alternatives delivered the exact quantity and retired the right. Taking physical delivery
 cost **2.440490 USDC and 29,971 gas less**. [Fork and five signed transactions](../research/rangecall-fork/README.md).
 
+Previously a holder had to read the exercise lens, price the same quantity in an ordinary pool
+and reconcile the cash claim by hand. One read-only command now compares the two routes at the
+same block and checks whether the holder can use them. On the 100-BASE demo it returned 97.166639
+versus 99.257961 QUOTE in both token orders. On the WETH/USDC fork it returned 146.364069 versus
+148.804559 USDC. Those four prices matched the signed wallet debits. The spot leg still needs
+router authorization and execution at the quoted price. [Holder tool and repeatable check](../tools/rangecall-holder/README.md).
+
 Would a higher minimum entry price help a FloorRange underwriter choose better terms? Requiring
 WETH to hold its opening price admitted 10 of 28 offers. At a fixed 1,000 USDC position size,
 those fills lost the writer an average **0.7871–0.8120 USDC each** after financing and its own gas.
@@ -199,7 +206,14 @@ path. It leaves the real participants' advance willingness to pay unmeasured.
   LP decides whether and how much to deliver. A writer who expects thin flow, fee dilution from competing
   liquidity or a deep drop can rationally decline even a fully collateralized term.
 - A RangeCall seller with a sell-range inventory target can earn premium while waiting and tolerates
-  giving up part of the rally. A buyer can reserve the right with a small upfront payment and fund the
+  giving up part of the rally. The seller also gives up its freedom to withdraw that enrolled range
+  once the pre-auction cutoff has passed and while the right is live. That matters for a market maker
+  who expects to change ticks or take inventory off the venue before expiry. In 28 historical
+  sale-to-close windows in the ordinary WETH/USDC pool, we observed 15 reductions on nine days.
+  None of the 39 position changes used a width accepted by RangeCall. Those withdrawals show why
+  flexibility can matter, but do not price the commitment of an eligible seller.
+  [Pool events, eligibility and transaction links](../research/rangecall-lp-exits/README.md).
+  A buyer can reserve the right with a small upfront payment and fund the
   strike later. The inventory shrinks as the price rises. A buyer who needs guaranteed physical quantity
   by a fixed date has an incomplete hedge. The minimum-fill guard prevents an unwanted fill but cannot
   create inventory. On the two ETH samples a scheduled exercise policy failed to cover the example ask

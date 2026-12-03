@@ -28,6 +28,9 @@ jobs:
       - name: Run the full Foundry test suite
         run: forge test --offline
 
+      - name: Reconcile both holder routes against signed balances in both currency orders
+        run: python3 tools/rangecall-holder/check.py
+
       - name: Recover the fork signers and reconcile WETH and USDC transfers
         run: python3 research/rangecall-fork/run.py --verify research/rangecall-fork/example.json
 

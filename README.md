@@ -74,6 +74,7 @@ these steps in two transactions and spends 99.2580 QUOTE after the cash claim. A
 
 [Four-minute presentation guide](docs/finalist-demo.md) ·
 [RangeCall receipt and checks](demo/rangecall/README.md) ·
+[Compare physical delivery with cash plus ordinary spot for your wallet](tools/rangecall-holder/README.md) ·
 [FloorRange alternative and its signed exercise](demo/floorrange/README.md) ·
 [Why RangeCall leads](docs/design-evidence.md#finalist-decision).
 

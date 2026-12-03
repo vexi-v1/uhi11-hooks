@@ -1,0 +1,426 @@
+#!/usr/bin/env python3
+"""Compare two ways for a RangeCall holder to receive the same exact base amount at one block."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+from urllib.request import Request, urlopen
+
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "demo/rangecall"))
+from run import KEY, ZERO, calldata, cast, words
+
+MAINNET_MANAGER = "0x000000000004444c5dc75cb358380d2e3de08a90"
+MAINNET_QUOTER = "0x99bd42b2b22e531f283b7f8a86dff631eb16a9d1"
+PHASES = ("None", "Open", "Auction", "Void", "Live", "Lapsed", "Exercised", "KnockedOut", "Expired", "Unsold")
+EXERCISE = "exerciseWithMinBase(uint256,uint128,uint128,uint256,uint256,bytes)"
+PREPARE = "prepareExerciseWithMinBase(address,uint256,uint128,uint128,uint16,bytes)"
+
+
+class Reverted(RuntimeError):
+    pass
+
+
+def address(text):
+    if not re.fullmatch(r"0x[0-9a-fA-F]{40}", text) or int(text, 16) == 0:
+        raise ValueError("Expected a nonzero 20-byte address")
+    return text.lower()
+
+
+def rpc_transport(url):
+    def read(method, *params):
+        if method not in (
+            "eth_chainId",
+            "eth_getBlockByNumber",
+            "eth_getBlockByHash",
+            "eth_getCode",
+            "eth_call",
+        ):
+            raise ValueError("Unsupported read method")
+        payload = json.dumps(dict(jsonrpc="2.0", id=1, method=method, params=params)).encode()
+        try:
+            with urlopen(
+                Request(url, data=payload, headers={"Content-Type": "application/json"}), timeout=30
+            ) as r:
+                reply = json.load(r)
+        except (OSError, ValueError):
+            raise RuntimeError(f"{method} failed. Check the HTTP endpoint and its archive access.") from None
+        if "error" in reply:
+            error = reply["error"]
+            if error.get("code") == 3 or "revert" in str(error.get("message", "")).lower():
+                raise Reverted("Contract reverted at the pinned block")
+            raise RuntimeError(
+                f"{method} failed (RPC code {error.get('code')}). Pinned reads require EIP-1898."
+            )
+        return reply["result"]
+
+    return read
+
+
+def fixed_amount(text, decimals):
+    if decimals is None:
+        raise ValueError("BASE decimals are unavailable. Specify the exact quantity with --base-raw.")
+    if len(text) > 300 or not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", text):
+        raise ValueError("Use a positive decimal amount without exponents")
+    whole, _, fraction = text.partition(".")
+    fraction = fraction.rstrip("0")
+    if len(fraction) > decimals:
+        raise ValueError("Requested precision exceeds the base token decimals")
+    return int(whole + fraction.ljust(decimals, "0"))
+
+
+def human_amount(raw, decimals, token):
+    if decimals is None:
+        return f"{raw} raw {token} units"
+    sign = "-" if raw < 0 else ""
+    digits = str(abs(raw)).rjust(decimals + 1, "0")
+    if decimals:
+        digits = (digits[:-decimals] + "." + digits[-decimals:]).rstrip("0").rstrip(".")
+    return f"{sign}{digits} {token}"
+
+
+def unavailable(reason):
+    return {"status": "unavailable", "reason": reason}
+
+
+def decision(rpc, options):
+    chain = int(rpc("eth_chainId"), 16)
+    if options.chain_id is not None and chain != options.chain_id:
+        raise ValueError("RPC chain differs from --chain-id")
+    if chain != 1 and not options.quoter:
+        raise ValueError("Specify the trusted V4Quoter deployment with --quoter on this chain")
+    quoter = address(options.quoter or MAINNET_QUOTER)
+    hook, lens, holder = map(address, (options.hook, options.lens, options.holder))
+    if chain == 1 and quoter != MAINNET_QUOTER:
+        raise ValueError("Ethereum mainnet uses the canonical v4 Quoter")
+    if options.series < 1 or options.series >= 2**256:
+        raise ValueError("Expected a positive uint256 series ID")
+    if re.fullmatch(r"0x[0-9a-fA-F]{64}", options.block):
+        head = rpc("eth_getBlockByHash", options.block, False)
+    elif options.block == "latest":
+        head = rpc("eth_getBlockByNumber", "latest", False)
+    else:
+        height = int(options.block, 16 if options.block.startswith("0x") else 10)
+        if height < 0:
+            raise ValueError("Block height must be nonnegative")
+        head = rpc("eth_getBlockByNumber", hex(height), False)
+    if head is None:
+        raise ValueError("Block unavailable")
+    pin = {"blockHash": head["hash"], "requireCanonical": True}
+
+    def read(to, signature, *args):
+        return words(rpc("eth_call", {"from": holder, "to": to, "data": calldata(signature, *args)}, pin))
+
+    def uint(to, signature, *args):
+        result = read(to, signature, *args)
+        if len(result) != 1:
+            raise ValueError(f"Unexpected response to {signature}")
+        return result[0]
+
+    def decoded_address(value):
+        return address(f"0x{value:040x}")
+
+    for role, addr in [("hook", hook), ("lens", lens), ("quoter", quoter)]:
+        if rpc("eth_getCode", addr, pin) == "0x":
+            raise ValueError(f"Missing {role} code at requested block")
+    manager = decoded_address(uint(hook, "poolManager()"))
+    if decoded_address(uint(quoter, "poolManager()")) != manager or (
+        chain == 1 and manager != MAINNET_MANAGER
+    ):
+        raise ValueError("Unexpected PoolManager for the hook or Quoter")
+    c0, c1, original_fee, original_spacing, pool_hook = read(hook, "poolKey()")
+    if not 0 < c0 < c1 or decoded_address(pool_hook) != hook:
+        raise ValueError("Expected a sorted ERC-20 pair and the supplied RangeCall hook in its key")
+    currency0, currency1 = decoded_address(c0), decoded_address(c1)
+    direction = uint(hook, "baseIsCurrency0()")
+    if direction not in (0, 1):
+        raise ValueError("Invalid base currency direction")
+    base, quote = (currency0, currency1) if direction == 1 else (currency1, currency0)
+    fee = original_fee if options.spot_fee is None else options.spot_fee
+    spacing = original_spacing if options.spot_spacing is None else options.spot_spacing
+    if not 0 <= fee <= 1_000_000 or not 1 <= spacing <= 32767:
+        raise ValueError("Expected an ordinary static-fee pool and valid positive tick spacing")
+    spot_key = f"({currency0},{currency1},{fee},{spacing},{ZERO})"
+    ordinary_id = cast("keccak", cast("abi-encode", f"pool({KEY})", spot_key))
+    if options.spot_pool_id and options.spot_pool_id.lower() != ordinary_id:
+        raise ValueError(
+            "Expected spot pool ID does not match the ordinary key for this pair, fee and spacing"
+        )
+    zero_for_one = base == currency1
+
+    def token_decimals(token):
+        try:
+            result = uint(token, "decimals()")
+        except (Reverted, ValueError):
+            return None
+        return result if result <= 255 else None
+
+    base_decimals, quote_decimals = map(token_decimals, (base, quote))
+    requested = (
+        options.base_raw if options.base_raw is not None else fixed_amount(options.base, base_decimals)
+    )
+    if not 0 < requested < 2**128:
+        raise ValueError("Base request must be a positive uint128 in raw units")
+    phase_index = uint(hook, "phase(uint256)", options.series)
+    if phase_index >= len(PHASES):
+        raise ValueError("Unknown RangeCall phase")
+    right = uint(hook, "balanceOf(address,uint256)", holder, options.series)
+    phase = PHASES[phase_index]
+    out = dict(
+        chainId=chain,
+        block=dict(number=int(head["number"], 16), hash=head["hash"], timestamp=int(head["timestamp"], 16)),
+        holder=holder,
+        holderRight=right,
+        hook=hook,
+        lens=lens,
+        series=options.series,
+        phase=phase,
+        baseToken=base,
+        quoteToken=quote,
+        baseDecimals=base_decimals,
+        quoteDecimals=quote_decimals,
+        requestedBaseRaw=requested,
+        poolManager=manager,
+        spot=dict(quoter=quoter, poolKey=spot_key, poolId=ordinary_id, zeroForOne=zero_for_one),
+        comparison={"status": "unavailable"},
+        gasBasis="before buyer transaction gas",
+    )
+    if rpc("eth_getCode", holder, pin) != "0x":
+        out["walletExecution"] = (
+            "Holder has code. Simulation uses its address as caller. Verify the wallet's signing and execution path separately."
+        )
+    if right != 1 or phase not in ("Live", "KnockedOut"):
+        reason = "Wallet does not own this series right" if right != 1 else f"Series phase is {phase}"
+        return dict(out, physical=unavailable(reason), cashPlusSpot=unavailable(reason))
+
+    capped = phase == "KnockedOut"
+    if capped:
+        # The live quote intentionally returns zero after closure. The receipt records the funded payout.
+        receipt = read(hook, "receipt(uint256)", options.series)
+        if len(receipt) != 20 or receipt[0] != 4 or receipt[10] != 0:
+            raise ValueError("Expected a closed range with an unpaid knock-out claim")
+        claim, inventory = receipt[9], 0
+    else:
+        _, claim, inventory, _, _ = read(hook, "quote(uint256)", options.series)
+    quote_balance = uint(quote, "balanceOf(address)", holder)
+    out.update(remainingBaseRaw=inventory, cashClaimRaw=claim, holderQuoteBalanceRaw=quote_balance)
+    if not capped:
+        allowance = uint(quote, "allowance(address,address)", holder, hook)
+        out["holderHookAllowanceRaw"] = allowance
+
+    def simulate(quantity):
+        # Fixed minimum delivery, exact minimum claim, exact maximum gross strike, empty callback.
+        encoded = rpc(
+            "eth_call",
+            {
+                "from": holder,
+                "to": lens,
+                "data": calldata(PREPARE, hook, options.series, quantity, quantity, 0, "0x"),
+            },
+            pin,
+        )
+        data = bytes.fromhex(encoded.removeprefix("0x"))
+        vals = words(encoded)
+        if len(vals) < 9:
+            raise ValueError("Malformed exercise lens response")
+        bought, lens_claim, strike, due, received, min_claim, max_strike, offset = vals[:8]
+        if (bought, lens_claim, due, received, min_claim, max_strike) != (
+            quantity,
+            claim,
+            max(strike - claim, 0),
+            max(claim - strike, 0),
+            claim,
+            strike,
+        ):
+            raise ValueError("Lens guards or quoted amounts disagree with the requested exact outcome")
+        prepared = calldata(EXERCISE, options.series, quantity, quantity, claim, strike, "0x")
+        end = offset + 32 + len(bytes.fromhex(prepared[2:]))
+        if (
+            offset != 256
+            or len(data) < end
+            or int.from_bytes(data[offset : offset + 32], "big") != end - offset - 32
+            or data[offset + 32 : end].hex() != prepared[2:]
+        ):
+            raise ValueError("Lens returned unexpected transaction calldata")
+        tx = {"from": holder, "to": hook, "data": prepared, "value": "0x0"}
+        try:
+            simulated = words(rpc("eth_call", tx, pin))
+        except Reverted:
+            if due > quote_balance:
+                raise Reverted("Quote balance is below the physical exercise payment") from None
+            if due > allowance:
+                raise Reverted("Quote allowance to the hook is below the physical exercise payment") from None
+            raise
+        if simulated != [quantity, strike, claim]:
+            raise ValueError("Hook simulation and exercise lens disagree")
+        return tx, strike
+
+    physical = unavailable(
+        "The cap closed the range; physical inventory is no longer available"
+        if capped
+        else "Remaining inventory is below the full requested quantity"
+    )
+    if requested <= inventory:
+        try:
+            tx, strike = simulate(requested)
+        except Reverted as exc:
+            physical = unavailable(str(exc))
+        else:
+            physical = dict(
+                status="simulated",
+                baseRaw=requested,
+                grossStrikeRaw=strike,
+                cashClaimRaw=claim,
+                netQuoteRaw=strike - claim,
+                transaction=tx,
+            )
+    out["physical"] = physical
+
+    alt = unavailable("Zero cash claim makes cash-only exercise revert")
+    if not capped and not claim:
+        alt["standaloneSpot"] = (
+            "A separate spot purchase leaves the right outstanding; it is outside this two-route comparison."
+        )
+    else:
+        cash_action = "claim(uint256)" if capped else EXERCISE
+        try:
+            if capped:
+                cash_tx = {
+                    "from": holder,
+                    "to": hook,
+                    "data": calldata(cash_action, options.series),
+                    "value": "0x0",
+                }
+                if words(rpc("eth_call", cash_tx, pin)) != [claim]:
+                    raise ValueError("Simulated knock-out claim differs from the funded receipt")
+            else:
+                cash_tx, cash_strike = simulate(0)
+                if cash_strike:
+                    raise ValueError("Cash-only exercise has a nonzero strike")
+        except Reverted:
+            alt = unavailable(f"{cash_action} reverted from the holder at this block")
+        else:
+            try:
+                amount_in, _ = read(
+                    quoter,
+                    f"quoteExactOutputSingle(({KEY},bool,uint128,bytes))",
+                    f"({spot_key},{str(zero_for_one).lower()},{requested},0x)",
+                )
+            except Reverted:
+                alt = unavailable("Ordinary pool could not quote the full exact output")
+            else:
+                if not amount_in:
+                    raise ValueError("Unexpected zero input for nonzero exact output")
+                if amount_in > quote_balance + claim:
+                    alt = unavailable(
+                        "Quote balance after cash exercise is insufficient for the spot purchase"
+                    )
+                else:
+                    alt = dict(
+                        status="conditional",
+                        condition="Spot router, its authorization and the next block's execution price are unverified",
+                        netQuoteRaw=amount_in - claim,
+                    )
+                alt.update(
+                    spotInputRaw=amount_in, baseRaw=requested, postCashQuoteBalanceRaw=quote_balance + claim
+                )
+            alt.update(cashClaimRaw=claim, cashTransaction=cash_tx, cashAction=cash_action)
+    out["cashPlusSpot"] = alt
+    if physical["status"] == "simulated" and alt["status"] == "conditional":
+        out["comparison"] = dict(
+            status="conditional_before_gas", physicalSavingRaw=alt["netQuoteRaw"] - physical["netQuoteRaw"]
+        )
+    return out
+
+
+def present(result):
+    print(f"Block {result['block']['number']}  {result['block']['hash']}  |  chain {result['chainId']}")
+    print(f"Series {result['series']}  {result['phase']}  |  right balance {result['holderRight']}")
+    print(
+        f"Request {human_amount(result['requestedBaseRaw'], result['baseDecimals'], 'BASE')}  {result['baseToken']}"
+    )
+    print(f"QUOTE  {result['quoteToken']}")
+    if "walletExecution" in result:
+        print(result["walletExecution"])
+    for name, label in (("physical", "Physical exercise"), ("cashPlusSpot", "Cash-only plus spot")):
+        route = result[name]
+        print(f"{label}: {route['status']}")
+        if "netQuoteRaw" in route:
+            print(f"  Net quote spent {human_amount(route['netQuoteRaw'], result['quoteDecimals'], 'QUOTE')}")
+        if "reason" in route or "condition" in route:
+            print("  " + route.get("reason", route.get("condition", "")))
+        if "standaloneSpot" in route:
+            print("  " + route["standaloneSpot"])
+    if "physicalSavingRaw" in result["comparison"]:
+        saving = result["comparison"]["physicalSavingRaw"]
+        print(
+            f"Cash plus spot minus physical, before gas: {human_amount(saving, result['quoteDecimals'], 'QUOTE')}"
+        )
+    if result["physical"]["status"] == "simulated":
+        tx = result["physical"]["transaction"]
+        print(f"Physical transaction from {tx['from']} to {tx['to']}, value 0\n{tx['data']}")
+    alt = result["cashPlusSpot"]
+    if "cashTransaction" in alt:
+        tx = alt["cashTransaction"]
+        label = "Funded cap claim" if alt["cashAction"] == "claim(uint256)" else "Cash-only exercise"
+        amount = human_amount(alt["cashClaimRaw"], result["quoteDecimals"], "QUOTE")
+        print(f"{label} pays {amount}")
+        print(f"Cash transaction from {tx['from']} to {tx['to']}, value 0\n{tx['data']}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--rpc", default=os.getenv("UHI_READ_RPC"), help="HTTP(S) read endpoint; defaults to UHI_READ_RPC"
+    )
+    parser.add_argument(
+        "--block", default="latest", help="block hash, decimal/hex height, or latest (resolved once)"
+    )
+    parser.add_argument("--chain-id", type=int, help="require this chain")
+    for arg in ("holder", "hook", "lens"):
+        parser.add_argument("--" + arg, required=True)
+    parser.add_argument("--series", type=int, required=True)
+    amt = parser.add_mutually_exclusive_group(required=True)
+    amt.add_argument("--base-raw", type=int, help="exact amount in smallest token units")
+    amt.add_argument("--base", help="exact decimal BASE amount")
+    parser.add_argument(
+        "--quoter", help="trusted official v4 Quoter, defaults to the canonical Ethereum mainnet deployment"
+    )
+    parser.add_argument("--spot-pool-id", help="require this expected ordinary bytes32 PoolId")
+    parser.add_argument(
+        "--spot-fee", type=int, help="ordinary pool fee in ppm; default to the series pool fee"
+    )
+    parser.add_argument(
+        "--spot-spacing", type=int, help="ordinary pool tick spacing; default to the series pool spacing"
+    )
+    parser.add_argument("--human", action="store_true", help="print a wallet summary instead of JSON")
+    options = parser.parse_args()
+    if not options.rpc or not options.rpc.startswith(("https://", "http://")):
+        parser.error("An HTTP(S) endpoint is required through UHI_READ_RPC or --rpc")
+    try:
+        rpc = rpc_transport(options.rpc)
+        result = decision(rpc, options)
+        canonical = rpc("eth_getBlockByNumber", hex(result["block"]["number"]), False)
+        if not canonical or canonical["hash"] != result["block"]["hash"]:
+            raise ValueError("Observation block changed during comparison")
+    except (RuntimeError, ValueError, subprocess.SubprocessError) as e:
+        parser.exit(2, f"Read failed: {e}\n")
+    if options.human:
+        present(result)
+    else:
+        # JavaScript wallets can parse these amounts as BigInt without losing token atoms.
+        result["series"] = str(result["series"])
+        for group in (result, result["physical"], result["cashPlusSpot"], result["comparison"]):
+            for key, value in group.items():
+                if key.endswith("Raw"):
+                    group[key] = str(value)
+        print(json.dumps(result, indent=2))
+
+
+if __name__ == "__main__":
+    main()
