@@ -47,6 +47,7 @@ jobs:
           python3 "$hard/morning.py" --underfunded "$hard/underfunded.json.gz"
           python3 "$hard/evening.py" --verify "$hard/evening.json.gz"
           python3 "$hard/compare.py" > "$RUNNER_TEMP/hard-budget.json"
+          python3 "$hard/entry-batch/witness.py"
           python3 "$hard/frontier/bound.py" > "$RUNNER_TEMP/budget-frontier.json"
           cmp "$hard/frontier/results.json" "$RUNNER_TEMP/budget-frontier.json"
           g="$hard/frontier/gas"
