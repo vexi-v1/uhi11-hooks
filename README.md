@@ -16,7 +16,7 @@ and funded at auction time, the same Safe could instead buy early and spend **50
 over the full day. With its initial spend limited to 3.76 USDC, it saved **21.50 USDC after gas**
 against buying a little spot early and the rest later. [Three signed purchase strategies](research/rangecall-fork/SAFE-ENTRY.md).
 
-A real same-day CoW customer paid **1,400 USDC for 0.765171 WETH**. Its order appeared 15 seconds before settlement. The earlier RangeCall plus a regular spot top-up was quoted at 1,383.473728 USDC for that quantity on the settlement parent, including premium. At that price the writer would finish 15.529221 USDC behind a matched ordinary LP. [Actual order and funding](research/call-demand/cow-buyers/README.md) · [Same-time comparison](research/rangecall-fork/observed-order/README.md).
+A real same-day CoW customer paid **1,400 USDC for 0.765171 WETH**. Its order appeared 15 seconds before settlement. On a private fork of the settlement parent an independent Safe signed the same-quantity purchase. Exercising the earlier right and buying the rest on spot cost 1,383.473728 USDC including premium. Its writer finished 15.529221 USDC behind a matched ordinary LP at the same mark. [Actual order and funding](research/call-demand/cow-buyers/README.md) · [Same-time comparison](research/rangecall-fork/observed-order/README.md).
 
 We also built FloorRange, a fee-funded floor for a v4 LP. On two 14-day windows, no allowed fee
 share covered the underwriter’s costs and matched a cash reserve for an LP concerned with its

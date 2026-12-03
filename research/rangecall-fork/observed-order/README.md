@@ -16,6 +16,20 @@ At the common ordinary v4 mark of 1,828.339365 USDC/WETH, an LP writing this rig
 
 The real wallet held zero USDC and WETH but 0.093905 ETH at the auction. The ETH was worth about 163.04 USDC at the pool mark. It later received USDC, first at 04:49:59 and again shortly before the actual order. A competing solver seeking this order would need to acquire the right without knowing it would win a customer. The observed settlement's solver paid transaction gas. The reported order fee is already in the customer's 1,400 USDC. Completing a privately funded Safe order or obtaining a retrospectively attractive quote establishes neither a public RangeCall order nor willingness to bear the writer's loss.
 
+## Two receipts for the same amount of WETH
+
+The customer actually spent 1,400 USDC on CoW. The second receipt comes from an independent disposable Safe on a private fork of the settlement parent. With 1,400 USDC initially it paid 3.760085 USDC for the right on the replayed auction. Before exercise it held zero WETH and 1,396.239915 USDC. A single authorization exercised for 0.750033424724760461 WETH and bought the remaining 0.015137713139137189 WETH in v3. It finished with the **same 0.765171137863897650 WETH and 16.526272 USDC**. Its outer transaction hash is `0x70c0a48054ba270bbaffad2d0903ba87342f5a40e83cd42d14f2ed150cb6e85d` on chain 31337. A sibling direct purchase, independently signed from the same initial funding, actually spent 1,399.695906 USDC. [Signed receipts and token transfers](signed.json.gz)
+
+The ordinary control LP withdrew 0.750033424724760461 WETH and 454.486221 USDC. The writer redeemed 1,810.272636 USDC. Both earned the same 0.227243 USDC in fees on the locally matched path. The signed controls used equal-liquidity twin pools and moved them to the observed opening, bid and order marks. The 246 historical ordinary swaps were checked for cap crossings separately. The external v3 fill used the canonical pool state from the real settlement parent.
+
+At a uniform 1 gwei, the Safe's break-even premium versus ordinary spot was 18.684135 USDC, while the writer needed 19.189800. This comparison uses the saved Safe gas, including 710,004 extra buyer gas across entry and close and 54,424 fewer writer gas versus the matched ordinary LP. Curator costs would also need funding. A holder taking cash and then buying everything on the ordinary market needed another **0.707966 USDC** above the full-day budget. That batch reverted, retaining its right. Funding precisely that difference on a separate local branch let the same signed transaction complete with zero USDC left. An inventory order with a spot limit one atom too tight also left both legs unexecuted.
+
+The reviewer command checks the real owner's CoW order, EIP-712 signature, settlement receipt, transfers and funding timeline against public Ethereum and CoW records. It also recovers the private Safe's signatures and checks that the order size, budget, historical block and final wallet reconcile. The first form verifies saved RangeCall receipts. Add `--mine /tmp/new-observed-receipts.json.gz` to sign fresh private ones after compiling with `forge build`.
+
+```sh
+python3 research/rangecall-fork/observed-order/review.py --cache /tmp/uhi-cow-review
+```
+
 ## Reproduce the historical comparison
 
 The archive capture uses the original lot, official Ethereum v4 and v3 Quoter contracts, factory bindings and block hashes. It checks both the last confirmed state available at order-book creation and the canonical blocks immediately around settlement. Run these commands from the repository root with Python 3 and Foundry's `cast`. Supply a populated cache and an unreachable local RPC to verify that all source observations can be reproduced offline.
