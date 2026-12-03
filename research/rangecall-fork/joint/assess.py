@@ -3,7 +3,6 @@
 import argparse, json
 from pathlib import Path
 from decimal import Decimal as D
-import subprocess
 
 BASE = D(10**18)
 USDC = D(10**6)
@@ -123,20 +122,9 @@ def check_receipts(sample):
                 out[tokens.index(token)] += (int(to) - int(from_)) * int(log["data"], 16)
         return out
 
-    for tx in rs.values():
-        if "rawSigned" not in tx:
-            continue
+    from proof import verify_signed
 
-        def cast(*args):
-            return subprocess.check_output(["cast", *args], text=True).strip()
-
-        raw = tx["rawSigned"]
-        decoded = json.loads(cast("decode-transaction", "--json", raw))
-        receipt = tx["receipt"]
-        assert cast("keccak", raw) == decoded["hash"] == tx["hash"] == receipt["transactionHash"]
-        assert decoded["signer"].lower() == tx["signer"].lower() == receipt["from"].lower()
-        assert int(decoded["chainId"], 16) == 31337 and receipt["status"] == "0x1"
-        assert int(receipt["gasUsed"], 16) == tx["gasUsed"] and receipt["blockHash"] == tx["blockHash"]
+    verify_signed(sample)
     option = sample["outcomes"]["safe.twin.split"]
     assert net("safe.bid", safe) == [0, -sample["premiumUSDC"]]
     assert net("safe.twin.split", safe) == [sample["target"], -option["netUSDC"]]

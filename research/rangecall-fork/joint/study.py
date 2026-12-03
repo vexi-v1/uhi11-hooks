@@ -292,7 +292,15 @@ class JointStudy:
             "writer.redeem.twin",
         )
         receipts = {k: v for k, v in n.receipts.items() if k.startswith(selected)}
+        for label, item in receipts.items():
+            if "rawSigned" not in item:
+                receipt = n.rpc("eth_getTransactionReceipt", item["hash"])
+                signed(f, n, label, receipt)
+            decoded = f.verify_envelope(item)
+            item["gasLimit"] = int(decoded["gas"], 16)
+            item["gasPriceWei"] = int(decoded["gasPrice"], 16)
         return dict(
+            safeSignatures=safe.envelopes,
             chainId=31337,
             anchor=anchors["close"],
             safe=safe.address,

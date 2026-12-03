@@ -223,6 +223,13 @@ Both parties paid their own gas. The range reflects whether the spot buyer trade
 after the ordinary LP withdrew. This calibration uses one realized price path. A separate
 LP supplied the pool for the buyer's spot top-up. [Paired transactions and ordinary LP proceeds](../research/rangecall-fork/joint/README.md).
 
+We kept the 134 bp reserve as an experiment. Excluding the date used to fit it, a 0.75 WETH
+buyer accepting all offers lost **22.958104 USDC per offer** at 134 bps versus **1.044422 USDC**
+at 20 bps. Twenty-four of the 27 rights lapsed. With the fitted Safe's 24.484533 USDC bid limit,
+only 13 of the 27 higher-priced offers were affordable. The historical replay values each
+ordinary purchase at the same marginal price and cannot measure a finite-size routing advantage
+on those days. [Both reserves, bid limits and per-day outcomes](../research/rangecall-reserve/README.md).
+
 In the **100 BASE offline trade**, we executed the
 spot buyer and ordinary LP together on one hookless pool, reversing their transaction order in a
 second run. At a common closing mark, the buyer's maximum and LP's minimum premium overlapped by
