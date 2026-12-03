@@ -27,6 +27,8 @@ the lot. Once it is committed, the contract allows a later valid bid at the lowe
 A written overlap is an indication of interest. A funded auction receipt provides separate
 evidence of execution. [Buyer comparisons](../tools/rangecall-holder/README.md#compare-purchases-before-paying-the-auction-premium) · [Writer premium window](rangecall/WRITER-WINDOW.md).
 
+For a solver, record when the signed customer limit first appeared in a competition, whether the morning wallet can spend the premium and who funds exercise if the solver loses the order. Two observed early UIDs appeared in competitions that had already settled; none of the proposals in those four competitions selected either UID. One local solver could sell WETH in a callback and pay the exercise from proceeds, even with zero token balance. Ask for one premium quote covering both winning the order and taking that exit. [Observed auction lists](../research/call-demand/cow-buyers/bid-window/visibility/README.md) · [Both solver outcomes at a common parent](../research/rangecall-fork/observed-order/solver/no-order/README.md).
+
 ## What would reopen the FloorRange decision?
 
 Give a fully funded underwriter and an LP one proposed term with the same floor, range, capital,
