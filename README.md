@@ -32,7 +32,7 @@ orders. They also exercise the swap that closes a RangeCall series at its cap.
 
 ## Finalist demo
 
-A RangeCall buyer can purchase base still available in an LP's active v4 sell range. The holder signs one
+A RangeCall buyer can purchase base still available in an LP's deposited v4 sell range. The holder signs one
 exercise with a 100-base minimum. The demo reconciles the gross strike, cash claim, wallet balances,
 writer redemption and an equally funded plain LP withdrawal against mined local receipts.
 

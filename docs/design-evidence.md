@@ -23,6 +23,26 @@ inventory delivery, escrow transfer and identical swap deltas in the plain pool 
 we can demonstrate. [BackStop removal logic](https://github.com/youssef-jeddi/backStop/blob/77c0120047a08790def43d31ec8c6c9da56b62cb/contracts/src/BackstopHook.sol#L194-L223)
 and [premium calculation](https://github.com/youssef-jeddi/backStop/blob/77c0120047a08790def43d31ec8c6c9da56b62cb/contracts/src/BackstopHook.sol#L322-L330).
 
+### Concentrated-liquidity options outside UHI
+
+Stryke's Dopex CLAMM V2 already sold expiring American-style rights over concentrated liquidity,
+charged an upfront premium and supported partial exercise with a caller-selected swapper. On purchase
+the handler withdraws the allocated v3 liquidity. Exercise supplies the opposite asset to restore
+that liquidity and releases the surplus. Panoptic V1 shorts add range liquidity and longs remove it.
+Longs pay streaming premia related to forgone fees and utilization. Its positions are perpetual and
+can be force-exercised in specified conditions.
+[Stryke option mint and exercise](https://github.com/stryke-xyz/clamm/blob/5c270f88cfc94e8ab126eaba80464053921873cc/src/DopexV2OptionMarketV2.sol#L260-L473) ·
+[Stryke liquidity handler](https://github.com/stryke-xyz/clamm/blob/5c270f88cfc94e8ab126eaba80464053921873cc/src/handlers/UniswapV3SingleTickLiquidityHandlerV2.sol#L697-L835) ·
+[Panoptic V1 roles and settlement](https://github.com/panoptic-labs/panoptic-v1-core/blob/df4dc38dee4fe29fd889cffaa8097dccc561e572/README.md#L61-L88).
+
+RangeCall's distinct behavior is visible **after the bid**. The same sell range stays deposited. It
+earns ordinary position fees when price trades inside it, and those swaps determine how much base
+remains deliverable. The holder can buy that base and collect the cash claim on inventory already sold.
+If a swap finishes through the far bound, the hook closes the position inside that swap and funds the
+cap claim even if a later swap reverses. The signed demo and cap-crossing tests demonstrate that
+combination. [Executed purchase against spot](../demo/rangecall/README.md) ·
+[Cap and plain-pool checks](../test/rangecall/RangeCallLatch.t.sol).
+
 ## RangeCall — deciding whether to sell the right
 
 A seller posts 1,000 base tokens. The auction clears at **5.101001 quote tokens**. If the range is never
