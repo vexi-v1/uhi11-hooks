@@ -183,7 +183,7 @@ def sqrt_even_tick(tick):
     return (demo.Q96 * 10_001 ** (tick // 2) + denominator - 1) // denominator
 
 
-def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid=None):
+def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid=None, fund_setup=None):
     admin, writer, buyer, plain_lp = n.actors
     head = n.rpc("eth_getBlockByNumber", "latest", False)
     close_block = row["closeBlock"]
@@ -243,9 +243,12 @@ def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid
 
     for label, owner, amt in [("admin", admin, 200), ("writer", writer, 2), ("plainLP", plain_lp, 2)]:
         n.mine("wrap." + label, owner, WETH, demo.calldata("deposit()"), amt * 10**18)
-    approve("v3", admin, WETH, V3_ROUTER)
-    n.invoke("fund.v3Swap", admin, V3_ROUTER, "exactInputSingle((address,address,uint24,address,uint256,uint256,uint160))",
-             f"({WETH},{USDC},500,{admin},{100 * 10**18},{100_000 * 10**6},0)")
+    if fund_setup:
+        fund_setup(n, admin, approve)
+    else:
+        approve("v3", admin, WETH, V3_ROUTER)
+        n.invoke("fund.v3Swap", admin, V3_ROUTER, "exactInputSingle((address,address,uint24,address,uint256,uint256,uint160))",
+                 f"({WETH},{USDC},500,{admin},{100 * 10**18},{100_000 * 10**6},0)")
     usdc_proceeds = wallet(admin)[1]
     if safe_batch:
         from safe_batch import SafeHolder
