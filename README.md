@@ -16,7 +16,7 @@ and funded at auction time, the same Safe could instead buy early and spend **50
 over the full day. With its initial spend limited to 3.76 USDC, it saved **21.50 USDC after gas**
 against buying a little spot early and the rest later. [Three signed purchase strategies](research/rangecall-fork/SAFE-ENTRY.md).
 
-A real same-day CoW customer paid **1,400 USDC for 0.765171 WETH**. Its order appeared 15 seconds before settlement. On a private fork of the settlement parent an independent Safe signed the same-quantity purchase. Exercising the earlier right and buying the rest on spot cost 1,383.473728 USDC including premium. Its writer finished 15.529221 USDC behind a matched ordinary LP at the same mark. [Actual order and funding](research/call-demand/cow-buyers/README.md) · [Same-time comparison](research/rangecall-fork/observed-order/README.md).
+A same-day CoW customer spent **1,400 USDC for 0.765171 WETH** and had required at least 0.757277 WETH. We replayed that budget and minimum with a separate Safe. After paying the 3.760085 USDC premium, it had 1,396.239915 USDC left. In the historical v4 pool, taking inventory then spending the balance on spot delivered **0.774193 WETH**. Taking cash then buying all the WETH delivered **0.757329 WETH**. The buyer's actual order arrived 15 seconds before settlement, and its wallet held zero USDC at the morning auction. [Observed order and funding](research/call-demand/cow-buyers/README.md) · [Both signed fixed-budget purchases](research/rangecall-fork/observed-order/safe-budget/README.md).
 
 FloorRange offers a fee-funded floor for an LP. With 2,500 USDC positions and 27 eligible dates,
 the underwriter needed 49.74–50.08% of fees to recover payouts, financing and gas. The LP could
