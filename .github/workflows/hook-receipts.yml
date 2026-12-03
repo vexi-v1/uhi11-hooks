@@ -25,8 +25,10 @@ jobs:
       - name: Build with the compiler specified in foundry.toml
         run: forge build
 
-      - name: Run the full Foundry test suite
-        run: forge test --offline
+      - name: Run the full Foundry suite at the published fuzz settings
+        env:
+          FOUNDRY_FUZZ_RUNS: '512'
+        run: forge test --offline --fuzz-seed 1203
 
       - name: Reconcile both holder routes against signed balances in both currency orders
         run: |
@@ -43,6 +45,7 @@ jobs:
           python3 research/rangecall-fork/order/replay.py --verify research/rangecall-fork/order/sample.json
           python3 research/rangecall-fork/order/planned.py --verify research/rangecall-fork/order/planned-weth.json
           python3 research/rangecall-fork/order/planned.py --verify research/rangecall-fork/order/planned-base0.json
+          python3 research/rangecall-fork/cashless/replay.py --verify research/rangecall-fork/cashless/sample.json
           python3 research/rangecall-fork/order/holdout.py
           python3 research/rangecall-fork/safe_order_proof.py research/rangecall-fork/safe-order-example.json
           python3 research/rangecall-fork/routing/replay.py --verify research/rangecall-fork/routing/example.json

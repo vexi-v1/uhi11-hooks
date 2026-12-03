@@ -197,6 +197,17 @@ cash-only exercise. The ordinary pool paid exactly the quoted 1,251.444900 USDC 
 WETH. A sale minimum one atom above the fill reverted the exercise too. This three-call route
 requires enough QUOTE to pay the hook before selling the BASE. [Both currency orders, pre-existing balances and signed limits](../research/rangecall-fork/order/PLANNED.md).
 
+**What if the buyer can never front the strike?** In a separate signed auction the Safe started
+with exactly 3.760085 USDC. It spent that premium and minted the right directly to its own local
+test contract. At exercise both held zero WETH and USDC. The contract sold the delivered WETH
+inside the hook's existing callback, paid the 1,230.430520 USDC exercise debt from that sale and
+transferred 21.014380 USDC to the Safe. Including the premium, trading gas and the test contract's
+deployment, the first use gained **13.979531 USDC**. An equally funded early spot purchase resold
+at close lost 0.477464 USDC after gas. The covered writer remained 19.777109 USDC below the
+matched plain withdrawal. Keep the standard Safe procurement demo as the lead. This alternative
+requires picking contract custody when bidding and answers the separate cancellation question.
+[Exact cash flows, owner gas, failed direct sale and signed withdrawals](../research/rangecall-fork/cashless/README.md).
+
 A buyer may care more about its largest procurement overruns than average savings. We priced a
 known 0.75 WETH order at five venues at the bid block each day and used that cost as its budget.
 In the second fortnight the original right lowered the average of the buyer's three worst overruns

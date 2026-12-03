@@ -183,7 +183,7 @@ def sqrt_even_tick(tick):
     return (demo.Q96 * 10_001 ** (tick // 2) + denominator - 1) // denominator
 
 
-def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid=None, fund_setup=None):
+def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid=None, fund_setup=None, safe_funding=2_000 * 10**6):
     admin, writer, buyer, plain_lp = n.actors
     head = n.rpc("eth_getBlockByNumber", "latest", False)
     close_block = row["closeBlock"]
@@ -253,7 +253,7 @@ def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid
     if safe_batch:
         from safe_batch import SafeHolder
         safe = SafeHolder(sys.modules[__name__], n, buyer, read)
-        n.invoke("safe.funding", admin, USDC, "transfer(address,uint256)", safe.address, 2_000 * 10**6)
+        n.invoke("safe.funding", admin, USDC, "transfer(address,uint256)", safe.address, safe_funding)
     else:
         n.invoke("fund.buyer", admin, USDC, "transfer(address,uint256)", buyer, 1_000 * 10**6)
 

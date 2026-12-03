@@ -144,7 +144,7 @@ git submodule update --init --recursive
 FOUNDRY_PROFILE=common forge test       # fixture smoke test
 FOUNDRY_PROFILE=rangecall forge test
 FOUNDRY_PROFILE=floorrange forge test
-forge test                              # everything
+FOUNDRY_FUZZ_RUNS=512 forge test --fuzz-seed 1203  # full finalist test run
 ```
 
 Each hook has its own Foundry profile with its own output and cache folders.
