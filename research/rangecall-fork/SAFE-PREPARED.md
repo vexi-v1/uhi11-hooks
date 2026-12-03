@@ -24,3 +24,17 @@ python3 research/rangecall-fork/safe_prepared.py --verify research/rangecall-for
 ```
 
 The first command invokes the normal holder CLI with a block hash through a read-only local RPC bridge. All signatures and writes go through the disposable Anvil fork's IPC on chain 31337. The archive supplies the canonical contracts and prices from November 15, 2026. The hooked series, Safe, ordinary 500/5 twin and its liquidity were created locally. The replay took about 32 seconds with warm compiler and archive caches. Each run uses fresh keys, which can change calldata gas slightly. The second command checks the signed transactions, Safe transaction hashes, pool events, wallet transfers and gas locally. [Fork setup](README.md) · [Holder CLI](../../tools/rangecall-holder/README.md)
+
+## Receiving currency0 in the same Safe batch
+
+The opposite order uses two disposable 18-decimal ERC-20 tokens on the same official forked
+PoolManager, Quoter, Safe, Universal Router and Permit2. BASE is currency0. The Safe needs
+800 BASE, receives 715.107539 from the range and buys 84.892461 on spot. Its net debit is
+813.079761 QUOTE with inventory and 829.120289 QUOTE with cash and all spot. Both branches
+start at the same local parent and end with 800 BASE. The two mined transactions used 541,292
+and 493,008 gas, respectively. [Currency0 unsigned plans and signed receipts](safe-order-example.json).
+
+```sh
+python3 research/rangecall-fork/safe_order.py fresh-currency0.json
+python3 research/rangecall-fork/safe_order_proof.py research/rangecall-fork/safe-order-example.json
+```
