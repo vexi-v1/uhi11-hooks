@@ -93,3 +93,10 @@ The exercise settles the original range in one transaction and makes the writer'
 At the closing pool price, the writer finishes **0.762279 QUOTE below the plain LP** before gas. The writer comparison uses the price at withdrawal. The buyer's spot comparison includes the fee and price impact of actually buying 100 BASE.
 
 The [example receipt](example-receipt.json) contains both signed local transaction inputs, the full receipts and the common parent block hash. The guarded exercise mined in block **32** with status **1** and hash `0x3bec9e959520b294795bc69a0fc53c1777cca3689ec23d9f862bd08ad1cef4d2`. The spot transaction on the alternative branch mined with hash `0xd028aab7daf25c3273a17c6dae5b2903615cc5839e21c39488101484192e74d3`. Fresh Anvil instances generate their own randomness for block headers. The transaction hashes, token amounts and gas usage reproduced across two independent runs.
+
+Verify the holder signature and transaction hash offline using the [335-byte signed exercise](example-exercise.hex). The decoded signer matches the holder in the receipt, the chain ID is 31337 and the recipient is the demo hook. A fresh `--json` run also exports the original signed bytes as `signedExerciseBytes`.
+
+```sh
+cast decode-transaction --json "$(cat demo/rangecall/example-exercise.hex)"
+cast keccak "$(cat demo/rangecall/example-exercise.hex)"
+```

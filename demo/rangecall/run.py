@@ -362,6 +362,7 @@ def exercise_demo(n, present=False):
     failed_block = n.rpc("eth_getBlockByHash", failed["blockHash"], False)
     check(failed_block["parentHash"] == competing_swap["blockHash"], "Expected the failed exercise immediately after the swap")
     signed_failed = n.rpc("eth_getTransactionByHash", failed["transactionHash"])
+    failed_envelope = n.rpc("eth_getRawTransactionByHash", failed["transactionHash"])
     trace = n.rpc("debug_traceTransaction", failed["transactionHash"], {"tracer": "callTracer",
                                                                      "tracerConfig": {"onlyTopCall": True}})
     error_selector = cast("sig", "BaseBelowMin()")
@@ -386,6 +387,9 @@ def exercise_demo(n, present=False):
         input("Press Enter to mine the successful guarded exercise on the restored branch. ")
     exercise = n.tx(holder, call, hook)
     signed = n.rpc("eth_getTransactionByHash", exercise["transactionHash"])
+    signed_envelope = n.rpc("eth_getRawTransactionByHash", exercise["transactionHash"])
+    check(signed_envelope == failed_envelope and cast("keccak", signed_envelope) == exercise["transactionHash"],
+          "Signed exercise bytes must be identical on both branches and hash to the receipt")
     check(signed["from"].lower() == holder.lower() and signed["to"].lower() == hook.lower() and
           signed["input"] == call and all(int(signed[k], 16) != 0 for k in ("r", "s")),
           "Exercise signature, signer or calldata mismatch")
@@ -474,7 +478,7 @@ def exercise_demo(n, present=False):
                 hookSwapTx=hooked_swap, plainSwapTx=plain_swap,
                 finalSqrtPriceX96=target, block=int(exercise["blockNumber"],16), exerciseTx=exercise["transactionHash"],
                 receiptStatus=int(exercise["status"],16), gasUsed=int(exercise["gasUsed"],16),
-                transactionReceipt=exercise, signedExercise=signed,
+                transactionReceipt=exercise, signedExercise=signed, signedExerciseBytes=signed_envelope,
                 minimumBase=minimum, bought=bought, strike=strike, cashClaim=claim,
                 holderWalletBefore=before, holderWalletAfter=after,
                 lpWalletBefore=lp_before, lpWalletAfter=lp_after, lpRedeemable=redeemable, lpWalletAfterRedemption=lp_final,
