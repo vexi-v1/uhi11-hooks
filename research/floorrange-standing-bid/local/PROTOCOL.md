@@ -1,0 +1,12 @@
+# Funded BASE accumulation on a local v4 pool
+
+Use the established BASE-as-currency0 FloorRange demo's 1,000-liquidity-unit position at ticks −840 to +840 and its 10,000-unit wide background. Give each comparison the same 500 ppm fee and spacing 10 used by the 28-day USDC/WETH study. Both tokens have 18 decimals and start at one QUOTE per BASE. The underwriter accepts the 26.5% auctioned fee share. A separate buyer provides the same starting QUOTE at ticks −850 to −840 on the ordinary pool, using the maximum integer liquidity purchasable with that budget. Its committed QUOTE and the available fee-generating liquidity are real local pool deposits. The narrow position adds depth on the ordinary branch. Separate signed swaps target the same square-root prices and their token deltas can differ.
+
+The trader first visits ticks +300 and −300. Fix these paths before computing wallet outcomes:
+
+1. Return to price one and hold to expiry. The protected LP has no reason to exercise. Both bidders recover cash and any fees. The underwriter pays its own settlement.
+2. Trade to 0.75 halfway through the term. After the confirmed full conversion, remove the narrow bid in the next block. In that block the covered LP exercises all shares and the underwriter settles and claims. Hold both wallets through expiry.
+3. Execute the same drop and next-block exits, then move both pools back to price one at expiry. Both bidders hold what they received during the trough.
+4. Test one reversal while a withdrawal is pending. After the confirmed drop, the ordinary and covered pools return to tick −845 earlier in the next block, then both lots exit. This price is inside the narrow bid and still below the contractual floor. Mark their actual inventories there at expiry. This tests the difference between observing full conversion and withdrawing a full BASE balance.
+
+While both investments are open, the ordinary pool has a separate matching ±840 LP. That LP exits in the same block as the protected LP on the drawdown paths. Count the investment wallets' approval, funding and exit gas. Report native fees as well as token balances. Any fiat conversion of gas is explicitly illustrative. Apply 5% simple annual financing to equal committed cash until the matched exit block, accrue no other interest, and use the same final mark for both investments. The setup, trader and protected LP pay their own costs. No public order, price prediction or independent demand is assumed.

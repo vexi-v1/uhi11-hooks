@@ -41,6 +41,10 @@ The covered writer redeemed 0 WETH and 1,810.333464 USDC after the conversion. A
 
 From the root of a built checkout, recover the nine Safe and outer signatures, the holder deployment, setup and LP transactions offline, or sign a new run with disposable accounts:
 
+The [dual-order Foundry tests](../../../test/rangecall/ForkCashlessHolder.t.sol) also verify the
+test holder's exact proceeds against the official V4Quoter, preservation of existing tokens,
+and successful retry after the one-atom minimum rejects settlement.
+
 ```sh
 python3 research/rangecall-fork/cashless/replay.py --verify research/rangecall-fork/cashless/sample.json
 python3 research/rangecall-fork/cashless/replay.py /tmp/new-cashless-receipts.json

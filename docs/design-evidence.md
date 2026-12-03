@@ -452,6 +452,15 @@ with zero interest on cash, and excludes entry and execution costs. Reproduce it
 
 ## What the underwriter can do with purchased base
 
+An underwriter wanting WETH could put the same USDC into an ordinary narrow v4 buy range. Across
+the 28 offers, the model delivered WETH to the underwriter on three dates and left the ordinary
+bidder with WETH on two. After repricing each side's measured gas at its relevant historical blocks,
+underwriting trailed the ordinary bid by **0.120–0.147 USDC per term** overall. On November 14 the
+ordinary range filled, then converted back into USDC before the next-block withdrawal. The LP
+later delivered 0.529607 WETH to the underwriter. The ordinary buyer could still have bought that
+same quantity on v3 with 2.743424 USDC left before gas. Added liquidity could change the price
+path. [Signed controls, same-quantity spot quotes and required trading volume](../research/floorrange-standing-bid/README.md).
+
 A second LP can keep a FloorRange term alive after the first LP exercises. The underwriter can now
 pull the base it has already paid for on that partial exercise, while the quote needed for the
 other LP's floor stays reserved. On a two-LP test, selling the 84.0205 base immediately returns
