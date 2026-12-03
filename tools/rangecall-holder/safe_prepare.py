@@ -74,7 +74,8 @@ def simulate(rpc, holder, data, pin):
 
 
 def authorizations(read, holder, quote, hook_allowance, hook_due, maximum, expiry, deadline, now):
-    info = dict(hookDueRaw=str(hook_due), hookAllowanceRaw=str(hook_allowance), routerMaximumQuoteRaw=str(maximum))
+    info = dict(hookDueRaw=str(hook_due), hookAllowanceRaw=None if hook_allowance is None else str(hook_allowance),
+                routerMaximumQuoteRaw=str(maximum))
     try:
         erc20 = read(quote, "allowance(address,address)", holder, PERMIT2)
         permit = read(PERMIT2, "allowance(address,address,address)", holder, quote, ROUTER)
@@ -84,9 +85,11 @@ def authorizations(read, holder, quote, hook_allowance, hook_due, maximum, expir
         return info, "Could not verify ERC-20 and Permit2 allowances at the pinned block."
     info.update(erc20ToPermit2Raw=str(erc20[0]), permit2ToRouterRaw=str(permit[0]),
                 permit2Expiry=permit[1], permit2Nonce=str(permit[2]))
-    if min(erc20[0], permit[0]) < maximum or hook_allowance < hook_due:
+    if min(erc20[0], permit[0]) < maximum or (hook_due and (hook_allowance is None or hook_allowance < hook_due)):
         return info, "At least one existing allowance is below its leg's maximum payment."
-    if min(deadline, permit[1], expiry - 1) <= now:
+    last = min(deadline, permit[1])
+    info["lastValidTimestamp"] = last if expiry is None else min(last, expiry - 1)
+    if info["lastValidTimestamp"] <= now:
         return info, "The series, router deadline or Permit2 approval leaves no later valid timestamp."
     return info, None
 
@@ -123,7 +126,7 @@ def prepare(rpc, decision, route_name, ttl_seconds=120):
 
     if decision["chainId"] not in (1, 31337) or decision["poolManager"] != MANAGER or decision["spot"]["quoter"] != QUOTER:
         return unavailable("Requires the supported Ethereum deployments on Ethereum or a chain-31337 fork.")
-    funded_claim = route_name == "cashOnly" and decision["phase"] == "KnockedOut"
+    funded_claim = route_name in ("cashOnly", "cashPlusSpot") and decision["phase"] == "KnockedOut"
     if (decision["phase"] != "Live" and not funded_claim) or decision["holderRight"] != 1:
         return unavailable("The Safe must own a right exercisable by the selected route.")
     route = decision.get(route_name, {})
@@ -194,16 +197,17 @@ def prepare(rpc, decision, route_name, ttl_seconds=120):
         shortfall = route["spotBaseRaw"] if partial else decision["requestedBaseRaw"]
         base_from_hook = decision["requestedBaseRaw"] - shortfall
         maximum = route["spotInputRaw"]
-        auth, reason = authorizations(read, holder, quote, decision["holderHookAllowanceRaw"],
-                                      max(0, strike - claim), maximum, expiry, deadline, now)
+        auth, reason = authorizations(read, holder, quote, decision.get("holderHookAllowanceRaw"),
+                                      max(0, strike - claim), maximum, None if funded_claim else expiry, deadline, now)
         out["authorizations"] = auth
         if reason:
             return unavailable(reason)
-        out["lastValidTimestamp"] = min(deadline, auth["permit2Expiry"], expiry - 1)
+        out["lastValidTimestamp"] = auth["lastValidTimestamp"]
         spot_data = router_call(decision["spot"]["poolKey"], decision["spot"]["zeroForOne"], base, quote,
                                 shortfall, maximum, deadline)
         calls = [
-            dict(to=hook, value="0", operation=0, data=first["data"], action="guarded exercise",
+            dict(to=hook, value="0", operation=0, data=first["data"],
+                 action="funded cap claim" if funded_claim else "guarded exercise",
                  baseRecipient=holder, minimumBaseRaw=str(base_from_hook), minimumClaimRaw=str(claim),
                  maximumGrossStrikeRaw=str(strike)),
             dict(to=ROUTER, value="0", operation=0, data=spot_data, action="ordinary v4 exact output",
@@ -250,10 +254,13 @@ def present_safe(plan):
                 print(f"  Minimum {call['minimumQuoteRaw']} raw QUOTE paid to {call['quoteRecipient']}")
         print(f"Net QUOTE received {plan['netQuoteReceivedRaw']} raw units before gas")
     else:
-        print(f"QUOTE allowances in raw units  |  hook {auth['hookAllowanceRaw']}  |  ERC-20 to Permit2 {auth['erc20ToPermit2Raw']}")
+        if auth["hookAllowanceRaw"] is None:
+            print(f"Funded claim pays the Safe. ERC-20 allowance to Permit2: {auth['erc20ToPermit2Raw']} raw QUOTE.")
+        else:
+            print(f"QUOTE allowances in raw units  |  hook {auth['hookAllowanceRaw']}  |  ERC-20 to Permit2 {auth['erc20ToPermit2Raw']}")
         print(f"Permit2 to router {auth['permit2ToRouterRaw']} raw QUOTE  |  expires {auth['permit2Expiry']}")
         exercise, spot = plan["innerCalls"]
-        print(f"1. CALL {exercise['to']}  |  minimum {exercise['minimumBaseRaw']} raw BASE to Safe")
+        print(f"1. CALL {exercise['to']}  |  {exercise['action']}  |  minimum {exercise['minimumBaseRaw']} raw BASE to Safe")
         print(f"   Minimum claim {exercise['minimumClaimRaw']}  |  maximum gross strike {exercise['maximumGrossStrikeRaw']} raw QUOTE")
         print(f"2. CALL {spot['to']}  |  exact {spot['exactBaseRaw']} raw BASE to Safe  |  at most {spot['maximumQuoteRaw']} raw QUOTE")
     sim = plan["simulation"]

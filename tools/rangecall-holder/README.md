@@ -55,6 +55,8 @@ On the finalist fork the Safe started with 1,996.239915 USDC, zero WETH and one 
 
 ## Prepare a two-call Safe transaction
 
+After the range hits its cap, `--safe-route cashPlusSpot` can collect the funded claim and buy the full BASE target in one Safe transaction, including after the original expiry. The quoted spot ceiling, router deadline and existing Permit2 approval still apply. [Signed after-expiry replay](../../research/rangecall-fork/cap-order/README.md)
+
 A Safe that owns a live right can prepare the entire acquisition in one unsigned transaction. Supply its address as `--holder`. Use the actual live hook, lens, series, desired BASE amount, ordinary pool fee and tick spacing. Specify `--safe-route partialPlusSpot` to take the remaining deliverable BASE and buy the shortfall, or `--safe-route cashPlusSpot` to take the claim and buy the full amount.
 
 ```sh

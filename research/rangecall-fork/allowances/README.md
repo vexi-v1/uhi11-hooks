@@ -40,7 +40,7 @@ For a 0.5 WETH order with 0.683634796190046459 WETH available, the WETH/USDC Saf
 
 The reverse-order fixture signs two alternatives from the same parent. Taking the entire inventory delivers 715.107539176110524758 BASE. Taking only 0.75 BASE lets the buyer receive a net 4.088243116252956446 QUOTE, since the claim exceeds the gross strike. This second batch contains a single guarded exercise and emits zero approvals. These amounts use mock tokens on the private fork. [Both BASE0 transactions and failures](range-only-base0-example.json)
 
-A holder can exercise a right only once. Choosing a smaller BASE target still consumes that whole right. The terminal `KnockedOut` state has a funded cash claim and no remaining range inventory. The existing holder tool prepares that cash claim with `--liquidate --safe-route cashOnly`. Buying BASE afterward requires a fresh spot quote. Combining that claim and purchase would test a separate cash-and-spot decision.
+A holder can exercise a right only once. Choosing a smaller BASE target still consumes that whole right. At the cap the hook funds a cash claim and closes the range. The holder tool can prepare that claim with `--liquidate --safe-route cashOnly`. An existing holder with ordinary spot approvals can also request `--safe-route cashPlusSpot` to collect the claim and buy an exact quantity of BASE in a single Safe transaction. [Signed cap claim and spot purchase](../cap-order/README.md).
 
 ```sh
 python3 research/rangecall-fork/allowances/range_only.py fresh-range.json
