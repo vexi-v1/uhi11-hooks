@@ -282,10 +282,18 @@ Eight buyer-initiated vanilla ETH call trades totaling 84 ETH appeared in a pres
 window with roughly comparable strikes and time remaining. These fills show that someone paid for
 short-dated upside. Vanilla exercise and settlement differ materially from RangeCall's dwindling
 inventory and lapse, and a buy can close a short. They establish neither a RangeCall clearing price
-nor distinct customers. The strongest reason to revisit FloorRange would be a size-specific executable
-underwriting offer in a pool with enough realized fees and low enough costs at that size. The
-corresponding RangeCall field test is a funded bid with an explicit minimum delivery and expiry.
+nor distinct customers. The strongest reason to revisit FloorRange would be a funded offer from an
+underwriter and an LP willing to surrender that fee share for the same floor, size and term.
 [Observed ETH call prints and contract differences](../research/call-demand/README.md).
+
+For RangeCall, collect two independent prices **before** the price path is known. Give both sides
+the same pool, tick range, opening inventory, expiry and cap rule. Ask the buyer to state when it
+learns its WETH requirement, how much USDC it can spend at entry, its maximum premium and how it
+would buy any missing WETH. Ask the LP for its minimum premium to keep the range committed and
+its ordinary plan for that inventory. Timestamp both prices before revealing either. An overlap
+at a Dutch price that the buyer can actually take would support this pairing. Execution by both
+funded parties would establish a sale. The local signers in this repository represent neither
+party's market demand.
 
 ## Could the LP just keep more quote?
 

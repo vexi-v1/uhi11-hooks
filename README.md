@@ -11,9 +11,15 @@ ordinary v4 pool. It spends **22.030079 USDC less** than taking cash and buying 
 that same pool, before gas. The writer finishes **19.777109 USDC behind** an equally funded
 ordinary LP at the same mark. [Run the demo](#finalist-demo) · [Inspect the signed local fork receipt](research/rangecall-fork/safe-example.json).
 
-FloorRange is the second prototype we evaluated under the cohort theme of Active Management and
-Curated Liquidity. The [selection evidence](docs/design-evidence.md#finalist-decision) covers both
-mechanisms, prior winners and the price paths where each side bears the cost.
+The 22.03 USDC is a saving for someone who already owns the right. With the whole order known
+and funded at auction time, the same Safe could instead buy early and spend **50.83 USDC less**
+over the full day. With its initial spend limited to 3.76 USDC, it saved **21.50 USDC after gas**
+against buying a little spot early and the rest later. [Three signed purchase strategies](research/rangecall-fork/SAFE-ENTRY.md).
+
+We also built FloorRange, a fee-funded floor for a v4 LP. On two 14-day windows, no allowed fee
+share covered the underwriter’s costs and matched a cash reserve for an LP concerned with its
+worst days. The team's finalist comparison covers both mechanisms and the closest prior winners.
+[Fee-share results](research/floorrange-share/README.md) · [Selection and judging evidence](docs/design-evidence.md#finalist-decision).
 
 The project code is MIT-licensed. Pinned dependencies include Uniswap v4 core and periphery,
 Solmate token helpers and Forge Standard Library test utilities.
