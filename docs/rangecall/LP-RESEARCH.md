@@ -110,14 +110,17 @@ RangeCall does not claim to bring more liquidity. What it gives an LP is a diffe
 range: a premium now, in exchange for the gain above the strike if the price runs. Over a full set of paths
 the LP's result against the same range without the right is exactly the premium minus what the holder
 receives; the prototype's scenario table shows both signs. Its value is as a composable, fully collateralised
-primitive (no oracle, no margin, no custom swap accounting, one token backs one unit), with 275 tests against
-the real PoolManager in both token orders.
+primitive (no oracle, no margin, no custom swap accounting, one token backs one unit). The original
+research build passed 275 RangeCall tests against the real PoolManager in both
+token orders. The [current verification totals](../../README.md) include subsequent exercise and quoting changes.
 
 ### What we claim and what we do not
 
-- **Claim:** the LP's upside above the strike is sold at a price fixed up front. That income depends on
-  volatility at the time of sale, not on trading volume, which is what failed LPs in October-November (volume
-  fell by about three quarters while volatility doubled).
+- **Premium income.** A filled bid fixes the premium paid to the LP. The contract computes the offer
+  from the curator's reserve, the lot, the cap and elapsed auction time. A buyer may consider expected
+  volatility and alternative prices when deciding whether to accept. In the October–November sample,
+  volume fell by about three quarters while volatility doubled. Independent bids would be needed
+  to measure how buyers price that exposure. [Auction price formula](SPEC.md#66-auction-price)
 - **Do not claim:** extra return on average, protection against the token's fall, existing demand from option
   buyers, or more liquidity in the pool. None of these is measured; we have no independent bids yet.
 - **Three different returns, kept apart:** swap fees; the result against holding the deposited tokens; and the

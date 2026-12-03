@@ -87,6 +87,12 @@ On a separate local branch, one trader buys BASE from the hooked pool after the 
 
 The holder sends the **same signed exercise**. Block 33 records status 0, zero logs and the trace returns `BaseBelowMin()` (`0x81e6cb2e`). The holder pays **148,845 gas**, or **0.000148845 native tokens** at 1 gwei. The script verifies the holder's and writer's token balances, the holder's right, the live series, the writer's shares and claimable premium immediately before and after the failure. The right remains available for another decision.
 
+This 100 BASE order is a partial purchase of the LP's lot. Its cash claim and available inventory
+depend on pool state when the transaction lands. The quantity, minimum cash claim and maximum gross
+strike limit what the holder accepts. A changed quote can leave the holder with a failed transaction
+and less time before expiry. The team's original deployment analysis scoped first use to a
+full-inventory purchase. [Design limits on partial exercise](../../docs/rangecall/RESULT.md#known-limits-spec-14-in-plain-words)
+
 The successful and failed receipts share a transaction hash because the signed bytes are identical. Their block hashes and statuses distinguish the two branches. The [supplementary receipt](example-stale-receipt.json) records both block references and the failed receipt. Each fresh `--json` run includes the measurements under `staleFillControl`. Interactive playback stays on the successful exercise.
 
 ## The writer's proceeds
