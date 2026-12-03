@@ -38,6 +38,36 @@ For the two ordering cases, the buyer uses 608,705 or 608,808 additional gas whi
 
 The curator independently spent 147,841 gas to open the series. The common third-party swap used 182,857 gas on the sold hook and 173,966 on the hookless pool. In the no-bid controls the analogous swap on the unsold hook used 187,270. The participant intervals above assign these costs to their actual separate payers. A buyer or writer who subsidizes a curator or trader must add that expense to its own bill. Test token minting, deployment, background liquidity, financing and hedging are outside the comparison.
 
+## Fixed-size sensitivity at 1 gwei
+
+The follow-up retained the whole-position right and tested exactly **1×, 10× and 100×** the original token quantities. The request, LP and background liquidity, funded token balances and trader input budget all grow together. The 0.05% fee, ticks, spot move, 1.0404 valuation mark and absolute times of the two market moves and exit stay fixed. This keeps the order's share of available inventory and the pool's price impact essentially constant. Local gas is measured anew for each size. The table intersects the two ordering cases by taking the higher writer floor and the lower buyer ceiling after each participant's own gas.
+
+| Size | Requested BASE | Writer's enrolled BASE | Binding writer minimum (QUOTE) | Binding buyer maximum (QUOTE) | Common width (QUOTE) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1× | 100 | 1,198.016133 | 6.844280 | 5.118600 | −1.725680 |
+| 10× | 1,000 | 11,980.161331 | 68.762913 | 67.621002 | −1.141911 |
+| 100× | 10,000 | 119,801.613310 | 687.949277 | 692.645308 | **+4.696031** |
+
+The 100× half-hour bid paid 611.108221 QUOTE and still missed the writer's floor. To test whether the auction could charge a feasible price, the runner reads the contract's actual Dutch ask at each candidate timestamp plus the two outside boundaries. Seconds **1400 through 1422** after auction start would have quoted inside the interval on this untouched local path. These 23 hypothetical timestamps do not imply 23 available blocks, bids, or fills. The rule chooses the quoted price closest to the interval midpoint of 690.297293 QUOTE, breaking ties in favor of the earlier second.
+
+**One selected bid actually mined**, at second **1411**, for **690.348587117336027650 QUOTE**. The same holder subsequently received all **10,000 BASE**. Its gross strike was 10,202.003199 QUOTE, its cash claim was 485.339336, and its premium-inclusive wallet debit was 10,407.012450. Buying the same quantity in the ordinary pool cost 10,411.135395 if the LP withdrew second and 10,411.328513 if it withdrew first. The signed exercise used 471,456 gas.
+
+| At the selected 100× bid, after participant gas | Buyer advantage over spot, QUOTE | Writer advantage over ordinary LP, QUOTE |
+| --- | ---: | ---: |
+| Buyer buys spot before ordinary LP withdrawal | +2.296721 | +2.399310 |
+| Ordinary LP withdraws before buyer buys spot | +2.489531 | +3.047982 |
+
+The buyer had 25,000 QUOTE in its wallet and paid the premium 392 seconds before exercise. The enrolled writer and the ordinary writer each started with 200,000 BASE, deposited 119,801.613310 BASE and held their positions for the same market move. The enrolled writer's deposit-to-redemption interval was 5,402 seconds. Its range used 5 million liquidity units alongside 50 million background units. A live venue would need comparable available depth for these size ratios to apply.
+
+Buyer gas was 793,333 for approval, bid and exercise, **608,741 / 608,844** more than the two spot alternatives. The writer spent 390,399 on approval, deposit and redemption, **11,844 less** than the ordinary LP. Opening the term separately cost the curator 147,829 gas (0.443487 QUOTE). The common trader spent another 8,891 gas on the sold hook relative to the plain pool (0.026673 QUOTE). If the writer also bore both external costs, its smaller modeled gain would fall to **1.929150 QUOTE**. The fixture omits financing costs, hedges, competition, timestamp uncertainty and any market impact beyond its own synthetic pools. This result tests mechanical feasibility after scaling both sides' capital; it does not establish demand or justify replacing the original demo.
+
+```sh
+python3 research/rangecall-sizing/scaled-premium.py > /tmp/rangecall-scaled.json
+cmp /tmp/rangecall-scaled.json research/rangecall-sizing/scaled-premium.json
+```
+
+The [scaled evidence](scaled-premium.json) records all three midpoint calibrations, both no-bid trade orderings, the 23-second quote window and the single signed selected result. The runner checks the 1× and 10× failures, the 100× fill, both participants' signed wallet gains, and the unchanged market and exercise timestamps.
+
 ## What would establish demand?
 
 This is an ex-post allocation of a known price path. Before bidding, the participants face future inventory, price and gas risk. A buyer with a delivery obligation and a writer with a different inventory or hedging objective may place different values on those outcomes. One favorable path cannot establish their valuations or an equilibrium auction price.

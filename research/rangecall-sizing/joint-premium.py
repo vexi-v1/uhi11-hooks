@@ -23,7 +23,7 @@ def receipt(node, raw):
                 status=1, gas=int(raw["gasUsed"], 16))
 
 
-def paired_controls(env):
+def paired_controls(env, bid_second):
     n = env.node
     root = n.rpc("eth_getBlockByNumber", "latest", False)["hash"]
     stamp = n.timestamp
@@ -34,9 +34,10 @@ def paired_controls(env):
     controls = {}
     for name in ("spot-first", "withdraw-first"):
         snap = n.rpc("evm_snapshot")
-        n.timestamp = env.start + 1800
+        n.timestamp = env.start + bid_second
         n.rpc("evm_setNextBlockTimestamp", n.timestamp)
         n.rpc("evm_mine")
+        n.timestamp = env.start + 1800
         moves = []
         event = env.advance(m.Q96 * 102 // 100, moves)
         order = ("spot", "withdraw") if name == "spot-first" else ("withdraw", "spot")
@@ -44,16 +45,16 @@ def paired_controls(env):
         for step in order:
             if step == "spot":
                 raw = n.send(env.buyer, env.swaps, m.SWAP, env.plain,
-                             f"(false,{m.REQUEST},{m.MAX_SQRT_PRICE_MINUS_ONE})", "(false,false)", "0x")
+                             f"(false,{env.request},{m.MAX_SQRT_PRICE_MINUS_ONE})", "(false,false)", "0x")
             else:
-                raw = env.position(env.control, env.plain, 200, 690, -m.TOTAL_LIQUIDITY)
+                raw = env.position(env.control, env.plain, 200, 690, -env.total_liquidity)
             operations[step] = receipt(n, raw)
         m.check(operations[order[1]]["block"] == operations[order[0]]["block"] + 1,
                 "Expected adjacent operations in the named order")
         buyer_end, writer_end = env.wallet(env.buyer), env.wallet(env.control)
-        m.check(buyer_end[0] - buyer_start[0] == m.REQUEST and
+        m.check(buyer_end[0] - buyer_start[0] == env.request and
                 m.words(n.call(env.buyer, env.hook, "balanceOf(address,uint256)", env.buyer, 1))[0] == 0,
-                "Spot must deliver exactly 100 BASE to a buyer who owns no right")
+                "Spot must deliver the entire request to a buyer who owns no right")
         controls[name] = dict(buyerFinal=buyer_end, writerFinal=writer_end, spotQuote=buyer_start[1]-buyer_end[1],
                               withdrawal=m.difference(writer_end, writer_start), operations=operations, moveEvent=event,
                               externalTrader=[receipt(n, tx) for tx in moves])
@@ -67,20 +68,21 @@ def quote_value(wallet):
     return (D(wallet[0]) * MARK + D(wallet[1])) / m.UNIT
 
 
-def main():
-    subprocess.run(["forge", "build", "--quiet", "--offline"], cwd=m.ROOT,
-                   env={**os.environ, "FOUNDRY_PROFILE": "default"}, check=True)
+def run(scale=1, choose_second=None, audit_capital=False):
     with m.fresh_node() as n:
         fixture, controls, buyer_start = None, None, None
         def compare(env):
             nonlocal fixture, controls, buyer_start
             fixture, buyer_start = env, env.wallet(env.buyer)
-            controls = paired_controls(env)
-        row = m.run_case(n, 1, "original", before_bid=compare)
+            second = choose_second(env) if choose_second else 1800
+            controls = paired_controls(env, second)
+            return second
+        row = m.run_case(n, 1, "original", before_bid=compare, scale=scale)
         reference = json.loads((m.ROOT / "demo/rangecall/example-receipt.json").read_text())
         txs = row["transactions"]
-        m.check(txs["exercise"]["hash"] == reference["exerciseTx"] and row["writerCombined"] == reference["lpRedeemable"],
-                "Canonical exercise or withdrawal changed")
+        if scale == 1 and choose_second is None:
+            m.check(txs["exercise"]["hash"] == reference["exerciseTx"] and row["writerCombined"] == reference["lpRedeemable"],
+                    "Canonical exercise or withdrawal changed")
         buyer_final, writer_final = fixture.wallet(fixture.buyer), fixture.wallet(fixture.writer)
         def gas(*ops):
             return sum(txs[k]["gas"] for k in ops)
@@ -115,7 +117,22 @@ def main():
                                  bid=txs["bid"], exercise=txs["exercise"], redeem=txs["writerRedeem"],
                                  externalTrader=[receipt(n, raw) for raw in fixture.canonical_moves]),
                       noBidControls=controls)
-    print(json.dumps(result, indent=2))
+        if audit_capital:
+            def timestamp(tx):
+                raw = n.rpc("eth_getTransactionReceipt", tx["hash"])
+                return int(n.rpc("eth_getBlockByHash", raw["blockHash"], False)["timestamp"], 16)
+            result["capital"] = dict(auctionStart=row["auctionStart"], bidTimestamp=row["bidTimestamp"],
+                                     depositTimestamp=timestamp(txs["writerDepositHook"]), exerciseTimestamp=timestamp(txs["exercise"]),
+                                     redeemTimestamp=timestamp(txs["writerRedeem"]), traderTimestamps=[timestamp(tx) for tx in result["right"]["externalTrader"]],
+                                     deposited=row["hookBaseDeposited"], available=row["remainingBase"], bought=row["bought"],
+                                     strike=row["strike"], cashClaim=row["actualClaim"])
+    return result
+
+
+def main():
+    subprocess.run(["forge", "build", "--quiet", "--offline"], cwd=m.ROOT,
+                   env={**os.environ, "FOUNDRY_PROFILE": "default"}, check=True)
+    print(json.dumps(run(), indent=2))
 
 
 if __name__ == "__main__":
