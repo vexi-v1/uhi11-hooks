@@ -38,5 +38,5 @@ Each LP supplied 41.1282 BASE and 41.1282 QUOTE at inception. The underwriter po
 Use `python3 demo/floorrange/run.py --present` to pause on the LP's live quote before signing, then pause
 on both parties' balance changes before the underwriter claims. The [example exercise](example-receipt.json)
 was mined in block 34, used 449,404 gas and is paired with the control withdrawal in that same block.
-The file retains signed bytes, token balances and four receipts from a 39-transaction local run.
-Fresh runs randomize the wallets and produce new hashes. [Presentation guide](../../docs/finalist-demo.md).
+The file retains signed bytes, token balances and five receipts from a 39-transaction local run, including the writer's price-guarded funding transaction.
+Fresh runs randomize the wallets and produce new hashes. [Presentation guide](../../docs/floorrange/DEMO.md).

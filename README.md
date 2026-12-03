@@ -21,29 +21,29 @@ mechanisms that failed, and what RangeCall does and does not claim.
 | Hook | Tests | Hook permissions | Runtime size |
 | --- | ---: | --- | ---: |
 | RangeCall | 291 passing | `beforeInitialize`, `afterSwap` (0x2040) | 24,416 B |
-| FloorRange | 224 passing | `beforeInitialize`, `afterSwap` (0x2040) | 23,361 B |
+| FloorRange | 230 passing | `beforeInitialize`, `afterSwap` (0x2040) | 23,772 B |
 
 Both run against the real `PoolManager`, in both token orders, with a static fee, no return-delta permission,
 no owner and no price oracle.
 
-The full suite has 524 tests, including three shared fixture tests and six V4Quoter integration tests.
+The full suite has 530 tests, including three shared fixture tests and six V4Quoter integration tests.
 The latter compare exact-input and exact-output quotes to executed swaps in both directions and token
 orders. They also exercise the swap that closes a RangeCall series at its cap.
 
 ## Finalist demo
 
-FloorRange lets a covered LP sell the base remaining in its v4 position at a pre-funded floor.
-Run the signed local exercise, see both parties' wallet balances and compare an equally funded
-plain LP exiting in the same block.
+RangeCall lets a buyer reserve inventory that continues to serve v4 swaps. The holder signs one
+exercise with a 100-base minimum. The demo reconciles the gross strike, cash claim, wallet balances,
+writer redemption and an equally funded plain LP withdrawal against mined local receipts.
 
 ```sh
-python3 demo/floorrange/run.py
+python3 demo/rangecall/run.py
 ```
 
-[3-minute 25-second presentation](docs/finalist-demo.md) ·
-[FloorRange receipt and checks](demo/floorrange/README.md) ·
-[RangeCall alternative and its signed exercise](demo/rangecall/README.md) ·
-[Why FloorRange leads](docs/design-evidence.md#finalist-decision).
+[Four-minute presentation guide](docs/finalist-demo.md) ·
+[RangeCall receipt and checks](demo/rangecall/README.md) ·
+[FloorRange alternative and its signed exercise](demo/floorrange/README.md) ·
+[Why RangeCall leads](docs/design-evidence.md#finalist-decision).
 
 ## Compare an LP's choices
 

@@ -82,11 +82,23 @@ routing by a public Uniswap interface require separate evidence.
 
 ## Finalist decision
 
-**Lead with FloorRange.** The question for the LP is whether to exchange a known share of future
-fees for a minimum price on the base still in the position. The LP can size that trade directly from
-the exercise receipt. The same receipt identifies who bought the base and exactly where the quote
-came from. A matched plain LP can exit in the same block. This makes the trade-off visible in one
-transaction even to someone who has never seen the protocol.
+**Lead with RangeCall.** A buyer reserves the right to buy inventory from an LP that continues to
+quote swaps. A single guarded exercise shows the actual base delivered, the cash claim, the strike
+and the price the LP accepted for selling the right. The same-close withdrawal of a plain LP identifies
+the cost borne by the seller.
+
+FloorRange led after the first signed demos because its protected exit is easy to explain. The
+14-term replay changed our choice. In the sampled v4 pool the writer had positive expected gross
+income *in the sample at marginal size*. At 5% carrying cost, accounting for the observed starting
+liquidity and a hypothetical 1 USDC lifecycle gas cost eliminated that margin at every tested size.
+The most the model supported was 0.115–0.144 USDC per term. Pricing the measured calls at the
+historical blocks' base fees and median effective tips changes the conclusion for low-cost fills:
+the modeled writer clears roughly **0.028–0.058 USDC per filled term** if another party pays settlement.
+Paying for settlement itself removes that margin. A viable low-cost case exists in this sample, with
+little room for errors, additional fees or risk compensation. RangeCall uses the assets the LP already
+placed in the range, vests the premium upfront, and has the more distinctive treatment of live
+inventory. This is the team's choice for the competition. Neither auction has demonstrated a willing
+bidder for the actual right. [Matched onchain replay and capacity limits](../research/v4-term-replay/README.md).
 
 | Official criterion | How the team weighs the evidence |
 | --- | --- |
@@ -115,12 +127,14 @@ transaction even to someone who has never seen the protocol.
   auction fill at a lower price remains economically possible. [Paired price replay](../research/decision-replay/README.md)
   and [full-year challenge](../research/annual-replay/README.md).
 
-A change in evidence can change the lead. A funded RangeCall buyer showing executable bids for a
-specified inventory target and expiry would strengthen RangeCall. If a comparable v4 range generates
-too little fee income for a FloorRange writer's conditional loss, cost of capital and execution costs,
-the coverage auction has no demonstrated source of supply. An unfilled auction and a filled auction
-at an assumed price are different outcomes. The evidence here supports a technical finalist and an
-explicit test for demand.
+Eight buyer-initiated vanilla ETH call trades totaling 84 ETH appeared in a prespecified one-day
+window with roughly comparable strikes and time remaining. These fills show that someone paid for
+short-dated upside. Vanilla exercise and settlement differ materially from RangeCall's dwindling
+inventory and lapse, and a buy can close a short. They establish neither a RangeCall clearing price
+nor distinct customers. The strongest reason to revisit FloorRange would be a size-specific executable
+underwriting offer in a pool with enough realized fees and low enough costs at that size. The
+corresponding RangeCall field test is a funded bid with an explicit minimum delivery and expiry.
+[Observed ETH call prints and contract differences](../research/call-demand/README.md).
 
 ## Could the LP just keep more quote?
 
@@ -160,3 +174,15 @@ A 26.5% share translates to **3.92–4.43 bp of escrow** before costs. The inter
 intra-block move across an uninitialized virtual range boundary. Pool observations and exchange-price
 replays describe different portfolios. Only bids for a live FloorRange term would establish its
 clearing fee share. [Pool, blocks and fee reconstruction](../research/v4-fees/README.md).
+
+
+## What the RangeCall buyer pays for timing
+
+The full-year buyer averaged −14.30 bp per offered day at the hypothetical halfway fill. Waiting
+until the last full minute of the same one-hour Dutch auction reduced premium paid by 28.80 bp per
+offered day and reduced gross payoff by 1.04 bp. Net became +13.46 bp per offered day before costs,
+with the matched sellers correspondingly behind plain LPs. Of 365 offered terms, the late policy
+could fill 345 assuming no other buyer. The same late policy lost 8.07 bp per offered day in the
+2026 fortnight. Execution timing, another buyer, gas, willingness to sell at the clearing price
+and the need to fund physical exercise remain real constraints.
+[Timing rules, late fills and distribution](../research/auction-timing/README.md).

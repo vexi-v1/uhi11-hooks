@@ -1,33 +1,35 @@
-# FloorRange in under four minutes
+# RangeCall in under four minutes
 
-**Can an LP still get quote when its range has turned entirely into the falling token?**
+**Can I reserve a 100-token purchase without making the LP pull its inventory out of Uniswap?**
 
 Use the repository root with the pinned submodules, Foundry, solc 0.8.26 and Python installed.
-Show the command and its output in a terminal. It mines a fresh chain locally. The mock ERC-20s have
-18 decimals. A new run produces a new signed transaction hash.
+The command starts a disposable Anvil chain, deploys both v4 pools and waits for the presenter
+before signing the exercise. Token amounts below refer to the demo's 18-decimal assets.
 
 ```sh
-python3 demo/floorrange/run.py --present
+python3 demo/rangecall/run.py --present
 ```
 
-| Elapsed | What to show | What to say |
+| Elapsed | Screen | Suggested narration |
 | --- | --- | --- |
-| 0:00–0:25 | The opening question. | “Two LPs each start with 41.1282 base and 41.1282 quote. They choose the same range. One would rather give up some fees than have to sell all that base into a drawdown.” |
-| 0:25–0:55 | Run the command. Point to the deposit and winning auction. | “An underwriter locks 77.2514 quote for the right to 26.5% of the fees earned by this position. Both v4 pools trade the same quantities along the same path. Both have liquidity beyond the comparison range.” |
-| 0:55–1:40 | Highlight the protected LP's signed exercise hash and its quote balance. | “Base has fallen from 1 to 0.75. The LP signs once. The hook removes the LP's liquidity, delivers 84.0205 base against escrow and pays 77.2514 quote for it. The wallet also receives its share of fees. Its proceeds are worth 77.3807 quote at the closing price.” |
-| 1:40–2:15 | Show the plain LP's withdrawal on the adjacent line. | “Another LP withdrew in the same block with the same position and fees before the split. It receives mostly base, worth 63.1912 quote in total. An actual one-base sale after both exits clears at 0.747685 quote in either pool. That sale includes fee and price impact. The position totals use the common 0.75 mark.” |
-| 2:15–2:50 | Show the underwriter's wallet, recorded inventory and final claim. | “The 14.1894-quote difference comes from the other side. The transaction records the base the underwriter bought. Its wallet receives the base and fees when it claims. At 0.75 its proceeds are worth 63.0620 quote against 77.2514 locked.” |
-| 2:50–3:25 | Show the flat and rebound rows from the scenario results. | “In a flat market the protected LP pays away some fees. After exercise it misses a rebound on the base it sold. The underwriter needs enough fee income to cover the risk, gas and its cost of funds. The contract proves who pays. A competitive auction still needs real bidders.” |
+| 0:00–0:25 | Buyer and LP | “I might need 100 base tokens later. I want to reserve the choice now. An LP is already offering base along a sell range. RangeCall lets the LP sell that choice while its inventory keeps serving swaps.” |
+| 0:25–0:55 | Run the command. Show the right, premium and current quote. | “The LP puts 1,198.0161 base into the same range as our plain LP. The buyer pays 6.1111 quote for one transferable right. Both pools then trade to the same price. By now part of the inventory has sold. I set a minimum delivery of 100.” |
+| 0:55–1:40 | Press Enter. Highlight the buyer's signed transaction and wallet. | “One exercise delivers exactly 100 base. The strike costs 102.0200 quote. Inventory already sold earned a 4.8534 cash claim, so my wallet pays 97.1666 net. You can see base go from zero to 100 and quote from 243.8889 to 146.7223. A short fill would revert and leave me the right.” |
+| 1:40–2:15 | Show what the seller actually receives. | “The writer's wallet doesn't change at the buyer's signature. Its claim is fixed, and the later redemption pays 615.1075 base and 601.0435 quote including premium. The plain LP withdraws 715.1075 base and 497.7658 quote. The writer gave up 100 base for 103.2777 additional quote. At the closing mark it is 0.7623 quote behind the plain LP.” |
+| 2:15–2:55 | Highlight the exact-output spot receipt. | “What if I'd skipped the auction and bought the same 100 tokens at that moment? A real v4 swap from the same market state spends 104.1114 quote including fee and price impact. My exercise plus the earlier premium costs 103.2777. The difference before gas is just 0.8336 quote. Extra transactions can easily use that up.” |
+| 2:55–3:30 | Show the gas comparison and the no-exercise case. | “If I already own the right, I can take its cash and buy 100 on spot. We ran those two transactions. Together they cost 99.2580 quote. Direct physical exercise costs 97.1666, saving 2.0913 quote and one transaction. Buying the right from scratch also costs premium and gas. If I never exercise and the cap is never reached, I lose that premium.” |
 
-Press Enter once after explaining the live exercise quote and again after showing the balances. Drop
-`--present` for an unattended run. The official video limit is under five minutes and the organizer
-prohibits AI voices. The timing above allows the presenter to record in their own voice.
+**What the recording proves.** The exercise is one signed transaction on a fresh local chain.
+The auction bid, LP redemption and actual spot purchase have their own receipts. The spot control is
+run from the matched starting state so it cannot move the LP withdrawal baseline. A buyer who
+already owns the right can also close for cash and buy on spot; the control exercises that cash-only right and executes the 100-base spot purchase. If the LP has
+already sold out at the cap, settlement is in cash and no physical supply remains. The no-bid and early spot-purchase decisions have different starting
+portfolios.
 
-The highlighted transaction is the protected LP's call to `exercise`. Deployment, auction funding,
-the control LP's withdrawal, final collection and the one-base depth check each have their own receipt.
-Use `--evidence /tmp/floorrange-demo.json` with a new filename to retain the signed bytes, all mined
-receipts, both token balances, booked underwriter proceeds and the comparison exit.
+Use the presenter’s own narration. The official video limit is under five minutes and AI voices are
+prohibited. This cue sheet leaves thirty seconds within the team's four-minute limit. Running
+`python3 demo/rangecall/run.py --json` saves machine-readable evidence to stdout.
 
-[Execution and accounting checks](../demo/floorrange/README.md) ·
-[Flat and rebound controls](floorrange/RESULT.md#scenario-table) ·
-[Judging criteria and finalist decision](design-evidence.md#finalist-decision).
+[Verified transactions and balances](../demo/rangecall/README.md) ·
+[Finalist choice and prior winners](design-evidence.md#finalist-decision) ·
+[Alternate FloorRange demonstration](floorrange/DEMO.md).
