@@ -332,6 +332,12 @@ def check_order(n, url, base0):
     assert 0 < budget_route["baseReceivedRaw"] < entry["spotAtPremium"]["baseReceivedRaw"]
     equal = compare(before_bid=True, entry_budget=bid["premiumRaw"])
     assert equal["bid"]["withinEntryBudget"] and equal["spotAtEntryBudget"] == dict(entry["spotAtPremium"], swapKind="exactInput")
+    assert equal["spotWithBidChange"]["status"] == "hold"
+    assert equal["spotWithBidChange"]["maxCombinedQuoteSpendRaw"] == bid["premiumRaw"]
+    change = compare(before_bid=True, entry_budget=2 * bid["premiumRaw"])["spotWithBidChange"]
+    assert change["maxCombinedQuoteSpendRaw"] == 2 * bid["premiumRaw"]
+    assert change["quoteSpendRaw"] == bid["premiumRaw"] and change["baseReceivedRaw"] == entry["spotAtPremium"]["baseReceivedRaw"]
+    assert half["spotWithBidChange"]["status"] == "unavailable"
     for limit in (entry["spotFull"]["quoteSpendRaw"], 2**256 - 1):
         complete = compare(before_bid=True, entry_budget=limit)
         assert complete["spotAtEntryBudget"] == dict(entry["spotFull"], swapKind="exactOutput")
@@ -344,7 +350,8 @@ def check_order(n, url, base0):
     snap, timestamp = n.rpc("evm_snapshot"), n.timestamp
     small_buyer = n.rpc("eth_accounts")[4]
     n.send(holder, quote, "transfer(address,uint256)", small_buyer, bid["premiumRaw"])
-    unapproved = compare(who=small_buyer, before_bid=True)
+    unapproved = compare(who=small_buyer, before_bid=True, entry_budget=2**128)
+    assert unapproved["spotWithBidChange"]["status"] == "unavailable"
     assert unapproved["bid"]["balanceCoversSpend"] and not unapproved["bid"]["allowanceCoversSpend"]
     assert unapproved["bid"]["status"] == "unavailable"
     n.send(small_buyer, quote, "approve(address,uint256)", hook, bid["premiumRaw"])

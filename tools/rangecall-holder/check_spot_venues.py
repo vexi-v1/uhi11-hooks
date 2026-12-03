@@ -225,6 +225,16 @@ class VenueChecks(unittest.TestCase):
             row = data[key]
             self.assertEqual((row["quoteSpendRaw"], row["baseReceivedRaw"]), amounts)
             self.assertEqual((row["spotVenue"]["protocol"], row["spotVenue"]["fee"]), ("v3", 100))
+        change = data["spotWithBidChange"]
+        self.assertEqual((change["maxBidPremiumRaw"], change["quoteSpendRaw"], change["baseReceivedRaw"],
+                          change["maxCombinedQuoteSpendRaw"]), (7, 3, 3, 10))
+        self.assertEqual(entry(7)["spotWithBidChange"]["status"], "hold")
+        self.assertEqual(entry(6)["spotWithBidChange"]["status"], "unavailable")
+        large = entry(500)["spotWithBidChange"]
+        self.assertEqual((large["swapKind"], large["maxCombinedQuoteSpendRaw"], large["guaranteedUnspentEntryQuoteRaw"]),
+                         ("exactOutput", 105, 45))
+        self.assertEqual(entry(10, False, False)["spotWithBidChange"]["status"], "unavailable")
+        self.assertEqual(entry(10, phase="Live")["spotWithBidChange"]["status"], "unavailable")
         self.assertEqual(entry(500)["spotAtEntryBudget"]["swapKind"], "exactOutput")
         self.assertEqual(entry(0)["spotAtEntryBudget"]["status"], "hold")
         self.assertEqual(entry(10, False)["spotAtPremium"]["spotVenue"]["protocol"], "v3")

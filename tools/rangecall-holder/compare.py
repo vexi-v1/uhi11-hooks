@@ -605,26 +605,29 @@ def compare_entry(out, read, uint, entry_budget=None, purchase_venues=None):
                     targetRemainingRaw=max(0, target - received), balanceCoversSpend=balance >= spent, **details)
 
     full = out["spotFull"] = spot_quote(False, target)
+    def spot_with_limit(limit):
+        if limit == 0:
+            return dict(status="hold", quoteSpendRaw=0, baseReceivedRaw=0,
+                        targetRemainingRaw=target, balanceCoversSpend=True)
+        if full["status"] == "quoted" and full["quoteSpendRaw"] <= limit:
+            return dict(full, swapKind="exactOutput")
+        route = spot_quote(True, limit)
+        if route["status"] == "quoted":
+            if route["baseReceivedRaw"] > target:
+                return unavailable("Could not verify a spot purchase bounded by the requested target")
+            route["swapKind"] = "exactInput"
+        return route
+
     if entry_budget is not None:
         if not 0 <= entry_budget < 2**256:
             raise ValueError("Entry budget must be a nonnegative uint256 QUOTE amount")
         spendable = min(entry_budget, balance)
-        out.update(entryBudgetRaw=entry_budget, spendableAtEntryRaw=spendable)
-        if spendable == 0:
-            budget_route = dict(status="hold", quoteSpendRaw=0, baseReceivedRaw=0,
-                                targetRemainingRaw=target, balanceCoversSpend=True)
-        elif full["status"] == "quoted" and full["quoteSpendRaw"] <= spendable:
-            budget_route = dict(full, swapKind="exactOutput")
-        else:
-            budget_route = spot_quote(True, spendable)
-            if budget_route["status"] == "quoted":
-                if budget_route["baseReceivedRaw"] > target:
-                    budget_route = unavailable("Could not verify a spot purchase bounded by the requested target")
-                else:
-                    budget_route["swapKind"] = "exactInput"
-        out["spotAtEntryBudget"] = budget_route
+        out.update(entryBudgetRaw=entry_budget, spendableAtEntryRaw=spendable,
+                   spotAtEntryBudget=spot_with_limit(spendable))
     if out["phase"] != "Auction":
         reason = f"Series phase is {out['phase']}; no current auction ask"
+        if entry_budget is not None:
+            out["spotWithBidChange"] = unavailable(reason)
         return dict(out, bid=unavailable(reason), spotAtPremium=unavailable(reason))
     premium, _, lot, _, _ = read(hook, "quote(uint256)", series)
     allowance = uint(quote, "allowance(address,address)", buyer, hook)
@@ -640,6 +643,18 @@ def compare_entry(out, read, uint, entry_budget=None, purchase_venues=None):
         if paid != premium:
             raise ValueError("Auction quote and pinned bid simulation disagree")
         bid["status"] = "simulated"
+    if entry_budget is not None:
+        if premium > spendable:
+            change = unavailable("The displayed bid exceeds the funded entry limit")
+        elif bid["status"] != "simulated" or not bid["allowanceCoversSpend"]:
+            change = unavailable("The buyer cannot currently place the bid at the displayed ask")
+        else:
+            change = spot_with_limit(spendable - premium)
+            if "quoteSpendRaw" in change:
+                maximum = premium + change["quoteSpendRaw"]
+                change.update(maxBidPremiumRaw=premium, maxCombinedQuoteSpendRaw=maximum,
+                              guaranteedUnspentEntryQuoteRaw=spendable - maximum)
+        out["spotWithBidChange"] = change
     return dict(out, bid=bid, spotAtPremium=spot_quote(True, premium))
 
 
@@ -691,6 +706,8 @@ def present(result):
             if "withinEntryBudget" in bid:
                 print(f"Whole-lot premium within spending limit: {bid['withinEntryBudget']}.")
             choices.append(("spotAtEntryBudget", "Buy up to the target with the available entry budget"))
+            if "spotWithBidChange" in result:
+                choices.append(("spotWithBidChange", "Spot purchase after reserving the displayed bid maximum"))
         for key, label in choices:
             route = result[key]
             if route["status"] in ("quoted", "hold"):
@@ -700,6 +717,9 @@ def present(result):
                       f"Balance covers spend: {route['balanceCoversSpend']}.")
             else:
                 print(f"{label}  {route['reason']}")
+            if "maxCombinedQuoteSpendRaw" in route:
+                print(f"  Maximum premium plus spot payment {amount(route['maxCombinedQuoteSpendRaw'], 'quote')}. "
+                      "An improved bid price stays in the wallet.")
             if route.get("spotVenue"):
                 venue = route["spotVenue"]
                 print(f"  Spot venue {venue['protocol']} at {venue['fee']} pips, before gas.")
@@ -861,6 +881,7 @@ def main():
             result.get("spotFull", {}),
             result.get("spotAtPremium", {}),
             result.get("spotAtEntryBudget", {}),
+            result.get("spotWithBidChange", {}),
         ):
             for key, value in group.items():
                 if key.endswith("Raw"):

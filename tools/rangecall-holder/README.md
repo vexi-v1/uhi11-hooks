@@ -75,6 +75,8 @@ python3 research/rangecall-fork/safe_entry.py fresh-entry.json
 python3 research/rangecall-fork/run.py --verify fresh-entry.json
 ```
 
+With an explicit entry budget the `spotWithBidChange` row first reserves the whole displayed auction ask. It quotes how much spot BASE the remaining wallet funds could buy, caps the spot purchase at the requested target and reports a maximum combined QUOTE payment. A lower execution premium leaves additional QUOTE in the wallet. An unfunded, unapproved or unfillable bid makes this combined choice unavailable.
+
 ## Exit when an order is cancelled
 
 Use `--liquidate` when the holder wants **zero additional BASE**. It compares the cash claim with exercising for every available BASE and selling that exact quantity in the specified ordinary pool. The sale uses the official exact-input quote at the same block. The JSON reports each consumed right's net QUOTE cost in `netQuoteRaw`. A negative cost is a payment to the holder. Holding the right takes no action and pays nothing immediately. Either exit can cost more than waiting.
