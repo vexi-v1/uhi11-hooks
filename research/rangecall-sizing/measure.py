@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from types import SimpleNamespace
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
@@ -36,7 +37,7 @@ def principal(liquidity, price):
     return [(liquidity * Q96) * (upper - price) // upper // price, liquidity * (price - lower) // Q96]
 
 
-def run_case(n, divisor, path):
+def run_case(n, divisor, path, before_bid=None):
     admin, writer, holder, control, trader = n.rpc("eth_accounts")[:5]
 
     def deploy(name, signature, *args):
@@ -89,7 +90,7 @@ def run_case(n, divisor, path):
     for pool in (hooked, plain):
         position(admin, pool, -6000, 6000, 10 * TOTAL_LIQUIDITY)
     start = n.timestamp + 3600
-    n.send(admin, hook, "openSeries(int24,int24,uint40,uint40,uint40,uint16,uint128)",
+    opened = n.send(admin, hook, "openSeries(int24,int24,uint40,uint40,uint40,uint16,uint128)",
            200, 690, start, start + 3600, start + 86400, 20, 10_000 * UNIT)
     writer_start, control_start = wallet(writer), wallet(control)
     record("writerDepositHook", n.send(writer, hook, "deposit(uint256,uint128,uint256)", 1, sale, MAX))
@@ -103,25 +104,33 @@ def run_case(n, divisor, path):
     check(0 <= writer_deposit[0] - control_deposit[0] <= 1 and writer_deposit[1] == control_deposit[1] == 0,
           "Opening allocations differ by more than v4's separate round-up")
 
-    n.timestamp = start + 1800 - 1
-    buyer_start = wallet(holder)
-    record("bid", n.send(holder, hook, "bid(uint256,uint256,address)", 1, MAX, holder))
-    premium = buyer_start[1] - wallet(holder)[1]
-    bid_time = n.timestamp
     swap_topic = cast("keccak", "Swap(bytes32,address,int128,int128,uint160,uint128,int24,uint24)")
 
-    def advance_both(target):
+    def advance_both(target, receipts=None):
         moves = []
         for pool in (hooked, plain):
             tx = n.send(trader, swaps, SWAP, pool, f"(false,{-10**26},{target})", "(false,false)", "0x")
+            if receipts is not None:
+                receipts.append(tx)
             event = next(log for log in tx["logs"] if log["address"].lower() == manager.lower()
                          and log["topics"][0] == swap_topic)
             moves.append(words(event["data"]))
         check(moves[0] == moves[1] and moves[0][2] == target, "Trader's two Swap events differ")
         return moves[0]
 
+    canonical_moves = []
+    if before_bid is not None:
+        before_bid(SimpleNamespace(node=n, start=start, buyer=holder, writer=writer, control=control,
+                                   hook=hook, plain=plain, swaps=swaps, wallet=wallet, position=position,
+                                   advance=advance_both, opened=opened, canonical_moves=canonical_moves,
+                                   initial_writer=writer_start, initial_control=control_start))
+    n.timestamp = start + 1800 - 1
+    buyer_start = wallet(holder)
+    record("bid", n.send(holder, hook, "bid(uint256,uint256,address)", 1, MAX, holder))
+    premium = buyer_start[1] - wallet(holder)[1]
+    bid_time = n.timestamp
     price = Q96 * 102 // 100
-    first_move = last_move = advance_both(price)
+    first_move = last_move = advance_both(price, canonical_moves if before_bid is not None else None)
     quote_result = n.call(holder, lens, "prepareExerciseWithMinBase(address,uint256,uint128,uint128,uint16,bytes)",
                           hook, 1, REQUEST, REQUEST, 0, "0x")
     raw, quoted = bytes.fromhex(quote_result[2:]), words(quote_result)

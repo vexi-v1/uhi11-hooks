@@ -126,6 +126,23 @@ placed in the range, vests the premium upfront, and has the more distinctive tre
 inventory. This is the team's choice for the competition. Neither auction has demonstrated a willing
 bidder for the actual right. [Matched onchain replay and capacity limits](../research/v4-term-replay/README.md).
 
+A second 14-day window in the same Ethereum pool further narrowed the case. From November 5–18 the
+fixed-quantity RangeCall buyer at 01:59 lost **0.44 bp** before gas, compared with **17.57 bp lost**
+from November 19–December 2. With all remaining inventory, the earlier window appeared profitable
+at +6.34 bp. The 26.5% FloorRange writer in the earlier window lost **0.40–0.60 bp** even before
+financing and gas. The fee share needed to cover its marginal expected payout and 5% financing in
+that sample was **36.24%–38.03%**, before gas. Those rates would also cost the covered LP more.
+[Prespecified holdout and pricing assumptions](../research/v4-holdout/README.md).
+
+**Could both parties have beaten their alternatives on the demo trade?** We actually executed the
+spot buyer and ordinary LP together on one hookless pool, reversing their transaction order in a
+second run. At a common closing mark, the buyer's maximum and LP's minimum premium overlapped by
+just **0.0649–0.0733 QUOTE** before gas. The 6.1111 QUOTE paid in the demo was below both writer
+minimums. At 1 gwei and 3,000 QUOTE per native token each interval disappeared. For a sale before
+the price move, the buyer and LP must value the possible outcomes differently enough to cover their
+costs. The field test is to obtain independent bid and ask prices for the same quantity, lot,
+expiry and gas terms. [Both transaction orders, receipts and thresholds](../research/rangecall-sizing/JOINT-PREMIUM.md).
+
 | Official criterion | How the team weighs the evidence |
 | --- | --- |
 | Originality · 30% | RangeCall has the stronger claim to an unusual right over a working sell range. FloorRange has the closer insurance precedent. Its distinct claim is physical delivery from a working LP position against fully reserved quote at an auctioned fee share. |

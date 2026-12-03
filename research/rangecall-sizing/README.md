@@ -2,6 +2,8 @@
 
 One LP supplies the same total liquidity and sells a single right over all, half or one-sixth of it. The same LP keeps the remainder in an ordinary v4 position at the same ticks in the hooked pool. Half the liquidity covers the 100 BASE order at both tested prices. One-sixth gives the lowest premium and buyer cost at the original close, but leaves only 36.308192 BASE at the higher price. The whole position gives the buyer a larger cash claim and the writer a larger lapse premium.
 
+[Which premium covers both the buyer and writer on the same path?](JOINT-PREMIUM.md)
+
 ## What the buyer actually pays
 
 Nine local Anvil runs use the production RangeCall, the real v4 PoolManager and the official test routers. At the original close, the gross strike for the same 100 BASE is **102.020031989393413798 QUOTE** at every size. A separately mined exact-output spot swap from the same decision state costs **104.111353946834373219 QUOTE**, including the fee and price impact. Buyer lifecycle cost includes the auction premium plus the gross strike less the cash claim.
