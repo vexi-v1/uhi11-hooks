@@ -1,0 +1,29 @@
+# Buy 0.75 WETH in one Safe transaction
+
+I already hold the right and want **0.75 WETH**. The range has **0.683634796190046459 WETH** left. My new one-owner Safe executes one transaction to exercise for all of it and buy the remaining **0.066365203809953541 WETH** from a plain v4 pool. In the matched pool, the batch spends **1,352.240743 USDC**, saving **22.030079 USDC** against taking the cash claim and buying all 0.75 WETH in one Safe transaction. [Focal signed receipt and alternative branches](safe-example.json)
+
+This is a larger request than the original 0.083471 WETH demo on the same November 15 path. The owner authorizes the Safe batch with an EIP-712 signature and signs the outer Ethereum transaction. All four signed alternatives start from the same Safe, nonce, right, 1,996.239915 USDC wallet, mark and parent block. The owner pays native gas. The new RangeCall, bidders and trades run on private Anvil chain 31337 forked at Ethereum block 26,423,850. Only the source contracts and historical pool state came from Ethereum.
+
+| Venue and single-transaction decision | Exercise strike | Cash claim | Ordinary spot debit | Net USDC spent | Gas | Ending USDC |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Matched twin · exercise + top-up | 1,234.839488 | 4.408968 | 121.810223 | **1,352.240743** | 569,831 | 643.999172 |
+| Matched twin · cash + buy all | 0 | 4.408968 | 1,378.679790 | 1,374.270822 | 517,422 | 621.969093 |
+| Historical pool · exercise + top-up | 1,234.839488 | 4.408968 | 121.914969 | 1,352.345489 | 574,565 | 643.894426 |
+| Historical pool · cash + buy all | 0 | 4.408968 | 1,390.447720 | 1,386.038752 | 544,311 | 610.201163 |
+
+Every branch ends with exactly 0.75 WETH and zero rights. The guard requires all the quoted physical inventory; the router caps the USDC payment at the official Quoter's exact-output price and enforces minimum WETH received. The matched twin has identical price, fees, active liquidity and deposits to the working range before exercise. The historical pool has less depth and charges a protocol fee. At 1 gwei and the common 1,834.265489 USDC/WETH mark, the twin saving including 52,409 extra gas is **21.933947 USDC**. The historical-pool saving is 33.637769 USDC. These are realized counterfactuals on one selected path with a willing buyer.
+
+The Safe received 2,000 USDC directly from the fixture funder. The Safe itself paid **3.760085 USDC** in the auction, set itself as the receipt recipient and held the right before the decision. That premium is common and sunk for both holder choices. Creating the proxy used 236,464 owner-paid gas, the funder's token transfer used 62,248, the Safe's three approvals together used 165,662 and the Safe bid used 324,121. Approvals cap USDC at 2,000 for both the hook and Permit2; the Permit2 allowance to Universal Router is also 2,000 with a two-day expiration from setup. An existing funded and approved Safe avoids those setup operations. The owner signed the inner EIP-712 Safe transactions and the outer relay transactions, with no gas reimbursement from the Safe. No transfer of the right or owner-funded migration of an existing position was needed.
+
+**Writer.** Exercise leaves its wallet unchanged at 1.000000000000000356 WETH and zero USDC. It can then redeem **zero WETH and 1,810.333464 USDC**, including the original premium, and the signed redemption delivers that amount. The ordinary LP on a snapshot of the same decision parent receives **0.683634796190046459 WETH and 576.142859 USDC**. This measures the ordinary withdrawal before the buyer's top-up moves the twin price. A second withdrawal after a batch on the separate historical pool reproduces the same tokens. Marked at the common price the writer gives up **19.777109 USDC** before gas against that plain LP. Remaining WETH, saved spot price impact and gas all matter to the buyer's different dollar result.
+
+## Reproduce
+
+From a checkout with Foundry and recursive submodules, run the commands below. The live run took 28.75 seconds after compilation using cached fork reads; an uncached archive may take longer. The verifier uses a fresh, non-forked loopback Anvil for the EVM signature-recovery precompile. It checks outer signed envelopes, EIP-712 owner signatures, Safe success events, the mint/burn, swap receipts and underlying token transfers. Signatures and exact gas can vary with fresh local addresses.
+
+```sh
+python3 research/rangecall-fork/run.py --safe > /tmp/safe-receipts.json
+python3 research/rangecall-fork/run.py --verify /tmp/safe-receipts.json
+```
+
+The fork checks all five deployed runtime hashes. Three come from the [Safe 1.4.1 Ethereum manifests](https://github.com/safe-global/safe-deployments/tree/9884ff9a5d533f8676d032a6cc34100cfa80deb9/src/assets/v1.4.1). The verified [Universal Router runtime and source](https://repo.sourcify.dev/1/0x66a9893cC07D91D95644AEDD05D03f95e1dBA8Af) and [Permit2 runtime and source](https://repo.sourcify.dev/1/0x000000000022D473030F116dDEE9F6B43aC78BA3) match the published [Uniswap Ethereum deployments](https://developers.uniswap.org/docs/protocols/v4/deployments). The Safe calls the standard MultiSendCallOnly by delegatecall, with two regular calls, first to the hook and then to Universal Router. No custom wallet, swap router or settlement middleware handles the buyer decision.

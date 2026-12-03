@@ -32,7 +32,9 @@ jobs:
         run: python3 tools/rangecall-holder/check.py
 
       - name: Recover the fork signers and reconcile WETH and USDC transfers
-        run: python3 research/rangecall-fork/run.py --verify research/rangecall-fork/example.json
+        run: |
+          python3 research/rangecall-fork/run.py --verify research/rangecall-fork/example.json
+          python3 research/rangecall-fork/run.py --verify research/rangecall-fork/safe-example.json
 
       - name: Mine both local demos
         run: |

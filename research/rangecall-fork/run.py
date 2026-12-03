@@ -137,7 +137,8 @@ class LocalFork(demo.Node):
         item = dict(hash=tx_hash, gasUsed=int(receipt["gasUsed"], 16), block=int(receipt["blockNumber"], 16),
                     blockHash=receipt["blockHash"], parentHash=block["parentHash"], timestamp=actual_time,
                     chainId=int(signed["chainId"], 16), signer=actor, status=1)
-        if label in ENVELOPES:
+        if label in ENVELOPES or label in ("safe.create", "safe.funding", "plain.sameMarkWithdrawal",
+                                           "plain.afterHistoricalSplit") or label.startswith("writer.redeem."):
             item["rawSigned"] = self.rpc("eth_getRawTransactionByHash", tx_hash)
             item["receipt"] = receipt
             recovered = verify_envelope(item)
@@ -182,7 +183,7 @@ def sqrt_even_tick(tick):
     return (demo.Q96 * 10_001 ** (tick // 2) + denominator - 1) // denominator
 
 
-def run(n, row):
+def run(n, row, safe_batch=False):
     admin, writer, buyer, plain_lp = n.actors
     head = n.rpc("eth_getBlockByNumber", "latest", False)
     close_block = row["closeBlock"]
@@ -246,7 +247,12 @@ def run(n, row):
     n.invoke("fund.v3Swap", admin, V3_ROUTER, "exactInputSingle((address,address,uint24,address,uint256,uint256,uint160))",
              f"({WETH},{USDC},500,{admin},{100 * 10**18},{100_000 * 10**6},0)")
     usdc_proceeds = wallet(admin)[1]
-    n.invoke("fund.buyer", admin, USDC, "transfer(address,uint256)", buyer, 1_000 * 10**6)
+    if safe_batch:
+        from safe_batch import SafeHolder
+        safe = SafeHolder(sys.modules[__name__], n, buyer, read)
+        n.invoke("safe.funding", admin, USDC, "transfer(address,uint256)", safe.address, 2_000 * 10**6)
+    else:
+        n.invoke("fund.buyer", admin, USDC, "transfer(address,uint256)", buyer, 1_000 * 10**6)
 
     spacing = next(s for s in (5, 1, 2) if slot(key(s, demo.ZERO))[0] == 0)
     plain = key(spacing, demo.ZERO)
@@ -268,7 +274,10 @@ def run(n, row):
         ("pathUSDC", admin, USDC, swaps), ("pathWETH", admin, WETH, swaps), ("writer", writer, WETH, hook),
         ("plainLP", plain_lp, WETH, modify), ("buyerHook", buyer, USDC, hook), ("buyerSpot", buyer, USDC, swaps)
     ]:
-        approve(label, who, token, dest)
+        if not safe_batch or who != buyer:
+            approve(label, who, token, dest)
+    if safe_batch:
+        safe.approve(hook, n.timestamp + 2 * 86400)
 
     def position(label, owner, k, low, high, liquidity):
         return n.invoke(label, owner, modify, demo.MODIFY, k, f"({low},{high},{liquidity},{demo.ZERO_WORD})", "0x")
@@ -312,6 +321,26 @@ def run(n, row):
     close_offset = anchors["close"]["timestamp"] % 86400
     demo.check(slot(original) == closing and quote(original, request) == initial_quote,
                "Local initialization moved the historical spot market")
+
+    if safe_batch:
+        previous = wallet(safe.address)
+        safe.execute("safe.bid", hook, demo.calldata("bid(uint256,uint256,address)",1,10 * 10**6,safe.address))
+        premium = previous[1] - wallet(safe.address)[1]
+        demo.check(0 < premium <= 10 * 10**6 and wallet(buyer) == [0,0] and
+                   read(hook, "balanceOf(address,uint256)",safe.address,1)[0] == 1,
+                   "Safe bid payment or direct mint did not reconcile")
+        n.timestamp = epoch + close_offset - 3
+        move_twins("close", closing[0], True, 100_000 * 10**6)
+        demo.check(slot(managed) == slot(plain) and slot(managed)[0] == slot(original)[0] == closing[0],
+                   "Managed and ordinary markets differ from the closing mark")
+        mark = Decimal(10)**12 * (Decimal(demo.Q96) / closing[0])**2
+        def plain_exit(label):
+            before = wallet(plain_lp)
+            position(label, plain_lp, plain, lo, hi, -lot_liquidity)
+            after = wallet(plain_lp)
+            return dict(before=before, after=after, proceeds=[a - b for a, b in zip(after, before)])
+        markets = {"twin": plain, "historical": original}
+        return safe.decide(hook,lens,markets,quote,wallet,3*10**18//4,mark,anchors,premium,writer,plain_exit)
 
     # Branch before the bid. Both alternatives begin with the same balance and two existing allowances.
     snapshot = n.rpc("evm_snapshot")
@@ -471,16 +500,22 @@ def run(n, row):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verify", type=Path, metavar="JSON", help="verify the captured signed envelopes offline with cast")
+    parser.add_argument("--safe", action="store_true", help="compare two signed atomic Safe batches on the private fork")
     options = parser.parse_args()
     if options.verify:
-        verify_receipts(json.loads(options.verify.read_text()))
+        sample = json.loads(options.verify.read_text())
+        if "safeSignatures" in sample:
+            from safe_batch import verify
+            verify(sys.modules[__name__], sample)
+        else:
+            verify_receipts(sample)
         return
     data = json.loads((ROOT / "research/v4-holdout/results.json").read_text())
     physical = next(day["call"]["119"] for day in data["daily"] if day["call"]["119"]["exactOutcome"] == "exercise")
     demo.check(physical["date"] == "2026-11-15" and physical["closeBlock"] == 26423850, "Holdout selection changed")
     subprocess.run(["forge", "build", "--quiet"], cwd=ROOT, env={**os.environ, "FOUNDRY_PROFILE": "default"}, check=True)
     with fork(physical["closeBlock"]) as node:
-        print(json.dumps(run(node, physical), indent=2))
+        print(json.dumps(run(node, physical, options.safe), indent=2))
 
 
 if __name__ == "__main__":

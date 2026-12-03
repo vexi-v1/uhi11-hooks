@@ -85,6 +85,10 @@ The [Ethereum state-fork replay](research/rangecall-fork/README.md) uses the dep
 WETH and USDC at block 26,423,850. On the sole physical exercise day in a 14-day window, buying
 0.08347133 WETH cost 150.124154 USDC including the right or 153.213527 in the matched ordinary pool,
 before gas. Both spot controls matched the official Quoter exactly. All replay transactions ran locally.
+On the same fork a standard Safe can [obtain exactly 0.75 WETH in one transaction](research/rangecall-fork/SAFE.md)
+when the range contains only 0.683635 WETH. The Safe exercises for that inventory and purchases
+the rest through Universal Router. On the matched ordinary pool it paid 22.030079 USDC less
+than its own single-transaction cash-plus-spot alternative, before gas.
 
 ## Compare an LP's choices
 
@@ -133,7 +137,8 @@ docs/<hook>/                specification, progress notes, results
 
 ## Partner integrations
 
-None.
+None. The state-fork demo uses the public Safe 1.4.1 contracts, Permit2 and the Uniswap Universal
+Router. [Contracts and executed calls](research/rangecall-fork/SAFE.md).
 
 ## License
 
