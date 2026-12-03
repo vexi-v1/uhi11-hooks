@@ -79,6 +79,33 @@ abstract contract SwapsTest is FloorRangeFixture {
         assertEq(hook.getTerm(termId).extremeTick, extreme);
     }
 
+    /// @notice A moved hooked pool and an unchanged twin distinguish the constructor's cached pool slot.
+    function test_cachedSlot0_matchesCanonicalPriceAndSignedTick() public {
+        uint256 id = _open();
+        _depositBoth(lpA, id, 1000e18);
+        vm.warp(depositEnd + 1980);
+        uint256 snapshot = vm.snapshotState();
+        _activateAtCanonicalMark(id, -300);
+        assertTrue(vm.revertToState(snapshot));
+        _activateAtCanonicalMark(id, 300);
+    }
+
+    function _activateAtCanonicalMark(uint256 id, int24 targetTick) internal {
+        _moveTo(key, _sqrt(targetTick));
+        (uint160 sqrtPriceX96, int24 actualTick,,) = manager.getSlot0(poolId);
+        (uint160 twinPrice, int24 twinTick,,) = manager.getSlot0(twinKey.toId());
+        assertEq(sqrtPriceX96, _sqrt(targetTick));
+        assertTrue(twinPrice != sqrtPriceX96 && twinTick != actualTick);
+        assertTrue(targetTick > 0 ? actualTick > 0 : actualTick < 0);
+        uint256 expectedPrice = _floorPriceX96(targetTick, targetTick);
+        vm.expectRevert(IFloorRangeHook.SlippageExceeded.selector);
+        vm.prank(uw1);
+        hook.underwriteWithMinPrice(id, block.timestamp, expectedPrice + 1);
+        vm.prank(uw1);
+        hook.underwriteWithMinPrice(id, block.timestamp, expectedPrice);
+        assertEq(hook.getTerm(id).extremeTick, actualTick);
+    }
+
     /// @dev Logs the gas of one swap with and without the hook, while a term is live. The swap that moves
     ///      the base price down past the recorded extreme writes one storage slot; the one that moves it up
     ///      skips the term record. Every touched account is made cold before each measurement, but the whole test is

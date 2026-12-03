@@ -66,6 +66,8 @@ Under that scenario, the best mean **percentage** outcome with 5% funding and 1 
 
 ## What those Ethereum blocks would have cost
 
+The archived gas inputs for the separate calls come from `d5b50c4`; the combined settlement study uses `2b748f7`. A subsequent change to the pool-state reader reduced a successful guarded funding transaction in the matched fixture from 167,485 to 166,886 gas. The settlement and claim costs used below reproduced on that build. [Current hook results](../../docs/floorrange/RESULT.md#underwriter-settlement-and-final-claim)
+
 This post-hoc calculation replaces the illustrative 1 USDC gas bill with locally measured gas units priced at each term's historical Ethereum blocks. Every row assumes a successful guarded fill at 26.5%, 5% annual carry and the same fixed-depth dilution as above. Each includes one reusable ERC-20 approval across 14 terms. Net amounts are means per filled term in USDC. Each end of the interval uses its own dollar-profit-maximizing opening LP deposit, 1,471 or 1,650 USDC.
 
 | Priority fee | Who pays permissionless settlement? | Mean writer gas cost | Best mean writer profit after gas |

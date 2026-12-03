@@ -34,12 +34,12 @@ mechanisms that failed, and what RangeCall does and does not claim.
 | Hook | Tests | Hook permissions | Runtime size |
 | --- | ---: | --- | ---: |
 | RangeCall | 312 passing | `beforeInitialize`, `afterSwap` (0x2040) | 24,495 B |
-| FloorRange | 238 passing | `beforeInitialize`, `afterSwap` (0x2040) | 23,967 B |
+| FloorRange | 240 passing | `beforeInitialize`, `afterSwap` (0x2040) | 23,469 B |
 
 Both run against the real `PoolManager`, in both token orders, with a static fee, no return-delta permission,
 no owner and no price oracle.
 
-The full suite has 559 tests, including three shared fixture tests and six V4Quoter integration tests.
+The full suite has 561 tests, including three shared fixture tests and six V4Quoter integration tests.
 The latter compare exact-input and exact-output quotes to executed swaps in both directions and token
 orders. They also exercise the swap that closes a RangeCall series at its cap.
 

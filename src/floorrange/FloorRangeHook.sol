@@ -13,6 +13,7 @@ import {StateLibrary} from "v4-core/src/libraries/StateLibrary.sol";
 import {TickMath} from "v4-core/src/libraries/TickMath.sol";
 import {PoolKey} from "v4-core/src/types/PoolKey.sol";
 import {PoolId} from "v4-core/src/types/PoolId.sol";
+import {Slot0} from "v4-core/src/types/Slot0.sol";
 import {Currency} from "v4-core/src/types/Currency.sol";
 import {BalanceDelta} from "v4-core/src/types/BalanceDelta.sol";
 import {ModifyLiquidityParams, SwapParams} from "v4-core/src/types/PoolOperation.sol";
@@ -28,7 +29,6 @@ import {SafeTransferLib} from "solmate/src/utils/SafeTransferLib.sol";
 /// @dev Nothing that moves funds runs inside a callback: the mechanism runs in the hook's own `unlock`
 ///      calls. `afterSwap` only records the tick furthest towards the floor while a term is live.
 contract FloorRangeHook is BaseHook, IFloorRangeHook, IUnlockCallback {
-    using StateLibrary for IPoolManager;
     using SafeTransferLib for ERC20;
 
     // ------------------------------------------------------------------------------------------------
@@ -76,6 +76,8 @@ contract FloorRangeHook is BaseHook, IFloorRangeHook, IUnlockCallback {
     bool public immutable baseIsCurrency0;
     /// @notice Id of the one pool this hook serves.
     PoolId public immutable poolId;
+    /// @dev Storage location of this pool's slot0 in the PoolManager, derived once at deployment.
+    bytes32 private immutable _poolStateSlot;
 
     // ------------------------------------------------------------------------------------------------
     // Storage
@@ -137,7 +139,9 @@ contract FloorRangeHook is BaseHook, IFloorRangeHook, IUnlockCallback {
         fee = fee_;
         tickSpacing = tickSpacing_;
         baseIsCurrency0 = base0;
-        poolId = PoolKey(c0, c1, fee_, tickSpacing_, IHooks(address(this))).toId();
+        PoolId id = PoolKey(c0, c1, fee_, tickSpacing_, IHooks(address(this))).toId();
+        poolId = id;
+        _poolStateSlot = keccak256(abi.encode(PoolId.unwrap(id), StateLibrary.POOLS_SLOT));
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -179,7 +183,7 @@ contract FloorRangeHook is BaseHook, IFloorRangeHook, IUnlockCallback {
         Term storage t = _terms[currentTermId];
         uint40 activatedAt = t.activatedAt;
         if (activatedAt != 0 && !t.settled && block.timestamp < t.expiry) {
-            (, int24 tick,,) = poolManager.getSlot0(poolId);
+            (, int24 tick) = _slot0();
             int24 extreme = t.extremeTick;
             if (baseIsCurrency0 ? tick < extreme : tick > extreme) t.extremeTick = tick;
         }
@@ -233,7 +237,7 @@ contract FloorRangeHook is BaseHook, IFloorRangeHook, IUnlockCallback {
             Phase ph = _phase(_terms[cur]);
             if (ph != Phase.Settled && ph != Phase.Void) revert TermInProgress(cur);
         }
-        (uint160 sqrtPriceX96, int24 tick,,) = poolManager.getSlot0(poolId);
+        (uint160 sqrtPriceX96, int24 tick) = _slot0();
         if (sqrtPriceX96 == 0) revert PoolNotInitialized();
         _checkRange(p.tickLower, p.tickUpper, tick);
         _checkTiming(p.depositEnd, p.auctionEnd, p.expiry);
@@ -383,7 +387,7 @@ contract FloorRangeHook is BaseHook, IFloorRangeHook, IUnlockCallback {
 
         uint160 entrySqrtPriceX96;
         if (minBasePriceX96 != 0) {
-            (entrySqrtPriceX96,,,) = poolManager.getSlot0(poolId);
+            (entrySqrtPriceX96,) = _slot0();
             _requireMinBasePrice(entrySqrtPriceX96, minBasePriceX96);
         }
 
@@ -399,7 +403,7 @@ contract FloorRangeHook is BaseHook, IFloorRangeHook, IUnlockCallback {
         (, BalanceDelta fees) = _modifyPosition(termId, t, 0, address(0), 0, 0);
         _collectFees(termId, t, fees, shares);
 
-        (uint160 sqrtPriceX96, int24 tick,,) = poolManager.getSlot0(poolId);
+        (uint160 sqrtPriceX96, int24 tick) = _slot0();
         // An unchanged price already passed the entry check. Recheck a move during funding.
         if (entrySqrtPriceX96 != 0 && entrySqrtPriceX96 != sqrtPriceX96) {
             _requireMinBasePrice(sqrtPriceX96, minBasePriceX96);
@@ -611,7 +615,7 @@ contract FloorRangeHook is BaseHook, IFloorRangeHook, IUnlockCallback {
         returns (uint256 baseDelivered, uint256 quotePrincipal, uint256 quoteFromEscrow)
     {
         Term storage t = _terms[termId];
-        (uint160 sqrtPriceX96, int24 tick,,) = poolManager.getSlot0(poolId);
+        (uint160 sqrtPriceX96, int24 tick) = _slot0();
         (uint256 a0, uint256 a1) = FloorMath.removalAmounts(
             sqrtPriceX96,
             tick,
@@ -689,6 +693,12 @@ contract FloorRangeHook is BaseHook, IFloorRangeHook, IUnlockCallback {
     function _floorReached(Term storage t) internal view returns (bool) {
         if (t.activatedAt == 0) return false;
         return baseIsCurrency0 ? t.extremeTick < t.tickLower : t.extremeTick >= t.tickUpper;
+    }
+
+    /// @dev Read the two fields this hook uses from the PoolManager's packed slot0.
+    function _slot0() private view returns (uint160 sqrtPriceX96, int24 tick) {
+        Slot0 word = Slot0.wrap(poolManager.extsload(_poolStateSlot));
+        return (word.sqrtPriceX96(), word.tick());
     }
 
     function _checkRange(int24 tickLower, int24 tickUpper, int24 tick) internal view {
@@ -868,7 +878,7 @@ contract FloorRangeHook is BaseHook, IFloorRangeHook, IUnlockCallback {
         if (liquidity == 0) revert ZeroAmount();
         sharesBefore = t.totalShares;
         if (liquidity > t.maxLiquidity - sharesBefore) revert LiquidityCapExceeded();
-        (uint160 sqrtPriceX96,,,) = poolManager.getSlot0(poolId);
+        (uint160 sqrtPriceX96,) = _slot0();
         if (
             sqrtPriceX96 <= TickMath.getSqrtPriceAtTick(t.tickLower)
                 || sqrtPriceX96 >= TickMath.getSqrtPriceAtTick(t.tickUpper)

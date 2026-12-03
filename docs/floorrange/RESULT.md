@@ -18,15 +18,15 @@ clean`, `forge build` (103 files, compiler run successful, no compiler warnings;
 0 failed, 0 skipped.** The December 3 run reproduced the scenario table. The lifecycle gas table records
 the original build, while the swap overhead table reflects the current callback.
 
-The FloorRange profile passes 238 tests. Hook runtime is 23,967 bytes and the
+The FloorRange profile passes 240 tests. Hook runtime is 23,469 bytes and the
 account-aware lens is 4,249 bytes (Solidity 0.8.26, Cancun, optimizer 800). The swap overhead
-table below was remeasured after the directional callback change.
+table below uses the current pool-state reader.
 
 ## Underwriter settlement and final claim
 
-A writer can settle and collect in one transaction after every share has exercised or the term has expired. If a different account settles first, the writer can send the same call and collect its unpaid balance. The return values include unused escrow, purchased base still owed after any early collection, and fees in both currencies. LPs withdraw their remaining shares and fees normally. The new entry point adds 195 runtime bytes, leaving 609 bytes under EIP-170. [Contract and gas study](../../research/v4-term-replay/README.md#paying-settlement-and-collecting-in-one-transaction)
+A writer can settle and collect in one transaction after every share has exercised or the term has expired. If a different account settles first, the writer can send the same call and collect its unpaid balance. The return values include unused escrow, purchased base still owed after any early collection, and fees in both currencies. LPs withdraw their remaining shares and fees normally. At revision `2b748f7`, the entry point added 195 runtime bytes. The current hook has 1,107 bytes of EIP-170 headroom. [Contract and gas study](../../research/v4-term-replay/README.md#paying-settlement-and-collecting-in-one-transaction)
 
-A paired local measurement used 124,857 gas after full exercise and 401,704 gas at expiry without exercise. The corresponding two signed calls in this build used 155,121 and 455,371 gas. Relative to the prior build, separate settlement used 36 additional gas, separate claim used 93 additional gas, and guarded funding remained 167,485 gas in the matched fixture. Both token orders passed tests for early base and escrow withdrawals, unauthorized callers, repeated calls, a settlement race, and withdrawal of remaining LP principal and fees. [Regression tests](../../test/floorrange/SettleAndClaim.t.sol) · [Signed gas evidence](../../research/v4-term-replay/atomic-writer-gas.json)
+A paired local measurement at `2b748f7` used 124,857 gas after full exercise and 401,704 gas at expiry without exercise. The corresponding two signed calls used 155,121 and 455,371 gas. Relative to the preceding build, separate settlement used 36 additional gas, separate claim used 93 additional gas, and guarded funding used 167,485 gas in the matched fixture. The current pool-state reader preserves those settlement and claim costs and makes guarded funding 599 gas cheaper. Both token orders passed tests for early base and escrow withdrawals, unauthorized callers, repeated calls, a settlement race, and withdrawal of remaining LP principal and fees. [Regression tests](../../test/floorrange/SettleAndClaim.t.sol) · [Signed gas evidence](../../research/v4-term-replay/atomic-writer-gas.json)
 
 ## Underwriting with an entry price limit
 
@@ -41,13 +41,13 @@ actions. It does not estimate the frequency or the probability of this price mov
 
 | Underwriter call in the isolated fee-bearing fixture | Base = currency0 | Base = currency1 |
 | --- | ---: | ---: |
-| Existing fill without a price limit | 223,940 | 223,411 |
-| Guarded fill at the exact minimum | 225,783 | 225,607 |
-| Guarded attempt below the minimum | 42,461 | 42,814 |
+| Existing fill without a price limit | 223,644 | 223,115 |
+| Guarded fill at the exact minimum | 225,184 | 225,008 |
+| Guarded attempt below the minimum | 42,157 | 42,510 |
 | Rejected implementation checking only at final activation, failed attempt | 221,257 | 221,081 |
 
 The checks before funding and at activation cut the gas of a stale attempt by over 178,000 relative to
-the final-check-only candidate. A successful guarded fill adds 1,843 or 2,196 gas versus an unguarded
+the final-check-only candidate. A successful guarded fill adds 1,540 or 1,893 gas versus an unguarded
 fill in this fixture. Ordinary traders do not run this code. The observed price comes from the
 pool's current state at the instant checked; available market depth and future price moves determine
 what the underwriter can ultimately receive.
@@ -318,14 +318,18 @@ transaction.
 
 | Swap | Plain run: hooked | Plain run: no hook | Plain run: overhead | `--isolate`: hooked | `--isolate`: no hook | `--isolate`: overhead |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Base price down, record written (base = currency0) | 89,201 | 80,312 | 8,889 | 144,921 | 130,672 | 14,249 |
+| Base price down, record written (base = currency0) | 88,906 | 80,312 | 8,594 | 144,626 | 130,672 | 13,954 |
 | Base price up, record skipped (base = currency0) | 76,009 | 73,388 | 2,621 | 129,109 | 123,928 | 5,181 |
-| Base price down, record written (base = currency1) | 82,285 | 73,386 | 8,899 | 138,185 | 123,926 | 14,259 |
+| Base price down, record written (base = currency1) | 81,990 | 73,386 | 8,604 | 137,890 | 123,926 | 13,964 |
 | Base price up, record skipped (base = currency1) | 76,877 | 74,256 | 2,621 | 129,797 | 124,616 | 5,181 |
 
 Measured on December 3 with the same fixture as commit `50c3967`. In isolated transactions the previous
 overhead on base-price increases was 11,042 and 11,052 gas respectively. Skipping the term and pool reads
-saves 5,861 or 5,871 gas on those swaps. A swap that sets a new extreme costs 156 gas more in each order.
+saves 5,861 or 5,871 gas on those swaps. Compared with `f566c49`, the hook now computes its pool storage
+slot once at deployment and decodes the current price and signed tick with v4's official `Slot0` library.
+This saves the trader **295 gas on a live floorward swap** in both token orders. It saves the same amount
+after a recovery when the trade approaches a previous extreme without reaching it. The two orders above
+retain the same fills, fees and trader gas on the way up. The change also reduces runtime by 498 bytes.
 `test_swapAwayFromFloor_skipsTermStorage` records storage accesses during actual exact-input and exact-output
 trades in both token orders. It compares each trade to the same trade in the twin pool.
 
