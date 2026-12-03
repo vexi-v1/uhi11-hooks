@@ -98,6 +98,9 @@ signed maximum premium. The read-only tool uses a pinned fork and the actual hoo
 They can also [check how much base a lot could deliver at a chosen price](docs/rangecall/CAPACITY.md)
 and see the exact price boundary for their minimum order before bidding.
 RangeCall holders can [preview exercise and prepare a transaction](docs/rangecall/RESULT.md#preparing-an-exercise-from-a-wallet).
+If their order exceeds the remaining inventory, the [holder comparison](tools/rangecall-holder/README.md)
+shows how much the right can deliver, what an ordinary pool would charge for the rest, and whether
+taking cash and buying the whole amount would cost less.
 FloorRange LPs can [preview wallet proceeds](src/floorrange/FloorRangeLens.sol), including fees earned on the
 account before a partial exit. The underwriter can [settle and collect its entire remaining claim in one transaction](research/v4-term-replay/README.md). Both previews use current pool state.
 

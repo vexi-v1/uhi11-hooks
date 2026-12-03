@@ -1,6 +1,6 @@
-# Compare a RangeCall holder's two exercise choices
+# How can a RangeCall holder receive the requested BASE?
 
-For an ordinary wallet that already owns a live right, compare the cost of receiving an **exact** quantity of BASE. Physical exercise delivers BASE and nets the cash claim against the strike. The other route consumes the right with a cash-only exercise and uses an independent, ordinary Uniswap v4 pool to buy the same BASE. A positive `physicalSavingRaw` means physical delivery costs less QUOTE. A negative net cost means the holder receives QUOTE as well as BASE.
+For an ordinary wallet that already owns a live right, compare the cost of receiving an **exact** quantity of BASE. Physical exercise delivers BASE and nets the cash claim against the strike. A cash-only route consumes the right with a cash-only exercise and uses an independent, ordinary Uniswap v4 pool to buy the same BASE. When part of the requested inventory remains, the tool also prices buying that inventory and filling the shortfall on ordinary v4. A positive `physicalSavingRaw` means physical delivery costs less QUOTE. A negative net cost means the holder receives QUOTE as well as BASE.
 
 ## Use a wallet and a block
 
@@ -22,11 +22,28 @@ On Ethereum the tool uses the canonical PoolManager and V4Quoter. Elsewhere, pas
 | --- | --- |
 | `physical.status = simulated` | The wallet owns one right, the series is Live and the full requested amount is available. The tool asks the exercise lens for zero-tolerance calldata, validates its recipient, selector, series, exact minimum delivery, minimum claim, maximum strike and empty callback, then simulates the call from the holder. Returned amounts match the lens. The JSON includes `from`, `to`, zero `value` and `data` for wallet review. |
 | `cashPlusSpot.status = conditional` | The same holder's zero-base exercise simulated successfully. The official Quoter supplied a full single-hop exact-output quote in the correct direction on the ordinary pool. The wallet's QUOTE balance plus the cash claim covers the quoted spot payment. |
+| `partialPlusSpot.status = conditional` | The live right can deliver some of the request. The tool simulates taking all remaining BASE with exact minimum delivery, minimum cash claim and maximum strike, then quotes the precise shortfall on the ordinary pool. It checks the QUOTE remaining or received after the first leg against the cost of the second. |
 | `unavailable` | The route failed a prerequisite or reverted. The output preserves the other route when only one is unavailable. The tool compares costs only when both routes cover the entire request and consume the right. |
 
 The alternate route remains conditional on the wallet's spot router, its allowance or Permit2 authorization, and the price when its second transaction is included. The simulator sends no transactions and supplies no spot swap calldata. Quote and transfer amounts assume the standard ERC-20 behavior supported by RangeCall. The premium is already paid. Comparison amounts exclude gas. The Quoter's internal gas estimate omits wallet settlement and transaction overhead, so the tool does not use it as a buyer fee.
 
-With zero claim a standalone spot buy can still leave the right in the wallet. Cash-only exercise itself would revert. With insufficient remaining inventory a partial exercise cannot satisfy the exact BASE request. In both cases the tool explains the affected route and suppresses the two-route price comparison.
+With zero claim, exercising for cash alone would revert. An ordinary spot purchase could leave the right in the wallet. The tool prices inventory plus spot whenever a live series has more than zero BASE and less than the holder wants. The optional `partialPlusSpotSavingRaw` equals the complete cash-plus-spot cost minus the complete inventory-plus-spot cost. Positive values favor using the inventory, and negative values favor taking cash. Both routes retire the right and have the same BASE target.
+
+### When only part of the requested inventory remains
+
+At the demo price of 1.0404, a holder needing **800 BASE** can take **715.107539 BASE** and use ordinary v4 to buy the remaining **84.892461 BASE**. The first transaction burns the right. Both currency orders produced these actual wallet balances on local Anvil, in separate runs from the same decision block. Amounts are rounded to six decimals. [Reproduce both routes](check.py)
+
+| Route and point in time | BASE | QUOTE |
+| --- | ---: | ---: |
+| Holder before either route | 0 | 9,993.888918 |
+| Inventory exercise | 715.107539 | 9,269.189371 |
+| After buying the shortfall | 800 | 9,180.809157 |
+| Cash-only exercise | 0 | 9,998.742311 |
+| After buying all 800 BASE | 800 | 9,164.768629 |
+
+Inventory plus spot cost **813.079761 QUOTE**, compared with **829.120289 QUOTE** for cash plus spot. The difference was **16.040528 QUOTE** before gas. With only one BASE atom left in the range, the same comparison for a 100-BASE order favored taking cash by **two QUOTE atoms** in both orders.
+
+`exerciseBaseRaw` is all the first transaction delivers. `spotBaseRaw` still depends on a separate purchase. The tool supplies inventory-exercise calldata only when the full proposed route fits the wallet balance and the ordinary pool can quote the shortfall. The second transaction needs its own maximum input and router authorization. Even after a successful first transaction, the second can revert or become more expensive. The tool leaves that risk, wallet execution and buyer gas visible to the decision maker.
 
 ### When a swap has reached the cap
 

@@ -3,7 +3,9 @@
 
 from contextlib import contextmanager, redirect_stdout
 from io import StringIO
+from fractions import Fraction
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -244,7 +246,13 @@ def check_order(n, url, base0):
             return
         result = json.loads(subprocess.check_output(args, text=True))
         demo.check(result["series"] == "1", "Series id must survive JSON decoding without precision loss")
-        for group in (result, result["physical"], result["cashPlusSpot"], result["comparison"]):
+        for group in (
+            result,
+            result["physical"],
+            result["cashPlusSpot"],
+            result.get("partialPlusSpot", {}),
+            result["comparison"],
+        ):
             for key, value in group.items():
                 if key.endswith("Raw"):
                     demo.check(
@@ -266,18 +274,29 @@ def check_order(n, url, base0):
         "A zero claim must disable cash-only exercise",
     )
 
+    zero_claim = compare(1_200 * demo.UNIT)
+    demo.check(
+        zero_claim["cashClaimRaw"] == 0
+        and zero_claim["cashPlusSpot"]["status"] == "unavailable"
+        and zero_claim["partialPlusSpot"]["status"] == "conditional"
+        and zero_claim["comparison"]["status"] == "unavailable",
+        "A zero cash claim should still allow physical inventory plus spot",
+    )
     direction = str(not base0).lower()
-    target = demo.Q96 * 102 // 100 if base0 else demo.Q96 * 100 // 102
-    for pool in (managed, plain):
-        n.send(
-            trader,
-            swaps,
-            demo.SWAP,
-            pool,
-            f"({direction},{-1_000_000 * demo.UNIT},{target})",
-            "(false,false)",
-            "0x",
-        )
+
+    def move_both_pools(target):
+        for pool in (managed, plain):
+            n.send(
+                trader,
+                swaps,
+                demo.SWAP,
+                pool,
+                f"({direction},{-1_000_000 * demo.UNIT},{target})",
+                "(false,false)",
+                "0x",
+            )
+
+    move_both_pools(demo.Q96 * 102 // 100 if base0 else demo.Q96 * 100 // 102)
 
     parent = n.rpc("eth_getBlockByNumber", "latest", False)
     parent_time = n.timestamp
@@ -293,6 +312,7 @@ def check_order(n, url, base0):
         and both["requestedBaseRaw"] == request
         and both["spot"]["zeroForOne"] == (not base0)
         and p["status"] == "simulated"
+        and "partialPlusSpot" not in both
         and cs["status"] == "conditional",
         "Wrong asset orientation, owner, amount or executable alternatives",
     )
@@ -305,6 +325,166 @@ def check_order(n, url, base0):
         and "physicalSavingRaw" not in absent["comparison"],
         "A partial fill was treated as comparable to the full-size swap",
     )
+    # Identical parent and output target. The first transaction only delivers the remaining inventory.
+    requested = 800 * demo.UNIT
+    short = compare(requested)
+    route = short["partialPlusSpot"]
+    full = short["cashPlusSpot"]
+    inventory = short["remainingBaseRaw"]
+    deficit = requested - inventory
+    demo.check(
+        short["physical"]["status"] == "unavailable"
+        and route["status"] == full["status"] == "conditional"
+        and route["exerciseBaseRaw"] == inventory
+        and route["spotBaseRaw"] == deficit
+        and route["exerciseTransaction"]["data"]
+        == demo.calldata(
+            holder_cli.EXERCISE, 1, inventory, inventory, route["cashClaimRaw"], route["grossStrikeRaw"], "0x"
+        )
+        and route["exerciseNetQuoteRaw"] == route["grossStrikeRaw"] - short["cashClaimRaw"]
+        and route["netQuoteRaw"] == route["exerciseNetQuoteRaw"] + route["spotInputRaw"],
+        "Inventory guards, leg quantities or settled quote amounts differ",
+    )
+    demo.check(
+        "partialPlusSpot" not in compare(inventory) and absent["partialPlusSpot"]["spotBaseRaw"] == 1,
+        "Split route should only be shown for a strictly positive shortfall",
+    )
+    unavailable_split = compare(requested, spacing=11)["partialPlusSpot"]
+    demo.check(
+        unavailable_split["status"] == "unavailable" and "exerciseTransaction" not in unavailable_split,
+        "The tool suggested consuming the right while it could not quote the top-up",
+    )
+    limit = demo.MAX_SQRT_PRICE_MINUS_ONE if base0 else 4295128740
+
+    def signed_leg(data, destination):
+        receipt = n.tx(holder, data, destination)
+        signed = n.rpc("eth_getTransactionByHash", receipt["transactionHash"])
+        demo.check(
+            signed["from"].lower() == holder.lower()
+            and signed["to"].lower() == destination.lower()
+            and signed["input"] == data
+            and all(int(signed[k], 16) for k in ("r", "s")),
+            "The mined holder transaction differs from the proposed leg",
+        )
+        return receipt
+
+    def buy(quantity):
+        data = demo.calldata(demo.SWAP, plain, f"({direction},{quantity},{limit})", "(false,false)", "0x")
+        return signed_leg(data, swaps)
+
+    snapshot = n.rpc("evm_snapshot")
+    partial_receipt = signed_leg(route["exerciseTransaction"]["data"], hook)
+    demo.check(
+        n.rpc("eth_getBlockByHash", partial_receipt["blockHash"], False)["parentHash"] == parent["hash"],
+        "Inventory route did not begin at the decision parent",
+    )
+    partial_wallet = wallet()
+    demo.check(
+        partial_wallet == [before[0] + inventory, before[1] - route["exerciseNetQuoteRaw"]]
+        and partial_wallet[1] == route["postExerciseQuoteBalanceRaw"]
+        and read(hook, "balanceOf(address,uint256)", holder, 1)[0] == 0,
+        "First leg must retire the right and supply only the inventory component",
+    )
+    buy(deficit)
+    split_wallet = wallet()
+    demo.check(
+        split_wallet == [before[0] + requested, before[1] - route["netQuoteRaw"]]
+        and partial_wallet[1] - split_wallet[1] == route["spotInputRaw"],
+        "Signed spot top-up differs from quote",
+    )
+    demo.check(n.rpc("evm_revert", snapshot), "Could not restore split decision parent")
+    n.timestamp = parent_time
+    snapshot = n.rpc("evm_snapshot")
+    cash_receipt = signed_leg(full["cashTransaction"]["data"], hook)
+    cash_wallet = wallet()
+    buy(requested)
+    full_wallet = wallet()
+    demo.check(
+        cash_wallet == [before[0], before[1] + short["cashClaimRaw"]]
+        and full_wallet == [before[0] + requested, before[1] - full["netQuoteRaw"]]
+        and split_wallet[1] - full_wallet[1] == short["comparison"]["partialPlusSpotSavingRaw"],
+        "Cash-only and full spot did not complete the same order or match the modeled saving",
+    )
+    demo.check(
+        n.rpc("eth_getBlockByHash", cash_receipt["blockHash"], False)["parentHash"] == parent["hash"],
+        "Cash route did not begin at the decision parent",
+    )
+    demo.check(n.rpc("evm_revert", snapshot), "Could not restore cash/spot decision parent")
+    n.timestamp = parent_time
+
+    # When the first leg can be paid but the ordinary buy cannot, keep the complete route unavailable.
+    snapshot = n.rpc("evm_snapshot")
+    first_cost = route["exerciseNetQuoteRaw"]
+    n.send(holder, quote, "transfer(address,uint256)", admin, before[1] - first_cost)
+    no_topup_cash = compare(requested)["partialPlusSpot"]
+    demo.check(
+        no_topup_cash["status"] == "unavailable"
+        and no_topup_cash["postExerciseQuoteBalanceRaw"] == 0
+        and no_topup_cash["spotInputRaw"] > 0
+        and "exerciseTransaction" not in no_topup_cash,
+        "Enough cash for the first leg was incorrectly counted again for the spot purchase",
+    )
+    n.send(holder, quote, "transfer(address,uint256)", admin, 1)
+    no_first_cash = compare(requested)["partialPlusSpot"]
+    demo.check(
+        no_first_cash["status"] == "unavailable"
+        and "balance" in no_first_cash["reason"]
+        and "exerciseTransaction" not in no_first_cash,
+        "First exercise needs the quoted net payment",
+    )
+    demo.check(n.rpc("evm_revert", snapshot), "Could not restore full wallet")
+    n.timestamp = parent_time
+
+    # Near the cap, the cash claim can fund both legs even with zero initial balance and hook allowance.
+    snapshot = n.rpc("evm_snapshot")
+    near_cap = demo.Q96 * 103_499 // 100_000 if base0 else demo.Q96 * 100_000 // 103_499
+    move_both_pools(near_cap)
+    n.send(holder, quote, "transfer(address,uint256)", admin, before[1])
+    n.send(holder, quote, "approve(address,uint256)", hook, 0)
+    near_request = read(hook, "quote(uint256)", 1)[2] + demo.UNIT
+    funded = compare(near_request)["partialPlusSpot"]
+    demo.check(
+        funded["status"] == "conditional" and funded["exerciseNetQuoteRaw"] < 0 and funded["netQuoteRaw"] < 0,
+        "Payout from the inventory exercise should fund the ordinary shortfall",
+    )
+    n.tx(holder, funded["exerciseTransaction"]["data"], hook)
+    buy(demo.UNIT)
+    demo.check(
+        wallet() == [before[0] + near_request, -funded["netQuoteRaw"]],
+        "Funded exact output did not reconcile with the signed legs",
+    )
+    demo.check(n.rpc("evm_revert", snapshot), "Could not restore pre-cap parent")
+    n.timestamp = parent_time
+
+    # Target the final square-root price with one BASE atom left. QUOTE rounding can favor all-spot.
+    snapshot = n.rpc("evm_snapshot")
+    cap_sqrt = math.ceil(demo.Q96 * Fraction(10_001, 10_000) ** ((hi if base0 else lo) // 2))
+    scaled = liquidity * demo.Q96
+    last_atom = (
+        scaled * cap_sqrt // (scaled + cap_sqrt)
+        if base0
+        else cap_sqrt + math.ceil(Fraction(demo.Q96, liquidity))
+    )
+    move_both_pools(last_atom)
+    dust = compare(request)
+    dust_saving = dust["comparison"]["partialPlusSpotSavingRaw"]
+    demo.check(
+        dust["remainingBaseRaw"] == 1
+        and dust_saving == dust["cashPlusSpot"]["netQuoteRaw"] - dust["partialPlusSpot"]["netQuoteRaw"]
+        and dust_saving < 0,
+        "Atom-level costs must retain their sign when cash plus spot is cheaper",
+    )
+    n.send(holder, hook, "transfer(address,uint256,uint256)", lens, 1, 1)
+    code_holder = compare(demo.UNIT, who=lens)
+    demo.check(
+        "walletExecution" in code_holder
+        and code_holder["holderRight"] == 1
+        and code_holder["partialPlusSpot"]["status"] == "conditional",
+        "A code-bearing holder requires a separate wallet execution check",
+    )
+    demo.check(n.rpc("evm_revert", snapshot), "Could not restore pre-dust state")
+    n.timestamp = parent_time
+
     compare(expected_pool=demo.ZERO_WORD)
     no_spot = compare(spacing=11)
     demo.check(
@@ -368,16 +548,7 @@ def check_order(n, url, base0):
     # Once an ordinary swap crosses the cap, claim() pays the amount frozen in the receipt.
     snapshot = n.rpc("evm_snapshot")
     beyond = demo.Q96 * 104 // 100 if base0 else demo.Q96 * 100 // 104
-    for pool in (managed, plain):
-        n.send(
-            trader,
-            swaps,
-            demo.SWAP,
-            pool,
-            f"({direction},{-1_000_000 * demo.UNIT},{beyond})",
-            "(false,false)",
-            "0x",
-        )
+    move_both_pools(beyond)
     capped = compare()
     cap_route = capped["cashPlusSpot"]
     cap_amount = read(hook, "receipt(uint256)", 1)[9]
@@ -387,6 +558,7 @@ def check_order(n, url, base0):
         and capped["phase"] == "KnockedOut"
         and capped["physical"]["status"] == "unavailable"
         and capped["remainingBaseRaw"] == 0
+        and "partialPlusSpot" not in capped
         and "physicalSavingRaw" not in capped["comparison"]
         and cap_route["status"] == "conditional"
         and cap_route["cashAction"] == "claim(uint256)"
@@ -458,6 +630,13 @@ def check_order(n, url, base0):
     snapshot = n.rpc("evm_snapshot")
     n.send(holder, quote, "approve(address,uint256)", hook, 0)
     no_allowance = compare()
+    split_no_allowance = compare(requested)
+    demo.check(
+        split_no_allowance["partialPlusSpot"]["status"] == "unavailable"
+        and "allowance" in split_no_allowance["partialPlusSpot"]["reason"]
+        and split_no_allowance["cashPlusSpot"]["status"] == "conditional",
+        "Missing inventory payment authorization incorrectly affected ordinary cash settlement",
+    )
     demo.check(
         no_allowance["physical"]["status"] == "unavailable"
         and no_allowance["cashPlusSpot"]["status"] == "conditional",
@@ -509,6 +688,25 @@ def check_order(n, url, base0):
         physicalNetQuoteRaw=p["netQuoteRaw"],
         cashPlusSpotNetQuoteRaw=cs["netQuoteRaw"],
         physicalSavingRaw=both["comparison"]["physicalSavingRaw"],
+        inventoryAndSpot=dict(
+            requestedBaseRaw=requested,
+            exerciseBaseRaw=inventory,
+            spotBaseRaw=deficit,
+            grossStrikeRaw=route["grossStrikeRaw"],
+            claimRaw=short["cashClaimRaw"],
+            spotInputRaw=route["spotInputRaw"],
+            netQuoteRaw=route["netQuoteRaw"],
+            cashPlusSpotNetQuoteRaw=full["netQuoteRaw"],
+            savingRaw=short["comparison"]["partialPlusSpotSavingRaw"],
+            oneAtomSavingRaw=dust_saving,
+            wallets=dict(
+                before=before,
+                afterExercise=partial_wallet,
+                afterTopup=split_wallet,
+                afterCash=cash_wallet,
+                afterFullSpot=full_wallet,
+            ),
+        ),
         capClaimRaw=cap_amount,
         capSpotInputRaw=cap_route["spotInputRaw"],
         capNetQuoteRaw=cap_route["netQuoteRaw"],

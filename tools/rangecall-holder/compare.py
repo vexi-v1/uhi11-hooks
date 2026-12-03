@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare two ways for a RangeCall holder to receive the same exact base amount at one block."""
+"""Compare a RangeCall holder's exercise and spot routes for the same exact base amount at one block."""
 
 import argparse
 import json
@@ -260,6 +260,31 @@ def decision(rpc, options):
             raise ValueError("Hook simulation and exercise lens disagree")
         return tx, strike
 
+    def with_spot(quantity, exercise_cost):
+        # The first transaction affects the hooked pool only. This quote uses the independent ordinary pool.
+        try:
+            amount_in, _ = read(
+                quoter,
+                f"quoteExactOutputSingle(({KEY},bool,uint128,bytes))",
+                f"({spot_key},{str(zero_for_one).lower()},{quantity},0x)",
+            )
+        except Reverted:
+            return unavailable("Ordinary pool could not quote the full exact output")
+        if not amount_in:
+            raise ValueError("Unexpected zero input for nonzero exact output")
+        if amount_in > quote_balance - exercise_cost:
+            route = unavailable(
+                "Quote balance after the first transaction is insufficient for the spot purchase"
+            )
+        else:
+            route = dict(
+                status="conditional",
+                condition="The first transaction consumes the right. A later spot swap depends on its router, authorization and inclusion price and may fail.",
+                netQuoteRaw=exercise_cost + amount_in,
+            )
+        route["spotInputRaw"] = amount_in
+        return route
+
     physical = unavailable(
         "The cap closed the range; physical inventory is no longer available"
         if capped
@@ -284,7 +309,7 @@ def decision(rpc, options):
     alt = unavailable("Zero cash claim makes cash-only exercise revert")
     if not capped and not claim:
         alt["standaloneSpot"] = (
-            "A separate spot purchase leaves the right outstanding; it is outside this two-route comparison."
+            "A standalone spot purchase leaves the right in the wallet, so it has a different terminal payoff."
         )
     else:
         cash_action = "claim(uint256)" if capped else EXERCISE
@@ -305,36 +330,39 @@ def decision(rpc, options):
         except Reverted:
             alt = unavailable(f"{cash_action} reverted from the holder at this block")
         else:
-            try:
-                amount_in, _ = read(
-                    quoter,
-                    f"quoteExactOutputSingle(({KEY},bool,uint128,bytes))",
-                    f"({spot_key},{str(zero_for_one).lower()},{requested},0x)",
-                )
-            except Reverted:
-                alt = unavailable("Ordinary pool could not quote the full exact output")
-            else:
-                if not amount_in:
-                    raise ValueError("Unexpected zero input for nonzero exact output")
-                if amount_in > quote_balance + claim:
-                    alt = unavailable(
-                        "Quote balance after cash exercise is insufficient for the spot purchase"
-                    )
-                else:
-                    alt = dict(
-                        status="conditional",
-                        condition="Spot router, its authorization and the next block's execution price are unverified",
-                        netQuoteRaw=amount_in - claim,
-                    )
-                alt.update(
-                    spotInputRaw=amount_in, baseRaw=requested, postCashQuoteBalanceRaw=quote_balance + claim
-                )
+            alt = with_spot(requested, -claim)
+            if "spotInputRaw" in alt:
+                alt.update(baseRaw=requested, postCashQuoteBalanceRaw=quote_balance + claim)
             alt.update(cashClaimRaw=claim, cashTransaction=cash_tx, cashAction=cash_action)
     out["cashPlusSpot"] = alt
     if physical["status"] == "simulated" and alt["status"] == "conditional":
         out["comparison"] = dict(
             status="conditional_before_gas", physicalSavingRaw=alt["netQuoteRaw"] - physical["netQuoteRaw"]
         )
+    if not capped and 0 < inventory < requested:
+        deficit = requested - inventory
+        try:
+            tx, strike = simulate(inventory)
+        except Reverted as exc:
+            partial = unavailable(str(exc))
+        else:
+            exercise_cost = strike - claim
+            partial = with_spot(deficit, exercise_cost)
+            partial.update(
+                grossStrikeRaw=strike,
+                cashClaimRaw=claim,
+                exerciseNetQuoteRaw=exercise_cost,
+                postExerciseQuoteBalanceRaw=quote_balance - exercise_cost,
+            )
+            if partial["status"] == "conditional":
+                partial["exerciseTransaction"] = tx
+                if alt["status"] == "conditional":
+                    out["comparison"] = dict(
+                        status="conditional_before_gas",
+                        partialPlusSpotSavingRaw=alt["netQuoteRaw"] - partial["netQuoteRaw"],
+                    )
+        partial.update(exerciseBaseRaw=inventory, spotBaseRaw=deficit)
+        out["partialPlusSpot"] = partial
     return out
 
 
@@ -347,9 +375,19 @@ def present(result):
     print(f"QUOTE  {result['quoteToken']}")
     if "walletExecution" in result:
         print(result["walletExecution"])
-    for name, label in (("physical", "Physical exercise"), ("cashPlusSpot", "Cash-only plus spot")):
+    for name, label in (
+        ("physical", "Physical exercise"),
+        ("cashPlusSpot", "Cash-only plus spot"),
+        ("partialPlusSpot", "Remaining inventory plus spot"),
+    ):
+        if name not in result:
+            continue
         route = result[name]
         print(f"{label}: {route['status']}")
+        if name == "partialPlusSpot":
+            exercise_amount = human_amount(route["exerciseBaseRaw"], result["baseDecimals"], "BASE")
+            spot_amount = human_amount(route["spotBaseRaw"], result["baseDecimals"], "BASE")
+            print(f"  Exercise quantity {exercise_amount}, separate spot quantity {spot_amount}")
         if "netQuoteRaw" in route:
             print(f"  Net quote spent {human_amount(route['netQuoteRaw'], result['quoteDecimals'], 'QUOTE')}")
         if "reason" in route or "condition" in route:
@@ -361,6 +399,14 @@ def present(result):
         print(
             f"Cash plus spot minus physical, before gas: {human_amount(saving, result['quoteDecimals'], 'QUOTE')}"
         )
+    if "partialPlusSpotSavingRaw" in result["comparison"]:
+        saving = human_amount(
+            result["comparison"]["partialPlusSpotSavingRaw"], result["quoteDecimals"], "QUOTE"
+        )
+        print(f"QUOTE saved by taking remaining inventory and buying the shortfall, before gas: {saving}")
+    if "exerciseTransaction" in result.get("partialPlusSpot", {}):
+        tx = result["partialPlusSpot"]["exerciseTransaction"]
+        print(f"Inventory-only first transaction from {tx['from']} to {tx['to']}, value 0\n{tx['data']}")
     if result["physical"]["status"] == "simulated":
         tx = result["physical"]["transaction"]
         print(f"Physical transaction from {tx['from']} to {tx['to']}, value 0\n{tx['data']}")
@@ -415,7 +461,13 @@ def main():
     else:
         # JavaScript wallets can parse these amounts as BigInt without losing token atoms.
         result["series"] = str(result["series"])
-        for group in (result, result["physical"], result["cashPlusSpot"], result["comparison"]):
+        for group in (
+            result,
+            result["physical"],
+            result["cashPlusSpot"],
+            result.get("partialPlusSpot", {}),
+            result["comparison"],
+        ):
             for key, value in group.items():
                 if key.endswith("Raw"):
                     group[key] = str(value)
