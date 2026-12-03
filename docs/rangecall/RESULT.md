@@ -138,7 +138,7 @@ orders (base = `currency0` and base = `currency1`).
 - **The size margin is small.** The production runtime is 160 bytes under EIP-170; any addition to the
   hook will need the size measures of deviation 4 or a split.
 - **Routing cost.** A trader crossing a cap still pays for closing the position. See the paired measurements under Gas.
-- **No deployment, routing or front-end integration**, no CREATE2 salt mining beyond the test.
+- The [signed Anvil demo](../../demo/rangecall/README.md) mines a CREATE2 address and exercises the deployed hook through a wallet. Routing by a public interface and live network deployment remain unverified.
 
 ## Known limits (SPEC §1.4, in plain words)
 

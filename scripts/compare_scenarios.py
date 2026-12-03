@@ -116,6 +116,26 @@ def report_floor(logs, weight):
             print(f"  At {weight:%} downside B weight, mean {label}: {mean:+.4f} quote.")
 
 
+    # A fixed fractional claim on the same plain position keeps the pool and swaps identical.
+    # Choose the investor's exposure once on the specified stress, then use it on every path.
+    deposit_label = "Value deposited by the LP (at price 1): "
+    deposits = [line[len(deposit_label):].split(";", 1)[0] for line in logs if line.startswith(deposit_label)]
+    if len(deposits) != 1:
+        raise ValueError("expected one opening deposit for the cash allocation comparison")
+    opening = Decimal(deposits[0])
+    floor_stress = Decimal(lp["B"]["LP+floor value"])
+    plain_stress = Decimal(lp["B"]["No-floor value"])
+    if not plain_stress < floor_stress < opening:
+        raise ValueError("a long-only cash allocation cannot match this stress payout")
+    share = (opening - floor_stress) / (opening - plain_stress)
+    print(f"  Alternative with equal starting capital: own {share:.2%} of the plain position "
+          f"and keep {1 - share:.2%} in quote at zero interest. Match B, then hold weights fixed.")
+    for row in lp.values():
+        cash_mix = share * Decimal(row["No-floor value"]) + (1 - share) * opening
+        advantage = Decimal(row["LP+floor value"]) - cash_mix
+        print(f"    {row['Ending']}: mix {cash_mix:.4f}, covered minus mix {advantage:+.4f} quote.")
+
+
 def probability(value):
     try:
         weight = Decimal(value)

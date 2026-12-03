@@ -21,14 +21,29 @@ mechanisms that failed, and what RangeCall does and does not claim.
 | Hook | Tests | Hook permissions | Runtime size |
 | --- | ---: | --- | ---: |
 | RangeCall | 291 passing | `beforeInitialize`, `afterSwap` (0x2040) | 24,416 B |
-| FloorRange | 214 passing | `beforeInitialize`, `afterSwap` (0x2040) | 22,824 B |
+| FloorRange | 224 passing | `beforeInitialize`, `afterSwap` (0x2040) | 23,361 B |
 
 Both run against the real `PoolManager`, in both token orders, with a static fee, no return-delta permission,
 no owner and no price oracle.
 
-The full suite has 514 tests, including three shared fixture tests and six V4Quoter integration tests.
+The full suite has 524 tests, including three shared fixture tests and six V4Quoter integration tests.
 The latter compare exact-input and exact-output quotes to executed swaps in both directions and token
 orders. They also exercise the swap that closes a RangeCall series at its cap.
+
+## Finalist demo
+
+FloorRange lets a covered LP sell the base remaining in its v4 position at a pre-funded floor.
+Run the signed local exercise, see both parties' wallet balances and compare an equally funded
+plain LP exiting in the same block.
+
+```sh
+python3 demo/floorrange/run.py
+```
+
+[3-minute 25-second presentation](docs/finalist-demo.md) ·
+[FloorRange receipt and checks](demo/floorrange/README.md) ·
+[RangeCall alternative and its signed exercise](demo/rangecall/README.md) ·
+[Why FloorRange leads](docs/design-evidence.md#finalist-decision).
 
 ## Compare an LP's choices
 
