@@ -40,7 +40,7 @@ mechanisms that failed, and what RangeCall does and does not claim.
 
 | Hook | Tests | Hook permissions | Runtime size |
 | --- | ---: | --- | ---: |
-| RangeCall | 334 passing | `beforeInitialize`, `afterSwap` (0x2040) | 24,495 B |
+| RangeCall | 338 passing | `beforeInitialize`, `afterSwap` (0x2040) | 24,495 B |
 | FloorRange | 240 passing | `beforeInitialize`, `afterSwap` (0x2040) | 23,469 B |
 
 Both run against the real `PoolManager`, in both token orders, with a static fee, no return-delta permission,
@@ -51,7 +51,7 @@ FloorRange, including their constructor arguments. Their deployed runtimes leave
 bytes of headroom under the 24,576-byte limit. Each local demo records its deployment transaction
 and both byte counts. [Runtime limit](https://eips.ethereum.org/EIPS/eip-170) · [Initcode limit](https://eips.ethereum.org/EIPS/eip-3860).
 
-The full suite has 583 tests, including three shared fixture tests and six V4Quoter integration tests.
+The full suite has 587 tests, including three shared fixture tests and six V4Quoter integration tests.
 The latter compare exact-input and exact-output quotes to executed swaps in both directions and token
 orders. They also exercise the swap that closes a RangeCall series at its cap.
 

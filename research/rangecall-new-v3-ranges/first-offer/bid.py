@@ -14,7 +14,7 @@ from safe_batch import SafeHolder
 from safe_order_proof import recover_signed_call, topic
 
 
-def setup(n, m, L, needed):
+def setup(n, m, L, needed, *, reserve_bps=20, max_base=None, support_ticks=(198000, 200000)):
     """Fund disposable participants and align the open v4 series with the archived v3 bid mark."""
     mint, bid = m["blockStates"]["mint"], m["blockStates"]["bid"]
     lo, hi = m["mint"]["lower"], m["mint"]["upper"]
@@ -72,7 +72,15 @@ def setup(n, m, L, needed):
     for token in (f.WETH, f.USDC):
         for dest in (swap, modify):
             approve(token + dest, admin, token, dest)
-    n.invoke("support", admin, modify, d.MODIFY, pool, f"(198000,200000,{10**15},{d.ZERO_WORD})", "0x")
+    n.invoke(
+        "support",
+        admin,
+        modify,
+        d.MODIFY,
+        pool,
+        f"({support_ticks[0]},{support_ticks[1]},{10**15},{d.ZERO_WORD})",
+        "0x",
+    )
     approve("writer", writer, f.WETH, hook)
     n.invoke("fund.safe", admin, f.USDC, "transfer(address,uint256)", safe.address, 2_000_000_000)
     safe.execute("safe.approve", f.USDC, d.calldata("approve(address,uint256)", hook, 2_000_000_000))
@@ -86,8 +94,8 @@ def setup(n, m, L, needed):
         m["auctionStart"],
         m["auctionStart"] + 3600,
         m["expiry"],
-        20,
-        needed,
+        reserve_bps,
+        needed if max_base is None else max_base,
     )
     before = read(f.WETH, "balanceOf(address)", writer)[0]
     n.invoke("deposit", writer, hook, "deposit(uint256,uint128,uint256)", 1, L, needed)
