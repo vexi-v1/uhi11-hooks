@@ -145,6 +145,22 @@ jobs:
           python3 "$week/standing/economics/tenure/compare.py" | cmp - "$week/standing/economics/tenure/results.json"
           python3 "$week/standing/economics/late/study.py" compare | cmp - <(gzip -dc "$week/standing/economics/late/results.json.gz")
 
+      - name: Reproduce the staged buyer and weekly underwriting comparisons
+        shell: bash
+        run: |
+          call=research/rangecall-reserve/wallet-holdout
+          floor=research/floorrange-week/standing/economics/late
+          python3 "$call/screen.py" > "$RUNNER_TEMP/staged-buyer.json"
+          python3 - "$RUNNER_TEMP/staged-buyer.json" "$call/results.json.gz" <<'PY'
+          import gzip, json, sys
+          with open(sys.argv[1]) as actual, gzip.open(sys.argv[2], "rt") as expected:
+              assert json.load(actual) == json.load(expected)
+          PY
+          python3 "$call/signed.py" --verify "$call/signed.json.gz"
+          python3 "$call/preference/study.py" | cmp - <(gzip -dc "$call/preference/results.json.gz")
+          python3 "$floor/standing-bid/compare.py" | cmp - <(gzip -dc "$floor/standing-bid/results.json.gz")
+          python3 "$floor/cash-reserve/study.py" | cmp - "$floor/cash-reserve/results.json"
+
       - name: Mine both local demos
         run: |
           mkdir -p "$RUNNER_TEMP/hook-receipts"
