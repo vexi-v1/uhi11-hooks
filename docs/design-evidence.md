@@ -246,6 +246,13 @@ only 13 of the 27 higher-priced offers were affordable. The historical replay va
 ordinary purchase at the same marginal price and cannot measure a finite-size routing advantage
 on those days. [Both reserves, bid limits and per-day outcomes](../research/rangecall-reserve/README.md).
 
+We then obtained exact-output quotes for the required quantities at each purchase block,
+choosing among five existing Ethereum v3/v4 pools. The 134 bp buyer still spent **22.918506 USDC
+more per offer** than late spot before gas. On 25 dates both strategies bought the same 0.75 WETH
+at the same time. Only the two physical exercises changed the spot order size. The quotes
+improved the modeled buyer outcome by just 0.039599 USDC per offer. These are archived contract
+quotes for this order size. [All 140 quotes and the 27-day cost comparison](../research/rangecall-reserve/finite/README.md).
+
 In the **100 BASE offline trade**, we executed the
 spot buyer and ordinary LP together on one hookless pool, reversing their transaction order in a
 second run. At a common closing mark, the buyer's maximum and LP's minimum premium overlapped by

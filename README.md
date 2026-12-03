@@ -1,9 +1,9 @@
 # RangeCall
 
 **RangeCall is our choice for the UHI11 final submission.** A Uniswap v4 LP can auction a purchase
-right over a sell range that keeps serving swaps. The holder can buy the base still available and
-collect the cash claim on inventory already sold. If a swap reaches the cap, the hook locks in the
-cash settlement. Ordinary swap fees belong to the LP.
+right over a sell range that keeps serving swaps. The holder can buy the remaining base at the
+strike and claim the sale proceeds above strike on the portion already sold. If a swap reaches the
+cap, the hook locks in the cash settlement. Ordinary swap fees belong to the LP.
 
 **My Safe needs 0.75 WETH, and traders have already bought part of the LP’s range.** In one Safe
 transaction, the holder takes the remaining 0.683635 WETH and buys the last 0.066365 WETH in an
@@ -83,11 +83,11 @@ received 0.683635 WETH and 576.142859 USDC. November 15 was the only physical ex
 14-day historical sample. We chose the larger 0.75 WETH request to exercise the shortfall route.
 
 An anonymous public clone on an Apple Silicon Mac with Foundry 1.3.5 and solc already installed
-took **131.5 seconds** with Anvil’s RPC storage cache disabled. Checkout took 53.9 seconds, build
-31.9, the signed replay with an immediate Enter 45.0, and offline verification 0.6. This run
+took **125.7 seconds** with Anvil’s RPC storage cache disabled. Checkout took 47.7 seconds, build
+31.7, the signed replay with an immediate Enter 45.6, and offline verification 0.6. This run
 verified four purchases and one rejected order. A spot limit one USDC atom too low rolled back the
 whole batch and left the right in the Safe. Archive and download speeds affect the time.
-[Measured revision](https://github.com/vexi-v1/uhi11-hooks/tree/ea37a61b6b55ac1dcced9313a85fa85242b521f3) · [Matched receipts, limits and gas](research/rangecall-fork/SAFE.md) · [Presenter guide](docs/finalist-demo.md).
+[Measured revision](https://github.com/vexi-v1/uhi11-hooks/tree/1b604ab1282b468c90b2f7ffdb365b238896bf9f) · [Matched receipts, limits and gas](research/rangecall-fork/SAFE.md) · [Presenter guide](docs/finalist-demo.md).
 
 For an existing Safe 1.4.1 holder, the read-only CLI can prepare both legs from a single block
 quote for review and signing. In the sample it saved 78,960 gas compared with sending the two

@@ -27,6 +27,10 @@ The scenario holds the marked execution price fixed for all spot quantities and 
 
 ## Reproduce
 
+A follow-up replaced each required full or residual spot order with the lowest exact-output
+quote from five existing pools. The 134 bp buyer still spent 22.918506 USDC more per offer
+before gas. [Archived quotes and per-day outcomes](finite/README.md).
+
 Run these commands from the repository root.
 
 ```sh
