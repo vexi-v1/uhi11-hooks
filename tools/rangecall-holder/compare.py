@@ -214,6 +214,22 @@ def decision(rpc, options):
         )
     if before_bid:
         return compare_entry(out, read, uint, getattr(options, "entry_budget_raw", None))
+    compare_v3 = getattr(options, "spot_venues", "v4") == "v3-and-v4"
+    v3_pools = None
+
+    def purchase_venues(quantity, v4_amount, *, exact_input=False):
+        from spot_venues import find_pools, quote_choices
+
+        nonlocal v3_pools
+        if chain not in (1, 31337) or manager != MAINNET_MANAGER or quoter != MAINNET_QUOTER:
+            raise ValueError("v3-and-v4 requires Ethereum deployments on Ethereum or a private fork")
+        if v3_pools is None:
+            v3_pools = find_pools(rpc, pin, read, quote, base)
+        v4_venue = dict(protocol="v4", fee=fee, poolId=ordinary_id)
+        venue, candidates = quote_choices(read, Reverted, v3_pools, quote, base, quantity, v4_venue,
+                                         v4_amount, exact_input=exact_input)
+        return venue, dict(spotVenue=venue, spotCandidates=candidates)
+
     receipt = None
     if budget is not None:
         receipt = read(hook, "receipt(uint256)", options.series)
@@ -229,7 +245,8 @@ def decision(rpc, options):
     if right != 1 or phase not in ("Live", "KnockedOut"):
         reason = "Wallet does not own this series right" if right != 1 else f"Series phase is {phase}"
         if budget is not None:
-            return compare_budget(out, receipt, budget, minimum or 0, spot_input, unavailable(reason))
+            return compare_budget(out, receipt, budget, minimum or 0, spot_input, unavailable(reason),
+                                  venues=purchase_venues if compare_v3 else None)
         if liquidate:
             return dict(out, cashOnly=unavailable(reason), exerciseAndSell=unavailable(reason))
         return dict(out, physical=unavailable(reason), cashPlusSpot=unavailable(reason))
@@ -296,11 +313,8 @@ def decision(rpc, options):
             raise ValueError("Hook simulation and exercise lens disagree")
         return tx, strike
 
-    compare_v3 = getattr(options, "spot_venues", "v4") == "v3-and-v4"
-    v3_pools = None
 
     def with_spot(quantity, exercise_cost):
-        nonlocal v3_pools
         # The first transaction affects the hooked pool only. This quote uses the independent ordinary pool.
         try:
             amount_in, _ = read(
@@ -317,15 +331,7 @@ def decision(rpc, options):
                 raise ValueError("Unexpected zero input for nonzero exact output")
         metadata = {}
         if compare_v3:
-            from spot_venues import find_pools, quote_choices
-
-            if chain not in (1, 31337) or manager != MAINNET_MANAGER or quoter != MAINNET_QUOTER:
-                raise ValueError("v3-and-v4 requires Ethereum deployments on Ethereum or a private fork")
-            if v3_pools is None:
-                v3_pools = find_pools(rpc, pin, read, quote, base)
-            v4_venue = dict(protocol="v4", fee=fee, poolId=ordinary_id)
-            venue, candidates = quote_choices(read, Reverted, v3_pools, quote, base, quantity, v4_venue, amount_in)
-            metadata = dict(spotVenue=venue, spotCandidates=candidates)
+            venue, metadata = purchase_venues(quantity, amount_in)
             if venue is None:
                 return dict(unavailable("No venue could quote the full exact output"), **metadata)
             amount_in = int(venue["inputRaw"])
@@ -369,7 +375,8 @@ def decision(rpc, options):
 
     cash = cash_only()
     if budget is not None:
-        return compare_budget(out, receipt, budget, minimum or 0, spot_input, cash, None if capped else simulate)
+        return compare_budget(out, receipt, budget, minimum or 0, spot_input, cash, None if capped else simulate,
+                              venues=purchase_venues if compare_v3 else None)
     if liquidate:
         out["cashOnly"] = cash
         sale = unavailable("No live physical inventory to sell")
@@ -455,7 +462,7 @@ def decision(rpc, options):
     return out
 
 
-def compare_budget(out, receipt, budget, minimum, quote_input, cash, simulate=None):
+def compare_budget(out, receipt, budget, minimum, quote_input, cash, simulate=None, *, venues=None):
     from tick_math import inventory_size
 
     balance = out["holderQuoteBalanceRaw"]
@@ -474,16 +481,27 @@ def compare_budget(out, receipt, budget, minimum, quote_input, cash, simulate=No
         spot_spend = budget + claim - strike
         if spot_spend < 0:
             raise ValueError("Exercise exceeds the closing budget")
-        if spot_spend >= 1 << 127:
-            return unavailable("Spot input exceeds the supported signed v4 delta")
+        metadata = {}
         spot_base = 0
         if spot_spend:
-            try:
-                spot_base = quote_input(spot_spend)
-            except Reverted:
-                return unavailable("Ordinary pool could not quote the entire exact input")
-            if not 0 < spot_base < 1 << 127:
-                return unavailable("Ordinary pool could not return positive BASE within the signed v4 delta")
+            v4_base = None
+            if spot_spend < 2**127:
+                try:
+                    v4_base = quote_input(spot_spend)
+                except Reverted:
+                    if venues is None:
+                        return unavailable("Ordinary pool could not quote the entire exact input")
+            elif venues is None:
+                return unavailable("Spot input exceeds the supported signed v4 delta")
+            if venues is None:
+                if not 0 < v4_base < 2**127:
+                    return unavailable("Ordinary pool could not return positive BASE within the signed v4 delta")
+                spot_base = v4_base
+            else:
+                venue, metadata = venues(spot_spend, v4_base, exact_input=True)
+                if venue is None:
+                    return dict(unavailable("No venue could quote the full spot input"), **metadata)
+                spot_base = int(venue["outputRaw"])
         received = quantity + spot_base
         if received < minimum:
             status = "below_minimum"
@@ -504,6 +522,7 @@ def compare_budget(out, receipt, budget, minimum, quote_input, cash, simulate=No
             minimumSpotOutputRaw=max(0, minimum - quantity),
             spotBaseRaw=spot_base,
             keepsUsableRight=right_after,
+            **metadata,
         )
 
     if budget > balance:
@@ -625,6 +644,9 @@ def present(result):
             row = result[name]
             if "baseReceivedRaw" in row:
                 print(f"{label}  {base(row['baseReceivedRaw'])} ({row['status']}, ordinary spot input {quote(row['spotInputRaw'])})")
+                if row.get("spotVenue"):
+                    venue = row["spotVenue"]
+                    print(f"  Spot venue {venue['protocol']} at {venue['fee']} pips, before gas.")
             else:
                 print(f"{label}  {row['reason']}")
         if "mostBaseRaw" in result["comparison"]:
@@ -766,7 +788,7 @@ def main():
         "--spot-spacing", type=int, help="ordinary pool tick spacing; default to the series pool spacing"
     )
     parser.add_argument("--spot-venues", choices=("v4", "v3-and-v4"), default="v4",
-                        help="compare direct exact-output purchases on the specified v4 pool and optionally four Ethereum v3 fee tiers")
+                        help="compare one-hop purchases on the specified v4 pool and optionally four Ethereum v3 fee tiers")
     parser.add_argument("--safe-route", choices=("physical", "partialPlusSpot", "cashPlusSpot", "inventoryPlusSpot", "cashOnly", "exerciseAndSell"),
                         help="prepare one unsigned standard Safe transaction from this comparison")
     parser.add_argument("--deadline-seconds", type=int, default=120,
@@ -774,8 +796,8 @@ def main():
     parser.add_argument("--human", action="store_true", help="print a wallet summary instead of JSON")
     options = parser.parse_args()
     fixed_budget = options.quote_budget_raw is not None or options.quote_budget is not None
-    if options.spot_venues == "v3-and-v4" and (fixed_budget or options.before_bid or options.liquidate):
-        parser.error("--spot-venues v3-and-v4 requires an exact BASE purchase at close")
+    if options.spot_venues == "v3-and-v4" and (options.before_bid or options.liquidate):
+        parser.error("--spot-venues v3-and-v4 requires a holder purchase at close")
     if fixed_budget and (options.before_bid or options.safe_route not in (None, "inventoryPlusSpot", "cashPlusSpot")):
         parser.error("Closing QUOTE budgets support inventoryPlusSpot or cashPlusSpot at close")
     if not fixed_budget and options.safe_route == "inventoryPlusSpot":

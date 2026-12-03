@@ -19,7 +19,15 @@ def encoded(*values):
 
 class BudgetBuilder(unittest.TestCase):
     def prepare(
-        self, *, reverse=False, direct=False, cap=False, explicit=None, status=None, simulation="success"
+        self,
+        *,
+        reverse=False,
+        direct=False,
+        cap=False,
+        explicit=None,
+        status=None,
+        simulation="success",
+        v3=False,
     ):
         base, quote = (TOKEN1, TOKEN0) if reverse else (TOKEN0, TOKEN1)
         quantity, strike, cash = (0, 0, 27) if cap else (45, 34, 7)
@@ -38,6 +46,16 @@ class BudgetBuilder(unittest.TestCase):
             baseReceivedRaw=predicted,
             netQuoteRaw=budget,
         )
+        if v3:
+            selected = dict(
+                protocol="v3",
+                fee=500,
+                pool=TOKEN0,
+                inputRaw=str(spot_in),
+                outputRaw=str(spot_out),
+                status="quoted",
+            )
+            route.update(spotVenue=selected, spotCandidates=[selected])
         decision = dict(
             mode="quoteBudget",
             chainId=31337,
@@ -141,17 +159,34 @@ class BudgetBuilder(unittest.TestCase):
                     swap, settle, take = array(program[word(program, 1) :])
                     params = swap[word(swap, 0) :]
                     self.assertEqual([word(params, i) for i in (5, 6, 7)], [int(reverse), 73, out_min])
-                    self.assertEqual([word(settle, i) for i in range(2)], [int(decision["quoteToken"], 16), 73])
+                    self.assertEqual(
+                        [word(settle, i) for i in range(2)], [int(decision["quoteToken"], 16), 73]
+                    )
                     self.assertEqual(
                         [word(take, i) for i in range(2)], [int(decision["baseToken"], 16), out_min]
                     )
                     self.assertEqual(34 - 7 + 73, int(plan["closingBudgetRaw"]))
 
+    def test_v3_fixed_input_uses_the_forward_path_and_cumulative_user_minimum(self):
+        for reverse in (False, True):
+            decision, plan, _ = self.prepare(reverse=reverse, explicit=100, v3=True)
+            self.assertEqual(plan["status"], "prepared")
+            call = plan["innerCalls"][1]
+            self.assertEqual([call["exactQuoteRaw"], call["minimumBaseRaw"]], ["73", "55"])
+            body = bytes.fromhex(call["data"][10:])
+            self.assertEqual(dynamic(body, word(body, 0)), bytes.fromhex("00"))
+            (swap,) = array(body[word(body, 1) :])
+            self.assertEqual([word(swap, i) for i in (0, 1, 2, 4)], [int(HOLDER, 16), 73, 55, 1])
+            path = decision["quoteToken"][2:] + "0001f4" + decision["baseToken"][2:]
+            self.assertEqual(dynamic(swap, word(swap, 3)), bytes.fromhex(path))
+
     def test_inventory_only_and_funded_cap(self):
         _, direct, requests = self.prepare(direct=True)
         self.assertEqual(direct["status"], "prepared")
         self.assertEqual(direct["safeTransaction"]["operation"], 0)
-        self.assertEqual((direct["router"], direct["permit2"], direct["multiSendCallOnly"]), (None, None, None))
+        self.assertEqual(
+            (direct["router"], direct["permit2"], direct["multiSendCallOnly"]), (None, None, None)
+        )
         self.assertEqual(len(direct["innerCalls"]), 1)
         self.assertLessEqual(int(direct["netQuoteRaw"]), int(direct["closingBudgetRaw"]))
         self.assertTrue(all(addr in (HOLDER, HOOK) for addr, _ in requests))

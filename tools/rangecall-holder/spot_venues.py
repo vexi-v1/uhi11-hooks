@@ -1,4 +1,4 @@
-"""Pinned one-hop v3 alternatives to a holder's ordinary v4 exact-output quote."""
+"""Pinned one-hop v3 alternatives to a holder's ordinary v4 purchase quote."""
 
 from run import cast
 
@@ -26,35 +26,64 @@ def find_pools(rpc, pin, read, quote, base):
     return pools
 
 
-def quote_choices(read, revert_error, pools, quote, base, quantity, v4_venue, v4_input):
-    def candidate(venue, cost, status):
-        return dict(**venue, status=status, inputRaw=None if cost is None else str(cost))
+def quote_choices(
+    read, revert_error, pools, quote, base, quantity, v4_venue, v4_amount, *, exact_input=False
+):
+    # Exact-input spends QUOTE to maximize BASE. Exact-output fixes BASE and minimizes QUOTE.
+    amount_field = "outputRaw" if exact_input else "inputRaw"
 
-    v4_status = "reverted" if v4_input is None else "quoted"
-    if v4_input is not None and v4_input >= 2**128:
+    def candidate(venue, amount, status):
+        row = dict(venue, status=status)
+        row[amount_field] = None if amount is None else str(amount)
+        if exact_input:
+            row["inputRaw"] = str(quantity)
+        return row
+
+    v4_status = "reverted" if v4_amount is None else "quoted"
+    if exact_input:
+        if v4_amount == 0:
+            v4_status = "no_output"
+        if quantity >= 2**127 or (v4_amount is not None and v4_amount >= 2**127):
+            v4_status = "exceeds_router"
+    elif v4_amount is not None and v4_amount >= 2**128:
         v4_status = "exceeds_router"
-    choices = [candidate(v4_venue, v4_input, v4_status)]
+    choices = [candidate(v4_venue, v4_amount, v4_status)]
+
+    function = "quoteExactInputSingle" if exact_input else "quoteExactOutputSingle"
     for fee, pool in pools.items():
         venue = dict(protocol="v3", fee=fee, pool=pool)
         if not pool:
             choices.append(candidate(venue, None, "no_pool"))
             continue
+        if exact_input and quantity >= 2**160:
+            choices.append(candidate(venue, None, "exceeds_permit2"))
+            continue
         try:
             result = read(
                 QUOTER_V2,
-                "quoteExactOutputSingle((address,address,uint256,uint24,uint160))",
+                function + "((address,address,uint256,uint24,uint160))",
                 f"({quote},{base},{quantity},{fee},0)",
             )
         except revert_error:
             choices.append(candidate(venue, None, "reverted"))
             continue
-        if len(result) != 4 or result[0] <= 0 or not 0 < result[1] < 2**160 or result[2] >= 2**32:
-            raise ValueError("Malformed v3 exact-output quote")
-        # Settlement pulls at most uint160 from Permit2 and must fit the input limit.
-        status = "quoted" if result[0] < 2**160 else "exceeds_permit2"
+        if (
+            len(result) != 4
+            or (not exact_input and result[0] == 0)
+            or not 0 < result[1] < 2**160
+            or result[2] >= 2**32
+        ):
+            raise ValueError("Malformed v3 purchase quote")
+        status = "no_output" if result[0] == 0 else "quoted"
+        if not exact_input and result[0] >= 2**160:
+            status = "exceeds_permit2"
+        # At the v3 router's price limit, a nominal exact input can leave part of that input unspent.
+        if exact_input and result[1] in (4295128740, 1461446703485210103287273052203988822378723970341):
+            status = "full_input_unconfirmed"
         choices.append(candidate(venue, result[0], status))
 
-    # v4 comes first, then ascending v3 fee tiers. A tie keeps the earliest candidate.
+    # Stable ties keep the specified v4 pool and then the lower v3 fee.
     viable = [row for row in choices if row["status"] == "quoted"]
-    selected = min(viable, key=lambda row: int(row["inputRaw"])) if viable else None
+    best = max if exact_input else min
+    selected = best(viable, key=lambda row: int(row[amount_field])) if viable else None
     return selected, choices

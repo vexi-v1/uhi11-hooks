@@ -71,6 +71,8 @@ jobs:
           python3 research/rangecall-fork/observed-order/sell-budget.py --verify research/rangecall-fork/observed-order/sell-budget.json.gz
           python3 research/rangecall-fork/observed-order/safe-budget/mine.py --verify research/rangecall-fork/observed-order/safe-budget/observed.json.gz
           python3 research/rangecall-fork/observed-order/safe-budget/mine.py --verify research/rangecall-fork/observed-order/safe-budget/opposite.json.gz
+          python3 research/rangecall-fork/observed-order/safe-budget/venues/replay.py --verify research/rangecall-fork/observed-order/safe-budget/venues/observed.json.gz
+          python3 research/rangecall-fork/observed-order/safe-budget/venues/replay.py --verify research/rangecall-fork/observed-order/safe-budget/venues/opposite.json.gz
           python3 research/rangecall-fork/observed-order/solver/settle.py --verify research/rangecall-fork/observed-order/solver/settlement.json.gz
           python3 research/rangecall-fork/observed-order/solver/check.py --offline > "$RUNNER_TEMP/solver.json"
           cmp research/rangecall-fork/observed-order/solver/results.json "$RUNNER_TEMP/solver.json"

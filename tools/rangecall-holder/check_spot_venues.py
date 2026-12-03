@@ -153,6 +153,41 @@ class VenueChecks(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "archive unavailable"):
                 self.decision(v4, {100: v3})
 
+    def test_fixed_input_ranks_full_outputs_and_preserves_dust_and_price_limit_results(self):
+        pools = {100: TOKEN1, 500: TOKEN1, 3000: TOKEN1, 10000: None}
+        expected = {100: 9, 500: 12, 3000: 12}
+
+        def read(to, function, params):
+            self.assertEqual(to, venues.QUOTER_V2)
+            self.assertTrue(function.startswith("quoteExactInputSingle("))
+            token_in, token_out, size, tier, _ = params.strip("()").split(",")
+            self.assertEqual((token_in, token_out, size), (TOKEN1, TOKEN0, "10"))
+            return [expected[int(tier)], 2**96, 0, 1]
+
+        v4 = dict(protocol="v4", fee=500, poolId=HEAD["hash"])
+
+        def choose(v4_output):
+            return venues.quote_choices(
+                read, compare.Reverted, pools, TOKEN1, TOKEN0, 10, v4, v4_output, exact_input=True
+            )
+
+        winner, rows = choose(11)
+        self.assertEqual(
+            (winner["protocol"], winner["fee"], winner["inputRaw"], winner["outputRaw"]),
+            ("v3", 500, "10", "12"),
+        )
+        self.assertEqual(rows[-1]["status"], "no_pool")
+        self.assertEqual(choose(12)[0]["protocol"], "v4")
+        expected[500] = expected[3000] = 0
+        self.assertEqual(choose(0)[1][0]["status"], "no_output")
+        self.assertEqual(choose(0)[1][2]["status"], "no_output")
+        near_limit = lambda *_: [1000, 4295128740, 0, 1]
+        winner, rows = venues.quote_choices(
+            near_limit, compare.Reverted, pools, TOKEN1, TOKEN0, 10, v4, 8, exact_input=True
+        )
+        self.assertEqual(winner["protocol"], "v4")
+        self.assertEqual(rows[1]["status"], "full_input_unconfirmed")
+
     def test_factory_discovery_rejects_missing_provenance_and_malformed_pool(self):
         def rpc(method, address, pin):
             self.assertEqual((method, pin), ("eth_getCode", PIN))

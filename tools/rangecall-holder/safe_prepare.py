@@ -150,6 +150,7 @@ def prepare(rpc, decision, route_name, ttl_seconds=120, *, minimum_supplied=None
     expected = "simulated" if direct or route_name == "cashOnly" else "conditional"
     if route.get("status") != expected:
         return unavailable(route.get("reason", "This route was unavailable in the pinned comparison."))
+    venue = route.get("spotVenue") or {"protocol": "v4"}
     if budgeted:
         budget = decision["closingBudgetRaw"]
         quantity = route["exerciseBaseRaw"]
@@ -161,16 +162,14 @@ def prepare(rpc, decision, route_name, ttl_seconds=120, *, minimum_supplied=None
         minimum = decision["minimumBaseRaw"] if minimum_supplied else predicted
         if not 0 <= budget <= decision["holderQuoteBalanceRaw"]:
             return unavailable("The Safe cannot fund the closing wallet budget.")
-        if (spot_input != budget + claim - strike or not 0 <= spot_input < 2**127
+        input_limit = 2**160 if venue["protocol"] == "v3" else 2**127
+        if (spot_input != budget + claim - strike or not 0 <= spot_input < input_limit
                 or route["netQuoteRaw"] != budget or predicted != quantity + route["spotBaseRaw"]
                 or not 0 <= minimum <= predicted or (direct and quantity == 0)):
             return unavailable("The budget, minimum delivery or quoted payment is inconsistent.")
         spot_minimum = max(0, minimum - quantity)
         out.update(minimumBaseRaw=str(minimum), minimumSource="user" if minimum_supplied else "pinnedQuote",
                    expectedBaseRaw=str(predicted))
-    venue = route.get("spotVenue") or {"protocol": "v4"}
-    if budgeted and venue["protocol"] != "v4":
-        return unavailable("A closing wallet budget requires the specified ordinary v4 pool.")
     if not direct and not liquidate:
         limit_bits = 160 if venue["protocol"] == "v3" else 128
         if route["spotInputRaw"] >= 2**limit_bits:
@@ -280,10 +279,15 @@ def prepare(rpc, decision, route_name, ttl_seconds=120, *, minimum_supplied=None
             return unavailable(reason)
         out["lastValidTimestamp"] = auth["lastValidTimestamp"]
         if venue["protocol"] == "v3":
-            # V3_SWAP_EXACT_OUT encodes the output-to-input path; the Safe pays through Permit2.
-            path = base + f"{venue['fee']:06x}" + quote[2:]
-            payload = abi("address,uint256,uint256,bytes,bool", holder, shortfall, maximum, path, "true")
-            spot_data = calldata("execute(bytes,bytes[],uint256)", "0x01", f"[{payload}]", deadline)
+            if budgeted:
+                # Exact input pays QUOTE first. BASE must reach the Safe after the preceding exercise.
+                path = quote + f"{venue['fee']:06x}" + base[2:]
+                command, amount, bound = "0x00", maximum, spot_minimum
+            else:
+                path = base + f"{venue['fee']:06x}" + quote[2:]
+                command, amount, bound = "0x01", shortfall, maximum
+            payload = abi("address,uint256,uint256,bytes,bool", holder, amount, bound, path, "true")
+            spot_data = calldata("execute(bytes,bytes[],uint256)", command, f"[{payload}]", deadline)
         else:
             spot_data = router_call(decision["spot"]["poolKey"], decision["spot"]["zeroForOne"], base, quote,
                                     spot_minimum if budgeted else shortfall, maximum, deadline, exact_input=budgeted)
@@ -296,7 +300,7 @@ def prepare(rpc, decision, route_name, ttl_seconds=120, *, minimum_supplied=None
                 out["ordinaryPool"] = dict(protocol="v3", pool=venue["pool"], fee=venue["fee"],
                                            quoter=QUOTER_V2, tokenIn=quote, tokenOut=base)
         if budgeted:
-            spot_call = dict(action="ordinary v4 exact input", exactQuoteRaw=str(maximum),
+            spot_call = dict(action=f"ordinary {venue['protocol']} exact input", exactQuoteRaw=str(maximum),
                              minimumBaseRaw=str(spot_minimum))
         else:
             spot_call = dict(action=f"ordinary {venue['protocol']} exact output", exactBaseRaw=str(shortfall),
@@ -369,7 +373,7 @@ def present_safe(plan):
         print(f"Permit2 to router {auth['permit2ToRouterRaw']} raw QUOTE  |  expires {auth['permit2Expiry']}")
         if plan.get("spotVenue"):
             venue = plan["spotVenue"]
-            print(f"Selected spot venue {venue['protocol']} at {venue['fee']} pips, ranked by token input before gas.")
+            print(f"Selected spot venue {venue['protocol']} at {venue['fee']} pips, before gas.")
         exercise, spot = plan["innerCalls"]
         print(f"1. CALL {exercise['to']}  |  {exercise['action']}  |  minimum {exercise['minimumBaseRaw']} raw BASE to Safe")
         print(f"   Minimum claim {exercise['minimumClaimRaw']}  |  maximum gross strike {exercise['maximumGrossStrikeRaw']} raw QUOTE")
