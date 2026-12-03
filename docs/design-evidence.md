@@ -189,6 +189,11 @@ routing by a public Uniswap interface require separate evidence.
 
 ## Finalist decision
 
+The preceding 28 dates sharpened the choice. RangeCall's five cash settlements financed all five winning procurement dates. Even the one full physical delivery could be obtained 3.466484 USDC cheaper by waiting for ordinary spot once the premium was counted. A writer with a strong preference to soften its worst days could still choose to sell, while another seeking average same-exit proceeds would reject the October offers. The signed November 15 film demonstrates an existing holder's decision. A buyer paying for that right in advance is the commercial hypothesis. [Both sides on October terms](../research/v4-october/README.md) · [November counterexample](../research/rangecall-procurement-risk/joint/README.md)
+
+For FloorRange we considered letting the LP elect automatic physical delivery on any first floor touch. Over 56 dates this would settle 12 terms instead of three. In both 28-day intervals the LP lost wealth at the common day-end mark relative to keeping the current exercise choice, even before charging any additional swap gas. The underwriter gained from receiving WETH on transient dips that reversed. Retain the LP's choice and keep FloorRange as the comparison project. [First-touch and matched ordinary positions](../research/floorrange-first-touch/README.md)
+
+
 **Lead with RangeCall.** A buyer reserves the right to buy inventory from an LP that continues to
 quote swaps. A single guarded exercise shows the actual base delivered, the cash claim, the strike
 and the price the LP accepted for selling the right. The same-close withdrawal of a plain LP identifies
