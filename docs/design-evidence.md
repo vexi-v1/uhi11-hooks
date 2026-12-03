@@ -46,6 +46,15 @@ Its v4 position manager adds liquidity for a short leg and removes it for a long
 [Panoptic V2 v4 liquidity changes](https://github.com/panoptic-labs/panoptic-v2-core/blob/7db40a3ce3a4f7b2099ed5c9474c3eec3c8388bd/contracts/SemiFungiblePositionManagerV4.sol#L1067-L1075) ·
 [V2 deployment manifest](https://github.com/panoptic-labs/panoptic-v2-core/blob/7db40a3ce3a4f7b2099ed5c9474c3eec3c8388bd/deployment-info-v4.json).
 
+One Stryke market gives an observed comparison. On July 1, 2024, the Arbitrum WETH/USDC market
+recorded 150 call opens and 95 put opens in 101 transactions, all with positive upfront premia.
+The first call buyer paid 0.003626 WETH in premium plus 0.001233 WETH in fees to use 1.810845 WETH
+drawn from five pre-existing positions. The buyer received the option NFT. This shows paid demand
+for the Stryke terms. Those five positions gave up liquidity on sale, while the RangeCall position
+keeps serving swaps. Neither the Stryke price nor the mint count establishes a RangeCall clearing
+price or independent customers. [Selected Arbitrum transaction](https://arbiscan.io/tx/0x79da90779ee273ea54fc26efc569258d584772f3dd490398cf5093aa5a6ef00a) ·
+[Full-day events, method and receipt](../research/stryke-premium/README.md).
+
 RangeCall's distinct behavior is visible **after the bid**. The same sell range stays deposited. It
 earns ordinary position fees when price trades inside it, and those swaps determine how much base
 remains deliverable. The holder can buy that base and collect the cash claim on inventory already sold.
