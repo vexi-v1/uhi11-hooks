@@ -11,6 +11,8 @@ Each entry measures WETH. We asked the official Quoters for one direct USDC → 
 
 The local term delivered **0.750033424724760461 WETH**. Its **1,354.774355 USDC** strike and **2.748025 USDC** claim gave a net inventory cost of **1,352.026330 USDC**. The holder with a fresh 1,400 USDC at exercise could therefore spend **47.973670 USDC** on spot. That branch paid the **3.760085 USDC** premium earlier and replenished it with a separately recorded funding transfer. The buyer committing just 1,400 USDC across the whole day could spend **44.213585 USDC** on spot. Each route uses the full specified budget. [Transactions and token deltas](sell-budget.json.gz)
 
+At the parent block, even a perfect split among all five pools combined with any partial exercise could add at most 0.000180 USDC of WETH over this full-inventory result. [Intermediate quantities and a bound for all allocations](allocation/README.md)
+
 ## What the wallet had to sign
 
 On private chain 31337, the ordinary branch starts with 1,400 USDC and buys WETH. Both holder branches sign the original bid at its scheduled second. At the decision they each sign one Safe transaction that consumes the right and spends the remainder at the historical v3 pool. The exercise minimum equals the entire quoted inventory. The router minimum equals the historical signed order's minimum less that inventory. All three payments agree with the exact-input Quoter, the canonical pool's Swap event and the Safe's token transfers down to the wei. The settlement block close is a quote-only sensitivity check. The new hook uses equal-depth scripted v4 twins at the archived opening, bid and decision marks. [Fork setup](signed.py) · [Verification](sell-budget.py)
