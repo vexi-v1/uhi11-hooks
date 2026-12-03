@@ -18,7 +18,18 @@ def usd(sqrt_price):
     return D(10) ** 12 * (Q96 / D(sqrt_price)) ** 2
 
 
-def term(chain, day, opening, end, events, bid_minute):
+def exercise_amounts(strike, cap, mark):
+    """Remaining base and quote cash claim per unit of original base at the live mark."""
+    liquidity = 1 / (1 / strike.sqrt() - 1 / cap.sqrt())
+    base = liquidity * (1 / mark.sqrt() - 1 / cap.sqrt())
+    quote = liquidity * (mark.sqrt() - strike.sqrt())
+    cap_cash = (strike * cap).sqrt() - strike
+    return base, max(D(0), min(cap_cash, quote - strike * (1 - base)))
+
+
+def term(chain, day, opening, end, events, bid_minute, requested_fraction=None):
+    if requested_fraction is not None and not 0 < requested_fraction <= 1:
+        raise ValueError("requested fraction must be in (0, 1]")
     midnight = int(datetime.combine(day, time.min, timezone.utc).timestamp())
     bid = chain.before(midnight + 60 * bid_minute) + 1
     decision = chain.before(midnight + 23 * 3600 + 59 * 60)
@@ -49,22 +60,37 @@ def term(chain, day, opening, end, events, bid_minute):
     gross = passive = cap_cash if first_cap else D(0)
     outcome = "latch" if first_cap else "lapse"
     close = first_cap or end
+    exact = deferred = gross
+    cash_alone = gross
+    exact_outcome = outcome
+    available = None
     if exercise <= end and (first_cap is None or first_cap > exercise):
         observed = usd(chain.view("0xc815641c", decision)[0]) / start
         fill = usd(chain.view("0xc815641c", exercise)[0]) / start
         if min(observed, fill) > strike:
             if fill > cap:
                 raise ValueError("the price passed the cap without a recorded latch")
-            liquidity = 1 / (1 / strike.sqrt() - 1 / cap.sqrt())
-            base = liquidity * (1 / fill.sqrt() - 1 / cap.sqrt())
-            quote = liquidity * (fill.sqrt() - strike.sqrt())
-            cash = max(D(0), min(cap_cash, quote - strike * (1 - base)))
+            base, cash = exercise_amounts(strike, cap, fill)
             gross = cash + base * (fill - strike)
             outcome, close = "exercise", exercise
+            if requested_fraction is not None:
+                available = base
+                cash_alone = cash
+                if base >= requested_fraction:
+                    exact = deferred = cash + requested_fraction * (fill - strike)
+                    exact_outcome = "exercise"
+                else:
+                    exact = cash
+                    deferred = passive  # failed minimum leaves the right live until cap/expiry
+                    exact_outcome = "cash fallback"
 
     def bp(value):
         return str((value * BPS).quantize(D("0.000001")))
 
+    if requested_fraction is not None:
+        row.update(exactOutcome=exact_outcome, exactNetBp=bp(exact-premium),
+                   withoutFallbackNetBp=bp(deferred-premium), cashOnlyNetBp=bp(cash_alone-premium),
+                   availableFraction=str(available) if available is not None else None)
     return dict(row, outcome=outcome, closeBlock=close, bidTimeUTC=actual_time - midnight,
                 premiumBp=bp(premium), passiveGrossBp=bp(passive), scheduledGrossBp=bp(gross),
                 buyerNetBp=bp(gross - premium), sellerVsPlainBp=bp(premium - gross),
