@@ -354,6 +354,13 @@ the LP could give up only 0.24%–0.25%. No permitted fee share met both criteri
 fortnight. The LP comparison excludes each portfolio's own gas. Different LP
 preferences or costs could change its decision. [28-day fee-share calculation](../research/floorrange-share/README.md).
 
+We applied the same rule to the preselected 0.30% USDC/WETH pool. Across 28 days its 125 swaps
+generated too little fee income for the fully funded writer. Even assigning all post-funding LP
+fees to the 1,000 USDC position and paying the writer half, its modeled loss averaged at least
+5.191413 USDC per term in the first window and 0.408981 in the second. The observed active
+liquidity cost just 0.105–0.129 USDC to reproduce in the modeled range. Adding 1,000 USDC could
+change both the flow and the price path. [Fee bounds, collateral and LP downside](../research/floorrange-share/tier3000/README.md).
+
 A plain LP can also buy a put. Below the floor, its v4 range holds a maximum BASE quantity known
 at entry. A put on that exact quantity and strike, exercisable at the same exit, matches the
 gross downside protection. FloorRange's practical difference is the LP's ability to deliver its
