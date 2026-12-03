@@ -34,6 +34,8 @@ The original order sold a fixed 1,400 USDC. Preserving that instruction across b
 
 A disposable CoW solver also delivered the exact order and protocol fees on the private fork. At historical gas prices its maximum premium missed the writer and opener minimum by 0.515407 USDC. Selling the inventory outright at the same time left only 0.461425 USDC of incremental net proceeds attributable to capturing this customer. [Solver competition and three signed alternatives](solver/README.md)
 
+Two advance limit orders were still live at their daily bids. At the actual fills one right had already converted entirely to cash, while the other offered the customer a price above its limit. [Partial fills, wallet headroom and the writer’s result](STANDING.md)
+
 ## Reproduce the historical comparison
 
 The archive capture uses the original lot, official Ethereum v4 and v3 Quoter contracts, factory bindings and block hashes. It checks both the last confirmed state available at order-book creation and the canonical blocks immediately around settlement. Run these commands from the repository root with Python 3 and Foundry's `cast`. Supply a populated cache and an unreachable local RPC to verify that all source observations can be reproduced offline.

@@ -22,7 +22,7 @@ DEMO = json.loads((HERE.parent / "example.json").read_text())
 SAFE = json.loads((HERE.parent / "safe-example.json").read_text())
 
 
-def valuations(chain, height, request, lot, cap_hit):
+def valuations(chain, height, request, lot, cap_hit, premium):
     stamp, block_hash = chain.block(height)
 
     def read(to, signature, *args):
@@ -44,7 +44,7 @@ def valuations(chain, height, request, lot, cap_hit):
         pools[f"v3-{fee}"] = address
     inventory, claim, strike = lot.exercise(sqrt, request)
     if cap_hit:
-        inventory, claim, strike = 0, lot.cap, 0
+        inventory, claim, strike = lot.exercise(lot.lower, request)
     quantities = sorted({amount for amount in (request, request - inventory) if amount})
 
     def quote(args):
@@ -92,7 +92,6 @@ def valuations(chain, height, request, lot, cap_hit):
 
     full, full_venue = cheapest(request)
     shortfall, tail_venue = cheapest(request - inventory)
-    premium = SAFE["premiumUSDC"]
     close_cost = strike - claim + shortfall
     return {
         "block": height,
@@ -174,6 +173,7 @@ def capture(chain, report):
             int(row["bought"]),
             lot,
             first_cap is not None and first_cap[0] <= height,
+            SAFE["premiumUSDC"],
         )
         for height in sorted(set(cases.values()))
     }
