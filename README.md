@@ -9,11 +9,13 @@ cap, the hook locks in the cash settlement. Ordinary swap fees belong to the LP.
 
 ### Run the holder’s transaction
 
-Download and extract the [public source used for this replay](https://github.com/vexi-v1/uhi11-hooks/archive/10e62fbabee9396069daa9c14323b614c5cb0bc0.tar.gz), or use this finalist checkout. From its root, with Python 3.10+ and Foundry 1.3.5 (`anvil` and `cast`) installed, run this command.
+Download and extract the [public source used for this replay](https://github.com/vexi-v1/uhi11-hooks/archive/16152930cf77719d08efca5a044800a5b76c15b7.tar.gz), or use this finalist checkout. From its root, with Python 3.10+ and Foundry 1.3.5 (`anvil` and `cast`) installed, run this command.
 
 ```sh
 python3 research/rangecall-fork/offline/replay.py inventory --evidence reviewer-inventory.json
 ```
+
+With only Python installed on macOS or glibc Linux, append `--fetch-foundry` to download verified temporary tools. A Mac took 148 seconds for the inventory choice and a clean Linux container took 55 for cash, starting from extracted source. [Python-only replay and receipts](research/rangecall-fork/offline/README.md#starting-with-python-alone).
 
 Look for `Mined` and `Holder`. A fresh local relayer signs the transaction on the saved Ethereum fork, chain 31337, using the Safe owner’s prior authorization. The relayer pays native gas at 1 gwei in this replay. The Safe goes from **0 WETH and 1,996.239915 USDC** to **0.75 WETH and 643.999172 USDC**. Taking cash and buying the same quantity on the matched ordinary pool leaves 621.969093 USDC. The holder saves **22.030079 USDC before gas**. After a separate redemption the writer finishes **19.777109 USDC behind** a matched ordinary LP at the same closing price. [Compare both signed choices](research/rangecall-fork/SAFE.md#who-accounts-for-the-holders-22030079-usdc-saving) · [Four-minute presenter guide](docs/finalist-demo.md).
 

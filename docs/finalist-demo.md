@@ -10,6 +10,8 @@ Read the `Exercised` and `Swap` entries under the same receipt, then the `Holder
 
 An anonymous download and extraction of the [public source](https://github.com/vexi-v1/uhi11-hooks/archive/10e62fbabee9396069daa9c14323b614c5cb0bc0.tar.gz) followed by that command took **1.554 seconds** on a Mac with Python and Foundry already installed. Execution took 0.539 seconds with outbound TCP and UDP blocked. The saved fork uses chain 31337. The Safe owner authorized the choices when the checkpoint was built, and the reviewer’s new relayer signs the transaction that appears under `Mined`. [Compare the cash alternative and both LPs](../research/rangecall-fork/SAFE.md#who-accounts-for-the-holders-22030079-usdc-saving).
 
+With Python 3.10+ and internet access on macOS or glibc Linux, use the [source with the temporary tool download](https://github.com/vexi-v1/uhi11-hooks/archive/16152930cf77719d08efca5a044800a5b76c15b7.tar.gz) and add `--fetch-foundry` to the same command. [Two signed cold starts](../research/rangecall-fork/offline/README.md#starting-with-python-alone).
+
 ## Live presentation with a fresh Safe owner signature
 
 For the interactive version, prepare the [Solidity build and archive access](../README.md#finalist-demo). The audience chooses which route the Safe owner signs first. The speaking cues take about two minutes.
