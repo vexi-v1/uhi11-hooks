@@ -167,6 +167,7 @@ jobs:
           python3 research/v4-september/budget-cap/verify.py
           python3 research/v4-september/budget-cap/lot_size.py
           python3 research/v4-september/budget-cap/supply/check.py
+          python3 research/v4-september/budget-cap/smaller/replay.py
           python3 research/v4-september/cap-marks/check.py > "$RUNNER_TEMP/september-cap-marks.json"
           python3 "$floor/standing-bid/compare.py" | cmp - <(gzip -dc "$floor/standing-bid/results.json.gz")
           python3 "$floor/cash-reserve/study.py" | cmp - "$floor/cash-reserve/results.json"

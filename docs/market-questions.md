@@ -7,6 +7,21 @@ quotes have been collected. In two historical spot windows, one of 55 order-size
 
 ## RangeCall
 
+### A first invitation at one posted ask
+
+A facilitator can ask each side to accept or pass without asking either to disclose its maximum or minimum price. Before the LP's withdrawal cutoff, send both the same dated offer with one possible Ethereum slot, the ask at that slot, the writer's pro-rata share, the alternative spot quotes, the matched ordinary LP terms and who pays gas. State how much WETH the LP would deposit and how much the buyer can spend at entry and at close. Identify the same offer and version in both replies.
+
+| Private reply | One decision |
+| --- | --- |
+| Buyer | “At this ask, with the stated funds and fees, I would bid / pass.” |
+| LP | “For this share of the ask I would enroll / pass, knowing the lot stays committed through the cutoff and a later sale may pay less.” |
+
+Record each reply and its receipt time privately before either sees the other's decision. Preserve a pass or a missing reply. Two timely yes replies establish stated interest at this price. Record whether the slot produced a block, whether a bid actually arrived and who funded it separately. [Auction slot calculation](../research/rangecall-fork/joint/SLOTS.md)
+
+A synthetic rehearsal also tried salted commitments and subsequent reveals at a 1.880043-USDC ask. The 01:59:11 UTC slot on November 15 produced block 26,417,262. The answers were synthetic. Seven offline checks covered matching, missing and changed answers or terms. That flow required two commands, two files sent and a separate confirmation per participant. The first invitation uses one private reply per person. Independent receipt times and distinct participants still need corroboration in either process. No human response time or acceptance rate has been measured.
+
+### When each side can also give a price limit
+
 Use one prospective WETH/USDC series with one writer initially supplying approximately 1 WETH
 and a buyer who may need 0.75 WETH. Record the source block and time, pool fee and depth, exact
 deposited liquidity, strike, cap, withdrawal cutoff, auction schedule, expiry and who pays each

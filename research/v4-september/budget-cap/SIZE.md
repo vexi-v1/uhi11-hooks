@@ -11,6 +11,8 @@ On the two September dates when the original right brought 0.75 WETH within the 
 
 Each original lot opened with approximately one WETH. We scale the deposited liquidity by integer percentages, round down to a liquidity unit, then recompute the hook's inventory, strike, capped claim and auction price using its integer rounding. All 400 positive lots clear the finalist series' one-USDC minimum notional. Each premium fits the morning budget. The evening price is the historical best exact-output quote across five ordinary pools. The comparison pays the premium from the buyer's own 2,000 USDC. It treats ETH for gas separately. If the buyer pays more than its stated cushion in transaction costs, its all-in cost exceeds the budget.
 
+Two signed September 27 purchases price that distinction. At 24%, the Safe cleared with 0.002453 USDC left, but charging the owner's measured bid and purchase gas at the historical fees put the order 1.420050 USDC over budget. At 27%, the Safe cleared with 1.962009 USDC left and the same accounting left 0.539443 USDC of the budget. The latter writer redeemed 17.636006 USDC less than the matched ordinary LP. [Both signed purchases, gas and LP redemptions](smaller/README.md).
+
 These two dates were already identified in the original [28-date funding matrix](../FUNDING.md). Smaller lots can change which trades reach a hooked pool and whether a cash entitlement ever becomes available. The signed [full-lot September 23 purchase](README.md) verifies the allowance, payout and full spot debit for that size. Reproduce the sensitivity offline from the repository root.
 
 ```sh

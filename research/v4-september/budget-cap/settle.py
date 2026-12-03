@@ -24,7 +24,7 @@ read = old["read"]
 MORNING, RELEASE = 25_000_000, 1_975_000_000
 
 
-def selection():
+def selection(date=None):
     result = read(SEP / "results.json.gz")
     matrix = result["fundingGapUSDC6"]
     scheduled = result["reserves"]["10"]["days"]
@@ -36,7 +36,8 @@ def selection():
         and not matrix[r["date"]]["10"]
         and all(matrix[r["date"]][k] > 0 for k in ("ordinary25", "wait"))
     ]
-    date = dates[0]
+    date = dates[0] if date is None else date
+    assert date in dates
     row = next(r for r in scheduled if r["date"] == date)
     hist = next(x for x in read(SEP / "market.json.gz")["days"] if x["date"] == date)
     wr = next(x for x in read(SEP / "writer.json.gz")["days"] if x["date"] == date)
@@ -304,12 +305,6 @@ class Study(old["SelectedStudy"]):
         maximum = route["cost"]
         assert wallet(who)[1] < maximum <= wallet(who)[1] + day["claim"]
         assert obs()["erc20"] == obs()["routerGrant"][0] == MORNING + RELEASE < maximum
-        standing = sibling(
-            lambda: auth("standing", purchase(who, hook, "standing", route, maximum, deadline), True)
-        )
-        refused = holder_plan(n, who, hook, lens, False)
-        assert refused["status"] == "unavailable" and "allowance" in refused["reason"]
-
         def holder(label):
             plan = holder_plan(n, who, hook, lens, True)
             assert plan["status"] == "prepared" and plan["simulation"]["status"] == "succeeded", plan
@@ -347,8 +342,18 @@ class Study(old["SelectedStudy"]):
             assert failure["called"][0]["error"] is None and failure["called"][-1]["error"]
             return failure
 
-        tight = sibling(one_atom_too_tight)
-        mixed_cases = {layer: sibling(lambda: mixed(layer)) for layer in ("erc20", "permit2")}
+        approval_controls = {}
+        if self.approval_controls:
+            standing = sibling(
+                lambda: auth("standing", purchase(who, hook, "standing", route, maximum, deadline), True)
+            )
+            refused = holder_plan(n, who, hook, lens, False)
+            assert refused["status"] == "unavailable" and "allowance" in refused["reason"]
+
+            approval_controls = dict(
+                defaultPlan=refused, standing=standing, tight=sibling(one_atom_too_tight),
+                mixed={layer: sibling(lambda: mixed(layer)) for layer in ("erc20", "permit2")},
+            )
         fill = holder("holder")
         assert fill["after"]["tokens"] == [T, MORNING + RELEASE - day["premium"] + day["claim"] - maximum]
         assert not fill["after"]["right"] and fill["after"]["erc20"] == fill["after"]["routerGrant"][0] == 0
@@ -370,18 +375,15 @@ class Study(old["SelectedStudy"]):
             plain=plain_exit,
             bid=bid,
             release=released,
-            standing=standing,
             deadline=deadline,
             fill=fill,
-            defaultPlan=refused,
-            mixed=mixed_cases,
-            tight=tight,
+            **approval_controls,
             setups={k: record(n, k) for k in ("series.open", "writer.deposit", "plain.deposit")},
         )
 
 
-def mine():
-    qualified, raw, day, routes = selection()
+def mine(case=None, *, writer_liquidity=None, approval_controls=True):
+    qualified, raw, day, routes = selection() if case is None else case
     result = {"qualified": qualified, "date": day["date"]}
     with f.fork(day["bid"]["block"]) as n:
         for phase in ("bid", "late"):
@@ -393,6 +395,7 @@ def mine():
                 n = f.LocalFork(n.path)
             study = Study(phase, day, "bidOnly", routes, result.get("bid"))
             study.reserve_bps = 10
+            study.approval_controls = approval_controls
             result[phase] = f.run(
                 n,
                 dict(raw, closeBlock=anchor["block"]),
@@ -403,6 +406,7 @@ def mine():
                 safe_funding=MORNING,
                 expected_fork_hash=anchor["hash"],
                 background_ticks=(196000, 198000),
+                writer_liquidity=writer_liquidity,
             )
             print("Captured", phase, flush=True)
     fee_rpc = runpy.run_path(str(R / "rangecall-fork/fees/fees.py"))["rpc"]

@@ -45,9 +45,11 @@ def envelope(tx, ok=True):
     return raw
 
 
-def verify(sample):
-    qualified, _, day, routes = selection()
-    assert sample["qualified"] == qualified and sample["date"] == day["date"] == qualified[0]
+def verify(sample, study_inputs=None, *, approval_controls=True):
+    qualified, _, day, routes = selection() if study_inputs is None else study_inputs
+    assert sample["qualified"] == qualified and sample["date"] == day["date"] and day["date"] in qualified
+    if study_inputs is None:
+        assert day["date"] == qualified[0]
     morning, end = sample["bid"], sample["late"]
     who, owner, hook = (morning[k] for k in ("address", "owner", "hook"))
     assert all(morning[k] == end[k] for k in ("address", "owner", "hook"))
@@ -133,16 +135,20 @@ def verify(sample):
         route = routes["bidOnly"]
         maximum = route["cost"]
         cash = day["claim"]
-        standing = end["standing"]
-        assert "allowance" in end["defaultPlan"]["reason"] and end["defaultPlan"]["status"] == "unavailable"
-        sign(standing, purchase(who, hook, "standing", route, maximum, end["deadline"]), False)
-        assert standing["called"][0]["output"] == "0x" + f"{cash:064x}" and standing["called"][-1]["error"]
+        if approval_controls:
+            standing = end["standing"]
+            assert "allowance" in end["defaultPlan"]["reason"] and end["defaultPlan"]["status"] == "unavailable"
+            sign(standing, purchase(who, hook, "standing", route, maximum, end["deadline"]), False)
+            assert standing["called"][0]["output"] == "0x" + f"{cash:064x}" and standing["called"][-1]["error"]
 
-        assert standing["called"][-1]["output"] == d.calldata(
-            "InsufficientAllowance(uint256)", MORNING + RELEASE
-        )
+            assert standing["called"][-1]["output"] == d.calldata(
+                "InsufficientAllowance(uint256)", MORNING + RELEASE
+            )
 
-        for layer, row in [("both", end["fill"]), *end["mixed"].items()]:
+        mixed = end["mixed"] if approval_controls else {}
+        if approval_controls:
+            assert set(mixed) == {"erc20","permit2"}
+        for layer, row in [("both", end["fill"]), *mixed.items()]:
             plan = row["plan"]
             assert (
                 plan["status"] == "prepared"
@@ -194,7 +200,7 @@ def verify(sample):
             assert event(row["tx"], hook, "ClaimPaid(uint256,address,uint256)", 1, who) == [cash]
             pool = plan["ordinaryPool"]["pool"]
             assert flows(row["tx"], pool) == [-T, maximum] and flows(row["tx"], f.MANAGER) == [0, -cash]
-            if layer == "both":
+            if layer == "both" and approval_controls:
                 assert row["before"] == standing["before"] == end["tight"]["before"]
                 assert (
                     row["tx"]["parentHash"] == end["tight"]["tx"]["parentHash"] == standing["tx"]["parentHash"]
@@ -206,6 +212,7 @@ def verify(sample):
                     end["tight"]["called"][0]["output"] == "0x" + f"{cash:064x}"
                     and end["tight"]["called"][-1]["error"]
                 )
+            if layer == "both":
                 assert row["tx"]["timestamp"] == end["epoch"] + day["late"]["timestamp"] % 86400
 
     hit = day["cap"]
@@ -268,9 +275,11 @@ def verify(sample):
         assert payout == flows(result["tx"], result["owner"])
         payouts.append(payout)
     assert delta(*payouts) == [0, day["premium"] - cash]
-    print(
-        f"{sample['date']} first of {len(qualified)}/28. Verified private receipts, approvals, rollback, matching writer and ordinary positions."
-    )
+    if study_inputs is None:
+        print(f"{sample['date']} first of {len(qualified)}/28. Verified private receipts, approvals, rollback, matching writer and ordinary positions.")
+    else:
+        print(f"{sample['date']} verified signed holder, ordinary funding controls and matched LP receipts.")
+
 
 
 if __name__ == "__main__":

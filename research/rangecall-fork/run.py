@@ -221,7 +221,7 @@ def sqrt_even_tick(tick):
 
 
 def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid=None, fund_setup=None, safe_funding=2_000 * 10**6, lot_weth=1, expected_fork_hash=CLOSE_HASH, writer_study=None,
-        background_ticks=(200000, 202000)):
+        background_ticks=(200000, 202000), writer_liquidity=None):
     if writer_study is not None and (not safe_batch or study is not None or before_safe_bid is not None):
         raise ValueError("The writer comparison requires its own Safe fork run")
     admin, writer, buyer, plain_lp = n.actors
@@ -270,6 +270,10 @@ def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid
     assert isinstance(lot_weth, int) and lot_weth >= 1
     background_liquidity = 10 * (10**18 * demo.Q96 // span)
     lot_liquidity = lot_weth * 10**18 * demo.Q96 // span
+    if writer_liquidity is not None:
+        if type(writer_liquidity) is not int or not 0 < writer_liquidity <= lot_liquidity:
+            raise ValueError("Writer liquidity must fit the original lot")
+        lot_liquidity = writer_liquidity
     opening_base = (lot_liquidity * span + demo.Q96 - 1) // demo.Q96
     request = 100 * 10**18 * opening_base // RECEIPT_BASE_WEI
     initial_quote = quote(original, request)
