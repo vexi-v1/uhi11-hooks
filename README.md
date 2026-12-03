@@ -1,8 +1,8 @@
 # uhi11-hooks
 
 Proof-of-concept Uniswap v4 hooks written for the Uniswap Hook Incubator cohort 11 hookathon
-(theme: Active Management and Curated Liquidity). Every file in this repository is original,
-MIT-licensed code that depends only on the official `Uniswap/v4-core` and `Uniswap/v4-periphery`.
+(theme: Active Management and Curated Liquidity). The project code is MIT-licensed. Pinned dependencies
+include Uniswap v4 core and periphery, Solmate token helpers and Forge Standard Library test utilities.
 
 **Status: prototypes. Not audited. Do not use with real funds.**
 
@@ -20,7 +20,7 @@ mechanisms that failed, and what RangeCall does and does not claim.
 
 | Hook | Tests | Hook permissions | Runtime size |
 | --- | ---: | --- | ---: |
-| RangeCall | 291 passing | `beforeInitialize`, `afterSwap` (0x2040) | 24,509 B |
+| RangeCall | 291 passing | `beforeInitialize`, `afterSwap` (0x2040) | 24,329 B |
 | FloorRange | 214 passing | `beforeInitialize`, `afterSwap` (0x2040) | 22,824 B |
 
 Both run against the real `PoolManager`, in both token orders, with a static fee, no return-delta permission,

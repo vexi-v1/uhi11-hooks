@@ -420,7 +420,7 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         _burnRight(id);
         _release(id);
         ExerciseArgs memory args = ExerciseArgs(id, msg.sender, baseToBuy, minBaseBought, minClaim, maxStrike, data);
-        bytes memory result = poolManager.unlock(abi.encode(ACTION_EXERCISE, args));
+        bytes memory result = _unlockPayload(abi.encode(ACTION_EXERCISE, args));
         uint160 sqrtPriceX96;
         (baseBought, strikePaid, claimAmount, sqrtPriceX96) = abi.decode(result, (uint256, uint256, uint256, uint160));
         emit Exercised(id, msg.sender, baseBought, strikePaid, claimAmount, sqrtPriceX96);
@@ -662,8 +662,13 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
 
     /// @dev Opens an unlock for one of the hook's own actions and decodes a single-word result, if any.
     function _unlock(uint256 action, uint256 id, address account, uint256 a, uint256 b) internal returns (uint256) {
-        bytes memory result = poolManager.unlock(abi.encode(action, id, account, a, b));
+        bytes memory result = _unlockPayload(abi.encode(action, id, account, a, b));
         return result.length == 0 ? 0 : abi.decode(result, (uint256));
+    }
+
+    /// @dev Keep the external call and its return-data decoder shared by all action payloads.
+    function _unlockPayload(bytes memory payload) private returns (bytes memory) {
+        return poolManager.unlock(payload);
     }
 
     /// @dev Pays `baseAmount` base and `quoteAmount` quote out of the hook's claims (§7.5); no unlock at all
@@ -1091,17 +1096,14 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         view
         returns (uint256 x, uint256 y, uint256 feeBase, uint256 feeQuote)
     {
-        if (baseIsCurrency0) {
-            return (
-                uint128(principal.amount0()),
-                uint128(principal.amount1()),
-                uint128(fees.amount0()),
-                uint128(fees.amount1())
-            );
+        x = uint128(principal.amount0());
+        y = uint128(principal.amount1());
+        feeBase = uint128(fees.amount0());
+        feeQuote = uint128(fees.amount1());
+        if (!baseIsCurrency0) {
+            (x, y) = (y, x);
+            (feeBase, feeQuote) = (feeQuote, feeBase);
         }
-        return (
-            uint128(principal.amount1()), uint128(principal.amount0()), uint128(fees.amount1()), uint128(fees.amount0())
-        );
     }
 
     function _lpVsPlain(Series storage s) internal view returns (int256) {

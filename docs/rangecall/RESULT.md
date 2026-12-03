@@ -47,7 +47,7 @@ The local [exercise lens tests](../../test/rangecall/RangeCallExerciseLens.t.sol
 bytes as the holder and check the token balance changes for cash-only, one-wei, partial and full
 purchases in both token orders. They also check a stale quote, expiry, knock-out and callback
 encoding, the original five-argument calldata, a stale base minimum, and settlement at the exact
-minimum. The separate lens has 3,941 bytes of runtime code. The hook uses 24,509 bytes.
+minimum. The separate lens has 3,941 bytes of runtime code. The hook uses 24,329 bytes.
 
 ## What the prototype proves
 
@@ -108,7 +108,7 @@ orders (base = `currency0` and base = `currency1`).
 - **Receipts and records are exact.** Against a shadow position with the same ticks and liquidity removed
   at the same state, `lpBase == shadowBase - baseBought` and `lpQuote == shadowQuote - claimFunded +
   strikePaid` for every outcome; the curator record equals the sums of the receipts (I18).
-- **The production contract fits.** `RangeCallHook` is 24,509 bytes of runtime code (67 below EIP-170) and
+- **The production contract fits.** `RangeCallHook` is 24,329 bytes of runtime code (247 below EIP-170) and
   is deployed with a real CREATE2 at a mined 0x2040 address in a test that runs a short life on it.
 
 ## What it does not prove
@@ -217,6 +217,11 @@ zero hook-storage reads or writes. A subsequent price reversal still enters the 
 out the sold one. Reproduce with
 `FOUNDRY_PROFILE=rangecall forge test --isolate --match-test test_swapsAwayFromBothTriggers_skipWatchStorage -vv`.
 
+Sharing the PoolManager unlock path and the currency-order conversion reduced the runtime from 24,509 to
+24,329 bytes relative to commit `03815cc` with the same compiler settings. In the two currency orders,
+the exercise calls in the gas fixture cost 56 or 75 more gas and the latch cost 16 or 35 more gas. Redeeming
+cost 64 more gas. The exact-input swap measured above was unchanged in both orders.
+
 The following lifecycle and crossing costs were recorded for the original November 18 build.
 
 Logged by the tests (`-vv`); measured inside the test, indicative only.
@@ -235,7 +240,7 @@ Logged by the tests (`-vv`); measured inside the test, indicative only.
 | crossing swap, cold, without / with the latch (`test_I22_tooLittleGasForTheLatch_revertsAsAWhole`) | 220,296 / 462,700 | 226,888 / 469,754 |
 
 Contract size (`FOUNDRY_PROFILE=rangecall forge build --sizes --skip "test/**"`): `RangeCallHook` runtime
-24,509 B, initcode 26,205 B, runtime margin 67 B.
+24,329 B, initcode 26,018 B, runtime margin 247 B.
 
 ## Tests by invariant
 
@@ -297,7 +302,7 @@ Full text with reasons in `PROGRESS.md` ("Deviations"). In short:
 7. `redeem` zeroes the shares instead of setting `premiumClaimed`.
 8. The exercise's unlock payload has its own encoding (internal only).
 9. `forge build --sizes` without `--skip "test/**"` exits non-zero because the test-only harness is above
-   EIP-170; the production hook is 67 B under it and is deployed with a real CREATE2 in a test.
+   EIP-170; the production hook is 247 B under it and is deployed with a real CREATE2 in a test.
 10. A series without a watch entry makes the entry lookup panic (`0x01`) instead of falling back to the
     other entry; unreachable while the invariants hold.
 11. The V1 handler shapes its inputs (lead, auction length, deposit size, warp and swap steps) so that
