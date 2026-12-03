@@ -3,11 +3,11 @@
 FloorRange is a Uniswap v4 hook in which liquidity providers (LPs) pay for a price floor under their
 position with a share of the swap fees that position earns. For each term one underwriter escrows, in the
 quote token, the floor price times the most base tokens the range can hold, and is paid a share of the
-range's fees set by a rising-offer auction. Until expiry an LP can hand over the base tokens its share of
+range's fees set by a rising-offer auction. Once funded and before expiry, an LP can hand over the base tokens its share of
 the position holds and receive the floor price for each one from the escrow, in the same transaction.
 
-Everything below was produced by `FOUNDRY_PROFILE=floorrange forge test` against the real PoolManager
-(v4-core under `lib/`), for both token orders. The specification is `SPEC.md`; `PROGRESS.md` lists the
+The contract tests run against the real PoolManager (v4-core under `lib/`) for both token orders with
+`FOUNDRY_PROFILE=floorrange forge test`. The linked Anvil replays record separately signed wallet transactions. The specification is `SPEC.md`; `PROGRESS.md` lists the
 files and every deviation.
 
 Original prototype check, 2026-11-18 (forge 1.3.5, solc 0.8.26, no via-IR): `FOUNDRY_PROFILE=floorrange forge
@@ -196,7 +196,7 @@ With exact integer assertions, for the base token as `currency0` and as `currenc
 - **Behaviour with non-standard tokens** (fee-on-transfer, rebasing, callbacks), native currency, dynamic
   fees, several pools or overlapping terms: all out of scope.
 - **Capital efficiency.** The escrow is idle and about 94% of the value the LPs deposit.
-- **Production safety.** No audit, no formal verification, no gas optimisation, the [local demo](../../demo/floorrange/README.md) deploys the production hook using CREATE2 on Anvil.
+- **Production safety.** The prototype has had neither an audit nor formal verification. The [local demo](../../demo/floorrange/README.md) deploys the hook using CREATE2 on Anvil, and the [gas measurements](#gas) compare the optimized swap callback with its predecessor.
   Attack tests cover the manipulations listed in section 4.3 within single blocks; they are not a general
   analysis of transaction ordering.
 - **That the record measures the market.** `floorReached` says a swap ended at that tick; anyone can pay

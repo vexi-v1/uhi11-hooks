@@ -66,7 +66,7 @@ physical delivery, the strike and the spot payment. The runner uses the Ethereum
 Safe, Uniswap v4, Universal Router, WETH, USDC and Permit2 on an isolated Anvil fork (chain 31337).
 The RangeCall, Safe, orders and receipts are local.
 
-**To make the decision offline**, start from the saved, unspent fork state. After checkout, these commands require only Python 3.10+ and Foundry 1.3.5. Choose either route. Each launches its own local Anvil, signs a new Ethereum transaction with a fresh relayer, mines it, and shows the wallet and LP balances. The disposable Safe owner authorized both choices when the checkpoint was prepared.
+**To make the decision offline**, start from the saved, unspent fork state. Use a checkout or extract the [pinned source archive](research/rangecall-fork/offline/README.md). These commands require Python 3.10+ and Foundry 1.3.5. Choose either route. Each launches its own local Anvil, signs a new Ethereum transaction with a fresh relayer, mines it, and shows the wallet and LP balances. The disposable Safe owner authorized both choices when the checkpoint was prepared.
 
 ```sh
 python3 research/rangecall-fork/offline/replay.py inventory --evidence inventory-receipt.json

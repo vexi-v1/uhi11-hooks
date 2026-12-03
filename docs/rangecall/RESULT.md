@@ -2,12 +2,13 @@
 
 RangeCall is a Uniswap v4 hook prototype. LPs place base tokens in a hook-owned sell range above the pool
 price; the hook auctions one transferable purchase right (an ERC-6909 token of supply one) over that range.
-The range keeps serving swaps and earning fees until the holder exercises, a swap fills the range completely
-(knock-out, latched inside that swap), or the right expires and lapses. Specification: `SPEC.md`
+Exercise closes the LP position. A qualifying swap reaching the cap while the right is live also closes
+it and funds a cash claim. At expiry an unexercised live right lapses. Anyone can then call `close` to
+withdraw the remaining position for its LPs. Specification: `SPEC.md`
 (revision 2); build notes and deviations: `PROGRESS.md`.
 
-Run: `FOUNDRY_PROFILE=rangecall forge test` (300 tests in 40 suites, all passing, including the exercise lens; add
-`-vv` for the table, the gas logs and the U9 measurement). Not audited. No real funds.
+The RangeCall profile passes 338 tests in 48 suites with `FOUNDRY_PROFILE=rangecall forge test`. Add `-vv` for the
+scenario table, gas logs and U9 measurement. Not audited. No real funds.
 
 Independent check (2026-11-18, forge 1.3.5, v4-core `59d3ecf5`, v4-periphery `c6e4754d`, forge-std
 `v1.17.0`): `FOUNDRY_PROFILE=rangecall forge clean`, `forge build` and `forge test -vv` were re-run from

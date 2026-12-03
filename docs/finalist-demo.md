@@ -1,6 +1,6 @@
 # RangeCall in under four minutes
 
-My Safe needs 0.75 WETH. The range still has 0.683635 WETH. I can take that inventory and buy the difference, or collect cash and buy everything on spot. The cues below take about two minutes. Use an Ethereum archive endpoint with the pinned block available. The signer and all transactions are local to Anvil, chain 31337. Choose a new evidence filename for each run.
+My Safe needs 0.75 WETH. The range still has 0.683635 WETH. I can take that inventory and buy the difference, or collect cash and buy everything on spot. The cues below take about two minutes. The full-fork command below reads the pinned block from an Ethereum archive. The packaged replay below runs offline. The signer and all transactions are local to Anvil, chain 31337. Choose a new evidence filename for each run.
 
 ```sh
 python3 research/rangecall-fork/run.py --safe --present --evidence safe-demo.json
@@ -58,4 +58,4 @@ Two fresh runners executed each audience choice first. Their signed JSON files c
 offline with the same command. [Inventory-first and cash-first receipts](../research/rangecall-fork/hosted/README.md).
 
 
-If a judge asks whether customers place orders of this size, a real CoW buyer paid 1,400 USDC for 0.765171 WETH. Its order was first recorded 15 seconds before settlement. An independent wallet on a private fork bought the same quantity for 1,383.473728 USDC including its earlier premium. The writer finished 15.529221 USDC behind a matched ordinary LP. The real buyer had zero USDC at the morning auction. [Public order and local replay](../research/rangecall-fork/observed-order/README.md) · [Two buyers who had already posted limit orders](../research/rangecall-fork/observed-order/STANDING.md).
+A CoW customer signed a sell-kind order spending 1,400 USDC for at least 0.757277 WETH and received 0.765171 WETH. It was first recorded 15 seconds before settlement. An independent wallet on a private fork targeted that observed output and spent 1,383.473728 USDC including its earlier premium. The writer finished 15.529221 USDC behind a matched ordinary LP. The real buyer had zero USDC at the morning auction. [Fixed-budget replay of the customer’s signed limit](../research/rangecall-fork/observed-order/safe-budget/README.md) · [Output-matched replay](../research/rangecall-fork/observed-order/README.md) · [Two buyers who had already posted limit orders](../research/rangecall-fork/observed-order/STANDING.md).

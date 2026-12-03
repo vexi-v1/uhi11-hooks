@@ -10,8 +10,10 @@ and describes their projects. Individual judges' scores and reasons are unavaila
 
 **We would enter RangeCall.** The Safe's purchase shows the LP's range serving swaps after the sale. On this ETH fork the writer
 retained the same 0.288071 USDC of swap fees as an ordinary LP, while giving up 19.777109 USDC of
-marked value. FloorRange also delivers real inventory, but neither of its two tested pools
-supported both the LP's downside target and the fully funded underwriter's costs.
+marked value. FloorRange lets an LP sell its WETH to the funded underwriter at the floor.
+For seven-day terms, a fee share of 34.4764%–50% met both parties’ criteria across the eight
+pooled marginal-liquidity cases when the ordinary LP held to weekly expiry. No single share
+passed in both four-week periods. [Weekly LP and writer comparisons](../research/floorrange-week/README.md).
 
 | Official criterion and weight | Team assessment and evidence |
 | --- | --- |
