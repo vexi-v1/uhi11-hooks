@@ -88,6 +88,8 @@ jobs:
           cmp research/floorrange-native-share/results.json "$RUNNER_TEMP/floor-native-share.json"
           python3 research/floorrange-native-share/aave/compare.py > "$RUNNER_TEMP/floor-native-aave.json"
           cmp research/floorrange-native-share/aave/results.json "$RUNNER_TEMP/floor-native-aave.json"
+          python3 research/floorrange-native-share/size/compare.py > "$RUNNER_TEMP/floor-native-size.json"
+          gzip -dc research/floorrange-native-share/size/results.json.gz | cmp - "$RUNNER_TEMP/floor-native-size.json"
 
       - name: Mine both local demos
         run: |

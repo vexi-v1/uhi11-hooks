@@ -17,16 +17,16 @@ METER = json.loads((R / "v4-term-replay/atomic-writer-gas.json").read_text())
 AUCTION = 265916
 
 
-def term(o, side):
+def term(o, side, notional=1000):
     if o["selected"] is None:
         return {
             "date": o["date"],
-            "plain": D(1000),
-            "cash": D(1000),
+            "plain": D(notional),
+            "cash": D(notional),
             "protection": D(0),
             "carry": D(0),
             "gas": D(0),
-            "split": lambda p: (D(0), D(1000)),
+            "split": lambda p: (D(0), D(notional)),
         }
     sel = o["selected"]
     lot = int(sel["lot"])
@@ -68,7 +68,7 @@ def term(o, side):
     return {
         "date": o["date"],
         "plain": plain,
-        "cash": D(1000) * CASH + (1 - CASH) * plain,
+        "cash": D(notional) * CASH + (1 - CASH) * plain,
         "protection": cover,
         "carry": sel["escrowAtoms"] / USDC * D(".05") * o["escrowSeconds"] / (365 * 86400),
         "gas": costs,
@@ -76,8 +76,9 @@ def term(o, side):
     }
 
 
-def summary(rows, controls):
-    k = 3 * len(rows) // 14
+def summary(rows, controls, tail_count=None):
+    k = 3 * len(rows) // 14 if tail_count is None else tail_count
+    assert 0 < k <= len(rows)
 
     def tail(vals):
         return mean(sorted(vals)[:k])

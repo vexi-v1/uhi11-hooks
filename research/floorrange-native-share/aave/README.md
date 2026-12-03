@@ -58,6 +58,8 @@ Three exercises use the existing confirmed exercise block. The other 24 funded t
 | 2026-12-01 | 1195728703363180863319702073 | 1195840491629587761359975807 | 3.6480% |
 | 2026-12-02 | 1195848492033296141551943936 | 1195962124924637746058827452 | 3.7078% |
 
+At 2,500 USDC, measured across the same 27 funded dates as the original 1,000-USDC lots, spreading gas over more escrow brought the writer close to the 50% cap. The LP still valued this protection at only 10.23–10.46% of fees versus its cash reserve. [Five lot sizes, actual capacity and same-date controls](../size/README.md)
+
 ## Reproduce
 
 With Python and Foundry's `cast`, rebuild the portfolio comparison from the captured indices entirely offline. To refresh the observations, supply an Ethereum archive with EIP-1898 state calls, storage, code and filtered logs. The default gateway receives only public reads. Its per-request on-disk cache can be replayed offline after population.
