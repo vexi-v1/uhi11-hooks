@@ -11,6 +11,8 @@ The ordinary buyer used its full 25 USDC at the better morning quote and bought 
 | Ordinary parties pay their dated gas, option parties use the cheapest separately measured bid, close, deposit and withdrawal legs for this wallet | ≤ −0.459003 | ≤ −0.376700 |
 | Any real premium up to 25 USDC, tokens only | Included in the right column | ≤ −0.117592 |
 
+A separate first-term gas proof replays all 127 writer deposits and counts the minimum fresh storage writes in a successful bid and exercise. Even allowing any partial quantity and free early spot execution, the closest buyer saving is at most **−0.002880 USDC** when the writer breaks even. This is a bound specific to these dated gas rates and this funded wallet. [Signed deposits, storage changes and conservative refund bounds](gas/README.md)
+
 The positive upper bounds in the intrinsic-gas case leave some reserves unresolved. The measured case gives the option parties favorable measured gas on every amount, waives a separate early purchase transaction and omits curator cost. It is a sensitivity for the other reserves. The separately signed 20- and 134-bp cases use each wallet's actual gas. [Signed gas and end balances](../README.md) · [Dated gas marks](../../../../../fees/README.md)
 
 ## How the bound works

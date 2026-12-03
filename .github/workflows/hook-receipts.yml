@@ -49,6 +49,11 @@ jobs:
           python3 "$hard/compare.py" > "$RUNNER_TEMP/hard-budget.json"
           python3 "$hard/frontier/bound.py" > "$RUNNER_TEMP/budget-frontier.json"
           cmp "$hard/frontier/results.json" "$RUNNER_TEMP/budget-frontier.json"
+          g="$hard/frontier/gas"
+          python3 "$g/deposit.py" "$g/deposits.json.gz"
+          python3 "$g/slots.py" "$g/slots.json.gz"
+          python3 "$g/certificate.py" > "$RUNNER_TEMP/budget-gas.json"
+          cmp "$g/results.json" "$RUNNER_TEMP/budget-gas.json"
 
       - name: Recover the fork signers and reconcile WETH and USDC transfers
         run: |
