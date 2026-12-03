@@ -212,8 +212,6 @@ def decision(rpc, options):
         out["walletExecution"] = (
             "Holder has code. Simulation uses its address as caller. Verify the wallet's signing and execution path separately."
         )
-    if before_bid:
-        return compare_entry(out, read, uint, getattr(options, "entry_budget_raw", None))
     compare_v3 = getattr(options, "spot_venues", "v4") == "v3-and-v4"
     v3_pools = None
 
@@ -229,6 +227,10 @@ def decision(rpc, options):
         venue, candidates = quote_choices(read, Reverted, v3_pools, quote, base, quantity, v4_venue,
                                          v4_amount, exact_input=exact_input)
         return venue, dict(spotVenue=venue, spotCandidates=candidates)
+
+    if before_bid:
+        return compare_entry(out, read, uint, getattr(options, "entry_budget_raw", None),
+                             purchase_venues if compare_v3 else None)
 
     receipt = None
     if budget is not None:
@@ -570,7 +572,7 @@ def compare_budget(out, receipt, budget, minimum, quote_input, cash, simulate=No
     return out
 
 
-def compare_entry(out, read, uint, entry_budget=None):
+def compare_entry(out, read, uint, entry_budget=None, purchase_venues=None):
     """Price the buyer’s choices from the same wallet, ordinary pool and block."""
     hook, buyer, series, target = out["hook"], out["holder"], out["series"], out["requestedBaseRaw"]
     quote, spot = out["quoteToken"], out["spot"]
@@ -580,18 +582,27 @@ def compare_entry(out, read, uint, entry_budget=None):
 
     def spot_quote(exact_input, amount):
         method = "quoteExactInputSingle" if exact_input else "quoteExactOutputSingle"
-        if not 0 < amount < 2**127:
-            return unavailable("Swap amount is outside the v4 signed delta range")
-        try:
-            other, _ = read(spot["quoter"], f"{method}(({KEY},bool,uint128,bytes))",
-                            f"({spot['poolKey']},{str(spot['zeroForOne']).lower()},{amount},0x)")
-        except Reverted:
-            return unavailable("Ordinary v4 pool could not quote this amount")
-        if other == 0:
-            return unavailable("Ordinary v4 pool returned zero for this trade")
+        other = None
+        details = {}
+        reason = "Swap amount is outside the v4 signed delta range"
+        if 0 < amount < 2**127:
+            try:
+                other, _ = read(spot["quoter"], f"{method}(({KEY},bool,uint128,bytes))",
+                                f"({spot['poolKey']},{str(spot['zeroForOne']).lower()},{amount},0x)")
+                reason = "Ordinary v4 pool returned zero for this trade"
+            except Reverted:
+                reason = "Ordinary v4 pool could not quote this amount"
+        if purchase_venues and amount > 0:
+            v4_quote = None if other == 0 and not exact_input else other
+            selected, details = purchase_venues(amount, v4_quote, exact_input=exact_input)
+            if selected is None:
+                return dict(unavailable("No direct venue could quote this purchase"), **details)
+            other = int(selected["outputRaw" if exact_input else "inputRaw"])
+        if not other:
+            return unavailable(reason)
         spent, received = (amount, other) if exact_input else (other, amount)
         return dict(status="quoted", quoteSpendRaw=spent, baseReceivedRaw=received,
-                    targetRemainingRaw=max(0, target - received), balanceCoversSpend=balance >= spent)
+                    targetRemainingRaw=max(0, target - received), balanceCoversSpend=balance >= spent, **details)
 
     full = out["spotFull"] = spot_quote(False, target)
     if entry_budget is not None:
@@ -689,6 +700,9 @@ def present(result):
                       f"Balance covers spend: {route['balanceCoversSpend']}.")
             else:
                 print(f"{label}  {route['reason']}")
+            if route.get("spotVenue"):
+                venue = route["spotVenue"]
+                print(f"  Spot venue {venue['protocol']} at {venue['fee']} pips, before gas.")
         print("Spot quotes exclude gas and router authorization. Future inventory and top-up cost depend on the path.")
         return
     if result.get("mode") == "liquidate":
@@ -796,8 +810,8 @@ def main():
     parser.add_argument("--human", action="store_true", help="print a wallet summary instead of JSON")
     options = parser.parse_args()
     fixed_budget = options.quote_budget_raw is not None or options.quote_budget is not None
-    if options.spot_venues == "v3-and-v4" and (options.before_bid or options.liquidate):
-        parser.error("--spot-venues v3-and-v4 requires a holder purchase at close")
+    if options.spot_venues == "v3-and-v4" and options.liquidate:
+        parser.error("--spot-venues v3-and-v4 requires a spot purchase")
     if fixed_budget and (options.before_bid or options.safe_route not in (None, "inventoryPlusSpot", "cashPlusSpot")):
         parser.error("Closing QUOTE budgets support inventoryPlusSpot or cashPlusSpot at close")
     if not fixed_budget and options.safe_route == "inventoryPlusSpot":

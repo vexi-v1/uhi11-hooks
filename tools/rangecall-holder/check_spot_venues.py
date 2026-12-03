@@ -188,6 +188,52 @@ class VenueChecks(unittest.TestCase):
         self.assertEqual(winner["protocol"], "v4")
         self.assertEqual(rows[1]["status"], "full_input_unconfirmed")
 
+    def test_entry_venue_distinguishes_fixed_budget_full_target_and_bid(self):
+        # One amount returned by each quoter is the ask, the other is the output.
+        # The hook premium is independent of both spot quotes.
+        def entry(budget, v4_available=True, v3_available=True, phase="Auction"):
+            out = dict(hook=HOOK, holder=HOLDER, series=1, requestedBaseRaw=100, phase=phase,
+                       quoteToken=TOKEN1, spot=dict(quoter=builder.QUOTER, poolKey="key", zeroForOne=False),
+                       comparison={})
+            def read(to, method, *args):
+                if to == HOOK:
+                    return [7, 0, 120, 0, 0]
+                if to == builder.QUOTER:
+                    if not v4_available:
+                        raise compare.Reverted("illiquid")
+                    amount = int(args[0].split(",")[-2])
+                    return [100 if "ExactOutput" in method else amount - 1, 50]
+                self.assertEqual(to, venues.QUOTER_V2)
+                asset_in, asset_out, amount, _, _ = args[0][1:-1].split(",")
+                self.assertEqual((asset_in, asset_out), (TOKEN1, TOKEN0))
+                return [98 if "ExactOutput" in method else int(amount), 5000, 0, 50]
+
+            def mixed(amount, v4_quote, *, exact_input):
+                pools = {100: HOOK if v3_available else None}
+                best, rows = venues.quote_choices(read, compare.Reverted, pools, TOKEN1, TOKEN0, amount,
+                                                  {"protocol": "v4"}, v4_quote, exact_input=exact_input)
+                return best, dict(spotVenue=best, spotCandidates=rows)
+
+            def uint(_, method, *args):
+                return 7 if method.startswith("bid(") else 150
+
+            return compare.compare_entry(out, read, uint, budget, mixed)
+
+        data = entry(10)
+        self.assertEqual((data["bid"]["premiumRaw"], data["bid"]["baseReceivedNowRaw"]), (7, 0))
+        for key, amounts in (("spotAtPremium", (7, 7)), ("spotAtEntryBudget", (10, 10)), ("spotFull", (98, 100))):
+            row = data[key]
+            self.assertEqual((row["quoteSpendRaw"], row["baseReceivedRaw"]), amounts)
+            self.assertEqual((row["spotVenue"]["protocol"], row["spotVenue"]["fee"]), ("v3", 100))
+        self.assertEqual(entry(500)["spotAtEntryBudget"]["swapKind"], "exactOutput")
+        self.assertEqual(entry(0)["spotAtEntryBudget"]["status"], "hold")
+        self.assertEqual(entry(10, False)["spotAtPremium"]["spotVenue"]["protocol"], "v3")
+        self.assertEqual(entry(10, True, False)["spotFull"]["spotVenue"]["protocol"], "v4")
+        self.assertEqual(entry(10, False, False)["spotFull"]["status"], "unavailable")
+        inactive = entry(10, phase="Live")
+        self.assertEqual(inactive["spotAtPremium"]["status"], "unavailable")
+        self.assertEqual(inactive["spotAtEntryBudget"]["quoteSpendRaw"], 10)
+
     def test_factory_discovery_rejects_missing_provenance_and_malformed_pool(self):
         def rpc(method, address, pin):
             self.assertEqual((method, pin), ("eth_getCode", PIN))
