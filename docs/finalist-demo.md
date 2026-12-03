@@ -42,3 +42,6 @@ The published sample leaves the Safe with 0.75 WETH in both branches. The exerci
 
 Two fresh runners executed each audience choice first. Their signed JSON files can be verified
 offline with the same command. [Inventory-first and cash-first receipts](../research/rangecall-fork/hosted/README.md).
+
+
+If a judge asks whether customers place orders of this size, a real CoW buyer paid 1,400 USDC for 0.765171 WETH. Its order was first recorded 15 seconds before settlement. An independent wallet on a private fork bought the same quantity for 1,383.473728 USDC including its earlier premium. The writer finished 15.529221 USDC behind a matched ordinary LP. The real buyer had zero USDC at the morning auction. [Public order and local replay](../research/rangecall-fork/observed-order/README.md) · [Two buyers who had already posted limit orders](../research/rangecall-fork/observed-order/STANDING.md).

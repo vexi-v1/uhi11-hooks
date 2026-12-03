@@ -18,10 +18,11 @@ against buying a little spot early and the rest later. [Three signed purchase st
 
 A real same-day CoW customer paid **1,400 USDC for 0.765171 WETH**. Its order appeared 15 seconds before settlement. On a private fork of the settlement parent an independent Safe signed the same-quantity purchase. Exercising the earlier right and buying the rest on spot cost 1,383.473728 USDC including premium. Its writer finished 15.529221 USDC behind a matched ordinary LP at the same mark. [Actual order and funding](research/call-demand/cow-buyers/README.md) · [Same-time comparison](research/rangecall-fork/observed-order/README.md).
 
-We also built FloorRange, a fee-funded floor for a v4 LP. On two 14-day windows, no allowed fee
-share covered the underwriter’s costs and matched a cash reserve for an LP concerned with its
-worst days. The team's finalist comparison covers both mechanisms and the closest prior winners.
-[Observed LP ranges and USDC financing costs](research/floorrange-native-share/aave/README.md) · [Selection and judging evidence](docs/design-evidence.md#finalist-decision).
+FloorRange offers a fee-funded floor for an LP. With 2,500 USDC positions and 27 eligible dates,
+the underwriter needed 49.74–50.08% of fees to recover payouts, financing and gas. The LP could
+give up 10.23–10.46% while matching a plain LP with a cash reserve on its worst days. We kept
+RangeCall as the finalist. [Five FloorRange lot sizes](research/floorrange-native-share/size/README.md)
+· [Prior winners and finalist decision](docs/design-evidence.md#finalist-decision).
 
 The project code is MIT-licensed. Pinned dependencies include Uniswap v4 core and periphery,
 Solmate token helpers and Forge Standard Library test utilities.
