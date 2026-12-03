@@ -10,14 +10,28 @@ Everything below was produced by `FOUNDRY_PROFILE=floorrange forge test` against
 (v4-core under `lib/`), for both token orders. The specification is `SPEC.md`; `PROGRESS.md` lists the
 files and every deviation.
 
-Last independent check, 2026-11-18 (forge 1.3.5, solc 0.8.26, no via-IR): `FOUNDRY_PROFILE=floorrange forge
+Original prototype check, 2026-11-18 (forge 1.3.5, solc 0.8.26, no via-IR): `FOUNDRY_PROFILE=floorrange forge
 clean`, `forge build` (103 files, compiler run successful, no compiler warnings; the linter reports five
 `divide-before-multiply` warnings, all in test helpers that round ticks to multiples of 60
 (`Setup.t.sol` lines 512 and 518, `Stateful.t.sol` lines 342 and 346), and 20
 `screaming-snake-case-immutable` style notes), then `forge test -vv`: **26 suites, 204 tests, 204 passed,
-0 failed, 0 skipped.** The scenario table and the plain-run gas numbers below are the ones that run printed;
-the `--isolate` gas numbers were reproduced by a separate `forge test --match-test test_gas_ --isolate -vv`
-run in the same check and are identical to the table.
+0 failed, 0 skipped.** The December 3 run reproduced the scenario table. The lifecycle gas table records
+the original build, while the swap overhead table reflects the current callback.
+
+The December 3 FloorRange profile passes 214 tests. Hook runtime is 22,824 bytes and the
+account-aware lens is 4,249 bytes (Solidity 0.8.26, Cancun, optimizer 800). The swap overhead
+table below was remeasured after the directional callback change.
+
+## LP exercise receipt
+
+`FloorRangeLens` reports the floor payment, removed principal and both fee currencies in one read. An
+LP can preview a partial exit and see the full fee payment due on its existing shares, including fees
+still in the v4 pool. `ExerciseReceipt.t.sol` compares the quote with actual wallet balance changes in
+both token orders and checks that only principal counts toward the exercise's minimum quote output.
+It covers two depositors, repeated partial exits, in-range and out-of-range prices, ownership and the
+last second of cover. The receipt tests also check the largest signed 128-bit pool delta and one unit
+above it per currency. `FeeWrap.t.sol` compares the receipt with both wallet balance changes on the
+exercise that wraps the LP fee accumulators. Run `FOUNDRY_PROFILE=floorrange forge test --match-path 'test/floorrange/ExerciseReceipt.t.sol'`.
 
 ## What the prototype proves
 
@@ -229,15 +243,16 @@ transaction.
 
 | Swap | Plain run: hooked | Plain run: no hook | Plain run: overhead | `--isolate`: hooked | `--isolate`: no hook | `--isolate`: overhead |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Base price down, record written (base = currency0) | 89,045 | 80,312 | 8,733 | 144,765 | 130,672 | 14,093 |
-| Base price up, record only read (base = currency0) | 81,870 | 73,388 | 8,482 | 134,970 | 123,928 | 11,042 |
-| Base price down, record written (base = currency1) | 82,129 | 73,386 | 8,743 | 138,029 | 123,926 | 14,103 |
-| Base price up, record only read (base = currency1) | 82,748 | 74,256 | 8,492 | 135,668 | 124,616 | 11,052 |
+| Base price down, record written (base = currency0) | 89,201 | 80,312 | 8,889 | 144,921 | 130,672 | 14,249 |
+| Base price up, record skipped (base = currency0) | 76,009 | 73,388 | 2,621 | 129,109 | 123,928 | 5,181 |
+| Base price down, record written (base = currency1) | 82,285 | 73,386 | 8,899 | 138,185 | 123,926 | 14,259 |
+| Base price up, record skipped (base = currency1) | 76,877 | 74,256 | 2,621 | 129,797 | 124,616 | 5,181 |
 
-In a fresh transaction the record write costs about 2,800 gas more than in the plain run (14,093 − 11,042 =
-3,051 against 8,733 − 8,482 = 251), and even a swap that only reads the record pays about 2,560 gas more
-than the plain run shows. The test asserts only that the overhead is below 40,000 (record written) and
-15,000 (read only).
+Measured on December 3 with the same fixture as commit `50c3967`. In isolated transactions the previous
+overhead on base-price increases was 11,042 and 11,052 gas respectively. Skipping the term and pool reads
+saves 5,861 or 5,871 gas on those swaps. A swap that sets a new extreme costs 156 gas more in each order.
+`test_swapAwayFromFloor_skipsTermStorage` records storage accesses during actual exact-input and exact-output
+trades in both token orders. It compares each trade to the same trade in the twin pool.
 
 ## Tests by invariant
 

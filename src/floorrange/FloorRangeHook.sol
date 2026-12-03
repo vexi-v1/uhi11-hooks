@@ -165,13 +165,15 @@ contract FloorRangeHook is BaseHook, IFloorRangeHook, IUnlockCallback {
 
     /// @inheritdoc IHooks
     /// @dev Records the tick furthest towards the floor while the current term is live. Two hook storage
-    ///      reads, one static PoolManager read, at most one storage write; it cannot revert.
-    function afterSwap(address, PoolKey calldata, SwapParams calldata, BalanceDelta, bytes calldata)
+    ///      reads on a swap towards the floor, one live PoolManager read and at most one storage write.
+    function afterSwap(address, PoolKey calldata, SwapParams calldata params, BalanceDelta, bytes calldata)
         external
         override
         onlyPoolManager
         returns (bytes4, int128)
     {
+        // Activation seeds the record at the live tick. A swap away from the floor cannot extend it.
+        if (params.zeroForOne != baseIsCurrency0) return (IHooks.afterSwap.selector, 0);
         Term storage t = _terms[currentTermId];
         uint40 activatedAt = t.activatedAt;
         if (activatedAt != 0 && !t.settled && block.timestamp < t.expiry) {

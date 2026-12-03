@@ -2,6 +2,7 @@
 pragma solidity ^0.8.26;
 
 import {FloorRangeFixture} from "./FloorRangeFixture.sol";
+import {FloorRangeLens} from "../../src/floorrange/FloorRangeLens.sol";
 import {IFloorRangeHook} from "../../src/floorrange/interfaces/IFloorRangeHook.sol";
 
 /// @notice Section 6.6: the LP fee accumulator wraps modulo 2^256, as the PoolManager's fee growth does.
@@ -50,7 +51,7 @@ abstract contract FeeWrapTest is FloorRangeFixture {
         _underwriteChecked(uw1, t2); // no fees since the last collection: the accumulator does not move
         _donate(WRAP);
         g = _growth0(t2);
-        _exerciseChecked(other, t2, 1);
+        _exerciseWithReceipt(t2);
         _assertWrapped(t2, g);
         vm.warp(expiry);
         _settleChecked(t2);
@@ -85,6 +86,20 @@ abstract contract FeeWrapTest is FloorRangeFixture {
     // ------------------------------------------------------------------------------------------------
     // Helpers
     // ------------------------------------------------------------------------------------------------
+
+    function _exerciseWithReceipt(uint256 termId) internal {
+        FloorRangeLens lens = new FloorRangeLens();
+        FloorRangeLens.ExerciseReceipt memory receipt = lens.previewExercise(hook, termId, other, 1);
+        uint256 beforeBase = _bal(base, other);
+        uint256 beforeQuote = _bal(quote, other);
+        (uint256 delivered, uint256 principal) = _exerciseChecked(other, termId, 1);
+        assertEq(receipt.baseDelivered, delivered);
+        assertEq(receipt.quotePrincipal + receipt.quoteFromEscrow, principal);
+        assertGt(receipt.baseFees, 0);
+        assertGt(receipt.quoteFees, 0);
+        assertEq(receipt.baseFees, _bal(base, other) - beforeBase);
+        assertEq(receipt.quoteFees + principal, _bal(quote, other) - beforeQuote);
+    }
 
     /// @dev Opens a default term in which `lpA` holds the one unit of liquidity.
     function _openWrapTerm() internal returns (uint256 termId) {

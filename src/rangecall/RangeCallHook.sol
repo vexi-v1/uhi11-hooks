@@ -129,6 +129,7 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         uint256 id;
         address holder;
         uint256 baseToBuy;
+        uint256 minBaseBought;
         uint256 minClaim;
         uint256 maxStrike;
         bytes data;
@@ -284,10 +285,11 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
 
     /// @dev Tick checks of `openSeries`, in the order of the specification.
     function _checkRange(int24 tickLower, int24 tickUpper) internal view {
+        // For spacing-aligned ticks, checking the global extremes also enforces each usable extreme.
         int24 spacing = tickSpacing;
         if (
             tickLower >= tickUpper || tickLower % spacing != 0 || tickUpper % spacing != 0
-                || tickLower < TickMath.minUsableTick(spacing) || tickUpper > TickMath.maxUsableTick(spacing)
+                || tickLower < TickMath.MIN_TICK || tickUpper > TickMath.MAX_TICK
         ) revert InvalidTicks();
         int256 width = int256(tickUpper) - int256(tickLower);
         if (width < MIN_WIDTH_TICKS || width > MAX_WIDTH_TICKS) revert InvalidWidth();
@@ -402,22 +404,25 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
     ///      inside it, so the series is final before `onExercise` runs and the guards revert bare.
     function exercise(uint256 id, uint128 baseToBuy, uint256 minClaim, uint256 maxStrike, bytes calldata data)
         external
-        nonReentrant
         returns (uint256 baseBought, uint256 strikePaid, uint256 claimAmount)
     {
+        return exerciseWithMinBase(id, baseToBuy, 0, minClaim, maxStrike, data);
+    }
+
+    /// @inheritdoc IRangeCall
+    function exerciseWithMinBase(
+        uint256 id, uint128 baseToBuy, uint128 minBaseBought, uint256 minClaim, uint256 maxStrike, bytes calldata data
+    ) public nonReentrant returns (uint256 baseBought, uint256 strikePaid, uint256 claimAmount) {
         if (holderOf[id] != msg.sender) revert NotHolder();
         Phase p = _phase(id);
         if (p != Phase.Live) revert WrongPhase(p);
         series[id].status = Status.Exercised;
         _burnRight(id);
         _release(id);
+        ExerciseArgs memory args = ExerciseArgs(id, msg.sender, baseToBuy, minBaseBought, minClaim, maxStrike, data);
+        bytes memory result = poolManager.unlock(abi.encode(ACTION_EXERCISE, args));
         uint160 sqrtPriceX96;
-        (baseBought, strikePaid, claimAmount, sqrtPriceX96) = abi.decode(
-            poolManager.unlock(
-                abi.encode(ACTION_EXERCISE, ExerciseArgs(id, msg.sender, baseToBuy, minClaim, maxStrike, data))
-            ),
-            (uint256, uint256, uint256, uint160)
-        );
+        (baseBought, strikePaid, claimAmount, sqrtPriceX96) = abi.decode(result, (uint256, uint256, uint256, uint160));
         emit Exercised(id, msg.sender, baseBought, strikePaid, claimAmount, sqrtPriceX96);
     }
 
@@ -495,13 +500,16 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
 
     /// @notice Sets the `Entered` mode of an unsold series whose range a swap entered, and latches a live
     ///         series whose range a swap completely filled.
-    /// @dev Reads one storage slot on an ordinary swap. Never reads or asserts the hook's PoolManager delta.
-    function afterSwap(address, PoolKey calldata, SwapParams calldata, BalanceDelta, bytes calldata)
+    /// @dev Watches for crossings only on swaps that can raise the price of base.
+    function afterSwap(address, PoolKey calldata, SwapParams calldata params, BalanceDelta, bytes calldata)
         external
         override
         onlyPoolManager
         returns (bytes4, int128)
     {
+        // The strike is above spot at open, and the cap is above spot at sale. A sale of base
+        // cannot newly reach either threshold. An earlier upward crossing has already been recorded.
+        if (params.zeroForOne == baseIsCurrency0) return (IHooks.afterSwap.selector, 0);
         uint256 w = watch;
         if (w == 0) return (IHooks.afterSwap.selector, 0);
         (uint160 sqrtPriceX96, int24 tick) = _slot0();
@@ -586,11 +594,12 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
             uint256 y;
             (baseNow, y) = _principalNow(s);
             (uint160 sL, uint160 sU) = _sqrtPrices(s);
-            strikeForAll = RangeCallMath.strikeQuote(baseNow, sL, sU, baseIsCurrency0);
+            bool b0 = baseIsCurrency0;
+            strikeForAll = RangeCallMath.strikeQuote(baseNow, sL, sU, b0);
             claimNow = RangeCallMath.claim(
                 y,
-                RangeCallMath.strikeQuote(lotBase - baseNow, sL, sU, baseIsCurrency0),
-                RangeCallMath.capQuote(lotBase, sL, sU, baseIsCurrency0)
+                RangeCallMath.strikeQuote(lotBase - baseNow, sL, sU, b0),
+                RangeCallMath.capQuote(lotBase, sL, sU, b0)
             );
         }
     }
@@ -682,9 +691,10 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
 
     /// @dev `sync` → `transferFrom(from → PoolManager)` → `settle()`, which must return exactly `amount`.
     function _pull(Currency currency, address from, uint256 amount) internal {
-        poolManager.sync(currency);
-        SafeTransferLib.safeTransferFrom(ERC20(Currency.unwrap(currency)), from, address(poolManager), amount);
-        if (poolManager.settle() != amount) revert PaymentMismatch();
+        IPoolManager manager = poolManager;
+        manager.sync(currency);
+        SafeTransferLib.safeTransferFrom(ERC20(Currency.unwrap(currency)), from, address(manager), amount);
+        if (manager.settle() != amount) revert PaymentMismatch();
     }
 
     /// @dev Applies the table of §3.3 to one watch entry after a swap and returns the entry as it must be
@@ -748,7 +758,10 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
     ///      the tick is inside the range or beyond it.
     function _distance(int24 tickLower, int24 tickUpper) internal view returns (int256) {
         (, int24 tick) = _slot0();
-        return baseIsCurrency0 ? int256(tickLower) - int256(tick) : int256(tick) - int256(tickUpper);
+        // Differences between two int24 ticks always fit int256.
+        unchecked {
+            return baseIsCurrency0 ? int256(tickLower) - int256(tick) : int256(tick) - int256(tickUpper);
+        }
     }
 
     /// @dev Principal `(x, y)` a removal of the whole position would return at the current pool state
@@ -783,8 +796,9 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
     /// @dev The lot a sale would fix now: `base0 = baseOf(liquidity)` and `notionalQuote = strikeQuote(base0)`.
     function _lot(Series storage s) internal view returns (uint256 base0, uint256 notional) {
         (uint160 sL, uint160 sU) = _sqrtPrices(s);
-        base0 = RangeCallMath.baseOf(s.liquidity, sL, sU, baseIsCurrency0);
-        notional = RangeCallMath.strikeQuote(base0, sL, sU, baseIsCurrency0);
+        bool b0 = baseIsCurrency0;
+        base0 = RangeCallMath.baseOf(s.liquidity, sL, sU, b0);
+        notional = RangeCallMath.strikeQuote(base0, sL, sU, b0);
     }
 
     function _capQuote(uint256 b, Series storage s) internal view returns (uint256) {
@@ -999,7 +1013,9 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
 
     /// @dev `(base, quote)` currencies of this deployment.
     function _roles() internal view returns (Currency, Currency) {
-        return baseIsCurrency0 ? (currency0, currency1) : (currency1, currency0);
+        Currency c0 = currency0;
+        Currency c1 = currency1;
+        return baseIsCurrency0 ? (c0, c1) : (c1, c0);
     }
 
     /// @dev The exercise inside the hook's unlock (§7.6 steps 1-8). The series is already `Exercised`, its
@@ -1051,6 +1067,7 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         strikePaid = RangeCallMath.strikeQuote(baseBought, sL, sU, b0);
         if (claimAmount < a.minClaim) revert ClaimBelowMin();
         if (strikePaid > a.maxStrike) revert StrikeAboveMax();
+        if (baseBought < a.minBaseBought) revert BaseBelowMin();
         if (baseBought == 0 && claimAmount == 0) revert NothingToExercise();
         s.claimFunded = claimAmount;
         s.baseBought = baseBought;

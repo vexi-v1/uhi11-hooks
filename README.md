@@ -20,15 +20,29 @@ mechanisms that failed, and what RangeCall does and does not claim.
 
 | Hook | Tests | Hook permissions | Runtime size |
 | --- | ---: | --- | ---: |
-| RangeCall | 275 passing | `beforeInitialize`, `afterSwap` (0x2040) | 24,423 B |
-| FloorRange | 204 passing | `beforeInitialize`, `afterSwap` (0x2040) | 22,718 B |
+| RangeCall | 291 passing | `beforeInitialize`, `afterSwap` (0x2040) | 24,509 B |
+| FloorRange | 214 passing | `beforeInitialize`, `afterSwap` (0x2040) | 22,824 B |
 
 Both run against the real `PoolManager`, in both token orders, with a static fee, no return-delta permission,
 no owner and no price oracle.
 
-The full suite has 484 tests, including three shared fixture tests and two V4Quoter integration tests.
-The latter exercise exact-input and exact-output quotes in both swap directions with a sold RangeCall
-series and an underwritten FloorRange term.
+The full suite has 514 tests, including three shared fixture tests and six V4Quoter integration tests.
+The latter compare exact-input and exact-output quotes to executed swaps in both directions and token
+orders. They also exercise the swap that closes a RangeCall series at its cap.
+
+## Compare an LP's choices
+
+[Design and evidence](docs/design-evidence.md) compares the mechanisms with earlier UHI prize recipients
+and walks through the buyer, LP and underwriter balances. To reproduce the payoff comparisons from two
+local EVM tests, run the following command after initializing the submodules:
+
+```sh
+python3 scripts/compare_scenarios.py --downside-weight 0.05
+```
+
+RangeCall holders can [preview exercise and prepare a transaction](docs/rangecall/RESULT.md#preparing-an-exercise-from-a-wallet).
+FloorRange LPs can [preview wallet proceeds](src/floorrange/FloorRangeLens.sol), including fees earned on the
+account before a partial exit. Both previews use current pool state.
 
 ## Build and test
 

@@ -480,6 +480,9 @@ function bid(uint256 id, uint256 maxPrice, address to) external returns (uint256
 function claimPremium(uint256 id) external returns (uint256 amount);
 function exercise(uint256 id, uint128 baseToBuy, uint256 minClaim, uint256 maxStrike, bytes calldata data)
     external returns (uint256 baseBought, uint256 strikePaid, uint256 claimAmount);
+function exerciseWithMinBase(uint256 id, uint128 baseToBuy, uint128 minBaseBought,
+                             uint256 minClaim, uint256 maxStrike, bytes calldata data)
+    external returns (uint256 baseBought, uint256 strikePaid, uint256 claimAmount);
 function claim(uint256 id) external returns (uint256 amount);
 function close(uint256 id) external;
 function redeem(uint256 id) external returns (uint256 baseOut, uint256 quoteOut);
@@ -592,6 +595,14 @@ set is not push-proof: a cash-only or partial exercise, a `minClaim` or `maxStri
 (a trade of one wei in either direction changes `x` and the claim), and an exercise that sells the base
 into this pool inside `onExercise`.
 
+**`exerciseWithMinBase`** accepts the same maximum purchase size, cash limits and callback as
+`exercise`, plus the least number of raw base units the holder accepts. At step 4, after checking
+the cash claim and gross strike, the hook reverts with `BaseBelowMin()` if
+`min(baseToBuy, x) < minBaseBought`. A rejection rolls back the burn and range removal before
+the holder's callback or token delivery. A holder who requires the full requested amount sets
+`minBaseBought = baseToBuy`. The original five-argument selector uses a zero minimum and keeps
+the fill-up-to behavior in I26.
+
 **`claim`** — the holder of a knocked-out right. No deadline.
 Reverts: `NotHolder()`; `WrongPhase(phase)` unless status is `KnockedOut`.
 Pays `claimFunded` quote to the caller, sets `claimPaid`, burns the right. Event: `ClaimPaid`.
@@ -635,10 +646,14 @@ functions of §5.2 surface bare. Exact expectations for test A2:
 reentrancy lock (it must run when the holder swaps inside `onExercise`). It never reads or asserts the
 hook's PoolManager delta: inside an exercise the hook legitimately carries `-owed` in quote (§7.6).
 
-1. Load `watch` (one storage read). If both modes are `Empty`, return.
-2. Read the pool tick with `StateLibrary.getSlot0(poolManager, poolId)` (L40–63).
-3. For each of the two entries apply the table of §3.3.
-4. Store `watch` if it changed. Return `(IHooks.afterSwap.selector, 0)`.
+1. Return immediately on a sale of base (`params.zeroForOne == baseIsCurrency0`). Opening requires
+   a strike above the current base price and bidding requires spot below the strike. A falling base
+   price cannot newly enter an unsold range or knock out a live series. Its last upward crossing, if
+   any, was recorded in the swap that reached it.
+2. Load `watch` (one storage read). If both modes are `Empty`, return.
+3. Read the pool tick with `StateLibrary.getSlot0(poolManager, poolId)` (L40–63).
+4. For each of the two entries apply the table of §3.3.
+5. Store `watch` if it changed. Return `(IHooks.afterSwap.selector, 0)`.
 
 The **latch** for series `id` (transition T9):
 

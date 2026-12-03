@@ -91,6 +91,27 @@ abstract contract RangeCallWatchTest is RangeCallFixture {
     // Two entries in one swap
     // ------------------------------------------------------------------------------------------------
 
+    /// @notice A falling base price cannot newly reach either an unsold strike or a sold cap.
+    function test_swapsAwayFromBothTriggers_skipWatchStorage() public {
+        uint256 sold = _openFunded(STRIKE, CAP, 1000e18);
+        uint256 premium = _sell(sold);
+        uint256 unsold = _openFunded(800, 1300, 1000e18);
+        uint160 limit = TickMath.getSqrtPriceAtTick(_poolTick(-1000));
+        vm.record();
+        uint256 gasBefore = gasleft();
+        _swap(key, b0, -1e18, limit);
+        uint256 exactInputGas = gasBefore - gasleft();
+        _swap(key, b0, 1e18, limit);
+        (bytes32[] memory reads, bytes32[] memory writes) = vm.accesses(address(hook));
+        emit log_named_uint("away from both triggers, exact input through test router", exactInputGas);
+        assertEq(reads.length, 0, "no watch reads");
+        assertEq(writes.length, 0, "no watch writes");
+
+        _swapToDocTick(900);
+        _assertLatched(sold, premium);
+        assertEq(_phaseOf(unsold), uint8(IRangeCall.Phase.Void));
+    }
+
     /// Slot 0 holds a live series with cap +1000, slot 1 a live series with cap +690. A swap to +800 latches
     /// slot 1 only and leaves slot 0 bit for bit as it was; a later swap to +1100 latches slot 0.
     function test_I6_I24_slot1Latches_slot0LiveUnchanged() public {

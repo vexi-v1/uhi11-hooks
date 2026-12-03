@@ -255,6 +255,8 @@ interface IRangeCall {
     error ClaimBelowMin();
     /// @notice The strike payment exceeds the caller's maximum.
     error StrikeAboveMax();
+    /// @notice The exercise would deliver fewer base units than the holder requires.
+    error BaseBelowMin();
     /// @notice The exercise would move nothing.
     error NothingToExercise();
     /// @notice The caller holds no shares of the series.
@@ -344,6 +346,11 @@ interface IRangeCall {
     function exercise(uint256 id, uint128 baseToBuy, uint256 minClaim, uint256 maxStrike, bytes calldata data)
         external
         returns (uint256 baseBought, uint256 strikePaid, uint256 claimAmount);
+
+    /// @notice Exercises with an additional minimum on the base tokens delivered.
+    function exerciseWithMinBase(
+        uint256 id, uint128 baseToBuy, uint128 minBaseBought, uint256 minClaim, uint256 maxStrike, bytes calldata data
+    ) external returns (uint256 baseBought, uint256 strikePaid, uint256 claimAmount);
 
     /// @notice Pays the claim of a knocked-out right to its holder.
     /// @param id Series id.

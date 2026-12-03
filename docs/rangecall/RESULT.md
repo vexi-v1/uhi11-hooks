@@ -6,7 +6,7 @@ The range keeps serving swaps and earning fees until the holder exercises, a swa
 (knock-out, latched inside that swap), or the right expires and lapses. Specification: `SPEC.md`
 (revision 2); build notes and deviations: `PROGRESS.md`.
 
-Run: `FOUNDRY_PROFILE=rangecall forge test` (275 tests in 37 suites, all passing, after fix round 1; add
+Run: `FOUNDRY_PROFILE=rangecall forge test` (291 tests in 39 suites, all passing, including the exercise lens; add
 `-vv` for the table, the gas logs and the U9 measurement). Not audited. No real funds.
 
 Independent check (2026-11-18, forge 1.3.5, v4-core `59d3ecf5`, v4-periphery `c6e4754d`, forge-std
@@ -15,6 +15,39 @@ scratch. The build compiles 113 files with solc 0.8.26 with no compiler warning;
 `erc20-unchecked-transfer` warnings (all in test files, on mock tokens) and 34 style notes. The test run
 reports 275 passed, 0 failed, 0 skipped in 37 suites. Every number in the scenario table and the gas table
 below was compared with that run's output.
+
+## Preparing an exercise from a wallet
+
+The [exercise lens](../../src/rangecall/RangeCallExerciseLens.sol) prices the base amount a holder
+wants to buy and prepares a transaction to the existing hook. For example, a holder asking to buy
+120 raw base units with 25 bp of tolerance can make this read:
+
+```solidity
+(RangeCallExerciseLens.ExerciseQuote memory q, bytes memory callData) =
+    lens.prepareExercise(hook, id, 120, 25, "");
+```
+
+The wallet reads `baseBought` (capped at the remaining base), `strikePaid` (the gross price),
+`claimAmount`, and the net quote tokens it pays (`quoteDue`) or receives (`quoteReceived`).
+Partial purchases use the hook's double-ceiling strike formula in the correct token order. The
+holder can approve the hook to spend the needed quote tokens and send `callData` directly to
+the hook. A contract holder can supply its own callback bytes. Only the holder can execute.
+
+With 25 bp of tolerance, the encoded minimum cash claim is rounded up from 99.75% of the quote,
+and the maximum gross strike is rounded down from 100.25%. The returned net amounts describe
+the current block; a later swap can change the net payment within those gross limits. A tolerance
+of zero keeps the exact claim floor and strike ceiling. When the number of base units matters,
+`prepareExerciseWithMinBase(hook, id, 120, 100, 25, "")` prepares an exercise for up to 120 raw base
+units and requires delivery of at least 100. A subsequent swap that leaves only 99 causes the call
+to revert before transfer or callback, and the holder keeps the right. The ordinary five-argument
+exercise allows a smaller fill. A knock-out or expiry ends the exercise window. Like the hook, the
+lens rejects a cash-only exercise with zero claim.
+
+The local [exercise lens tests](../../test/rangecall/RangeCallExerciseLens.t.sol) send the returned
+bytes as the holder and check the token balance changes for cash-only, one-wei, partial and full
+purchases in both token orders. They also check a stale quote, expiry, knock-out and callback
+encoding, the original five-argument calldata, a stale base minimum, and settlement at the exact
+minimum. The separate lens has 3,941 bytes of runtime code. The hook uses 24,509 bytes.
 
 ## What the prototype proves
 
@@ -75,7 +108,7 @@ orders (base = `currency0` and base = `currency1`).
 - **Receipts and records are exact.** Against a shadow position with the same ticks and liquidity removed
   at the same state, `lpBase == shadowBase - baseBought` and `lpQuote == shadowQuote - claimFunded +
   strikePaid` for every outcome; the curator record equals the sums of the receipts (I18).
-- **The production contract fits.** `RangeCallHook` is 24,423 bytes of runtime code (153 below EIP-170) and
+- **The production contract fits.** `RangeCallHook` is 24,509 bytes of runtime code (67 below EIP-170) and
   is deployed with a real CREATE2 at a mined 0x2040 address in a test that runs a short life on it.
 
 ## What it does not prove
@@ -176,6 +209,16 @@ range's larger cap.
 
 ## Gas
 
+On December 3, the same isolated exact-input swap away from the strike and cap with one pending and one sold
+series consumed **163,899** gas with base as currency0 and **157,150** with base as currency1. At commit
+`50c3967` the same fixture and call consumed **167,270** and **160,545**, respectively. These are router
+call measurements in a local EVM. Both exact-input and exact-output swaps in that direction now perform
+zero hook-storage reads or writes. A subsequent price reversal still enters the unsold range and knocks
+out the sold one. Reproduce with
+`FOUNDRY_PROFILE=rangecall forge test --isolate --match-test test_swapsAwayFromBothTriggers_skipWatchStorage -vv`.
+
+The following lifecycle and crossing costs were recorded for the original November 18 build.
+
 Logged by the tests (`-vv`); measured inside the test, indicative only.
 
 | Operation | base = currency0 | base = currency1 |
@@ -192,7 +235,7 @@ Logged by the tests (`-vv`); measured inside the test, indicative only.
 | crossing swap, cold, without / with the latch (`test_I22_tooLittleGasForTheLatch_revertsAsAWhole`) | 220,296 / 462,700 | 226,888 / 469,754 |
 
 Contract size (`FOUNDRY_PROFILE=rangecall forge build --sizes --skip "test/**"`): `RangeCallHook` runtime
-24,423 B, initcode 26,161 B, runtime margin 153 B.
+24,509 B, initcode 26,205 B, runtime margin 67 B.
 
 ## Tests by invariant
 
@@ -254,7 +297,7 @@ Full text with reasons in `PROGRESS.md` ("Deviations"). In short:
 7. `redeem` zeroes the shares instead of setting `premiumClaimed`.
 8. The exercise's unlock payload has its own encoding (internal only).
 9. `forge build --sizes` without `--skip "test/**"` exits non-zero because the test-only harness is above
-   EIP-170; the production hook is 153 B under it and is deployed with a real CREATE2 in a test.
+   EIP-170; the production hook is 67 B under it and is deployed with a real CREATE2 in a test.
 10. A series without a watch entry makes the entry lookup panic (`0x01`) instead of falling back to the
     other entry; unreachable while the invariants hold.
 11. The V1 handler shapes its inputs (lead, auction length, deposit size, warp and swap steps) so that

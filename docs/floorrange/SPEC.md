@@ -150,11 +150,13 @@ were breached.
 
 What `afterSwap` does, in full:
 
-1. Read `currentTermId` and the term's hot storage slot (section 3.3).
-2. If the term is activated, not settled and `block.timestamp < expiry`: read the pool tick from
+1. If `params.zeroForOne != baseIsCurrency0`, return immediately. The v4 swap direction can only move
+   the tick away from the floor or leave it where it is. Activation seeds the record from the current tick.
+2. Otherwise read `currentTermId` and the term's hot storage slot (section 3.3).
+3. If the term is activated, not settled and `block.timestamp < expiry`: read the pool tick from
    `slot0` (one `extsload` static call) and, if it is further towards the floor than `extremeTick`,
    store it.
-3. Return `(IHooks.afterSwap.selector, 0)`.
+4. Return `(IHooks.afterSwap.selector, 0)`.
 
 Limits that the implementation must respect:
 
@@ -681,6 +683,28 @@ Emits `UnderwriterClaimed(termId, underwriter, escrowReturned, baseReceived, fee
 | `previewExercise(uint256 termId, uint128 liquidity)` | `(baseDelivered, quotePrincipal, quoteFromEscrow)` an exercise would produce at the current pool price. Use it to set `minQuoteOut`. |
 | `pendingLpFees(uint256 termId, address lp)` | Fees already collected into the hook and owed to the LP. Fees still inside the pool are not included. |
 | `floorReached(uint256 termId)` | Section 6.1. False if the term never activated. |
+
+#### Account-level exercise receipt
+
+`FloorRangeLens.previewExercise(hook, termId, lp, sharesToExercise)` is a read-only quote for a live LP.
+It uses the hook's phase and ownership checks and reads the position's latest fee growth directly from
+v4. It first rounds the position fees, splits the underwriter's portion, increments LP fee growth, and
+computes the LP's whole-account fees against its last mark, in the same order as an exercise. This
+includes fees still in the pool and fees credited by earlier collections. Even on a partial exercise,
+fees are paid on all shares held just before the call.
+
+| Receipt fields | How the LP uses them |
+| --- | --- |
+| `baseDelivered` | Base principal handed to the underwriter. |
+| `quotePrincipal + quoteFromEscrow` | Quote proceeds before fees. Apply the LP's slippage tolerance to this sum for `exercise(..., minQuoteOut)`. |
+| `baseFees`, `quoteFees` | Fees paid into the LP wallet. The wallet gains `baseFees` base and `quotePrincipal + quoteFromEscrow + quoteFees` quote. |
+
+A wallet can query the lens for any FloorRange pool. Its result describes a successful exercise at the
+queried block. A subsequent swap, collection or phase transition can change the amounts or eligibility.
+For each pool currency, v4 encodes removed principal plus the whole position's uncollected fees as a
+signed 128-bit delta. The lens returns v4's `SafeCastOverflow` error when that sum exceeds the maximum;
+fees already held by the hook and payments from the hook's escrow are outside that bound.
+The lens has no storage or permissions and the hook never calls it.
 
 ### 5.11 Events and errors
 
