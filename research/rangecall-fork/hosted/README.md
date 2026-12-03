@@ -28,3 +28,14 @@ shasum -a 256 research/rangecall-fork/hosted/{inventory-first,cash-first}.json
 python3 research/rangecall-fork/run.py --verify research/rangecall-fork/hosted/inventory-first.json
 python3 research/rangecall-fork/run.py --verify research/rangecall-fork/hosted/cash-first.json
 ```
+
+## Verify the two purchase legs separately
+
+A subsequent revision checks each ordered transfer against the corresponding exercise or spot swap, verifies the pool and its token ordering, and reconciles both LP wallets. Moving one wei from one leg to the other now fails verification even when the holder's total stays at 0.75 WETH. Two new hosted jobs ran this check from checkout through a fresh build, signed purchase and offline verification. Each job provides its receipt and transcript as an artifact. [Verifier revision](https://github.com/vexi-v1/uhi11-hooks/commit/4b0adf1403127fa126798739e6970e8891421227) · [Hosted artifacts](https://github.com/vexi-v1/uhi11-hooks/actions/runs/47111876595)
+
+| First purchase on private chain 31337 | Time | Gas | SHA-256 of receipt JSON |
+| --- | ---: | ---: | --- |
+| [Range inventory and spot](https://github.com/vexi-v1/uhi11-hooks/actions/runs/47111876595/job/144272473135) | 122 s | 569,831 | `3dadc6a0367ca2332ecf489fd6590c5ce6517171c1723431ea8754f5f6196472` |
+| [Cash and spot](https://github.com/vexi-v1/uhi11-hooks/actions/runs/47111876595/job/144272473739) | 99 s | 517,410 | `6b231736a7ce525198f9fd356222ffb449fa64ca416d525e1fc528b4744ad9ea` |
+
+In the inventory-first purchase, receipt log 5 delivered 0.683634796190046459 WETH and log 6 delivered 0.066365203809953541 WETH. The separate spot swap used 121.810223 USDC. After downloading the receipt, use the same `--verify` command above with its path. These timings describe the two runners and include installing the pinned toolchain.
