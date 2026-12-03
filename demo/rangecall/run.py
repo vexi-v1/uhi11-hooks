@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mine a guarded RangeCall exercise and compare the LP with a matched plain v4 range."""
+"""Compare a mined RangeCall exercise with a same-block spot purchase and a matched plain LP exit."""
 import argparse
 from contextlib import contextmanager
 from decimal import Decimal, getcontext
@@ -21,6 +21,7 @@ MODIFY = f"modifyLiquidity({KEY},(int24,int24,int256,bytes32),bytes)"
 SWAP = f"swap({KEY},(bool,int256,uint160),(bool,bool),bytes)"
 MAX = 2**256 - 1
 GENESIS = 1800000000
+MAX_SQRT_PRICE_MINUS_ONE = 1461446703485210103287273052203988822378723970341
 
 
 def cast(*args):
@@ -72,7 +73,7 @@ class Node:
     def tx(self, sender, data, to=None):
         self.timestamp += 1
         self.rpc("evm_setNextBlockTimestamp", self.timestamp)
-        tx = {"from": sender, "data": data, "gas": hex(20_000_000)}
+        tx = {"from": sender, "data": data, "gas": hex(20_000_000), "gasPrice": hex(10**9)}
         if to is not None:
             tx["to"] = to
         txid = self.rpc("eth_sendTransaction", tx)
@@ -123,7 +124,7 @@ def initcode(name, signature, *args):
     return creation + cast("abi-encode", "ctor(" + signature + ")", *args)[2:]
 
 
-def exercise_demo(n):
+def exercise_demo(n, present=False):
     admin, writer, holder, control, trader = n.rpc("eth_accounts")[:5]
     def deploy(name, signature, *args):
         return n.tx(admin, initcode(name, signature, *args))["contractAddress"]
@@ -162,7 +163,11 @@ def exercise_demo(n):
             else:
                 continue
             n.send(admin, token, "mint(address,uint256)", who, funding * UNIT)
-            n.send(who, token, "approve(address,uint256)", spender, MAX)
+            approval = n.send(who, token, "approve(address,uint256)", spender, MAX)
+            if who == holder:
+                hook_approval = approval
+    # Each alternative needs one ERC-20 allowance. Both are in place before the decision block.
+    spot_approval = n.send(holder, quote, "approve(address,uint256)", swaps, MAX)
 
     def position(owner, pool, lo, hi, liquidity):
         return n.send(owner, router, MODIFY, pool, f"({lo},{hi},{liquidity},{ZERO_WORD})", "0x")
@@ -210,11 +215,64 @@ def exercise_demo(n):
     before, lp_before = balances(holder), balances(writer)
     claimable_premium = words(n.call(writer, hook, "claimPremium(uint256)", 1))[0]
     check(claimable_premium == premium, "The sole LP must be entitled to the whole auction premium")
+    # Mine the immediate spot alternative, then return to its exact parent block for the guarded exercise.
+    parent = n.rpc("eth_getBlockByNumber", "latest", False)
+    saved_timestamp = n.timestamp
+    snapshot = n.rpc("evm_snapshot")
+    spot_call = calldata(SWAP, twin, f"(false,{amount},{MAX_SQRT_PRICE_MINUS_ONE})", "(false,false)", "0x")
+    spot_tx = n.tx(holder, spot_call, swaps)
+    spot_signed = n.rpc("eth_getTransactionByHash", spot_tx["transactionHash"])
+    check(spot_signed["from"].lower() == holder.lower() and spot_signed["to"].lower() == swaps.lower() and
+          spot_signed["input"] == spot_call and all(int(spot_signed[k], 16) for k in ("r", "s")),
+          "Spot signature, signer or calldata mismatch")
+    spot_after = balances(holder)
+    spot_cost = before[1] - spot_after[1]
+    check(spot_after[0] - before[0] == amount and spot_cost > 0, "Spot did not deliver exactly the requested base")
+    spot_log = next(e for e in spot_tx["logs"] if e["topics"][0] == swap_topic and e["address"].lower() == manager.lower())
+    swap_amounts = words(spot_log["data"])
+    check(swap_amounts[0] == amount and swap_amounts[1] == 2**256 - spot_cost, "Spot event and wallet differ")
+    check(swap_amounts[2] > target and swap_amounts[5] == 500, "Expected the matched spot price impact and fee")
+    spot_block = n.rpc("eth_getBlockByHash", spot_tx["blockHash"], False)
+    check(spot_block["parentHash"] == parent["hash"], "Incorrect spot comparison parent")
+    def restore_parent(branch):
+        check(n.rpc("evm_revert", branch), "Could not restore comparison branch")
+        n.timestamp = saved_timestamp
+        n.rpc("anvil_setNextBlockBaseFeePerGas", spot_block["baseFeePerGas"])
+        check(n.rpc("eth_getBlockByNumber", "latest", False)["hash"] == parent["hash"] and balances(holder) == before,
+              "Restored branch does not match the pre-exercise state")
+
+    restore_parent(snapshot)
+    # An existing holder can preserve the cash claim by taking it separately, then buying the base on spot.
+    holder_snapshot = n.rpc("evm_snapshot")
+    cash_only = n.send(holder, hook, "exerciseWithMinBase(uint256,uint128,uint128,uint256,uint256,bytes)",
+                       1, 0, 0, values[1], 0, "0x")
+    cash_after = balances(holder)
+    check(cash_after == [before[0], before[1] + values[1]], "Cash-only exercise did not deliver the identical claim")
+    cash_block = n.rpc("eth_getBlockByHash", cash_only["blockHash"], False)
+    check(cash_block["parentHash"] == parent["hash"] and cash_block["timestamp"] == spot_block["timestamp"] and
+          cash_block["baseFeePerGas"] == spot_block["baseFeePerGas"],
+          "Cash-only exercise did not start at the matched decision block")
+    holder_spot = n.tx(holder, spot_call, swaps)
+    holder_end = balances(holder)
+    check(holder_end == [before[0] + amount, cash_after[1] - spot_cost], "Spot fill after cash-only exercise changed")
+    check(words(n.call(holder, hook, "balanceOf(address,uint256)", holder, 1))[0] == 0,
+          "Cash-only exercise must consume the right")
+    restore_parent(holder_snapshot)
+    if present:
+        price = Decimal(target) ** 2 / Q96 ** 2
+        print(f"Auction paid: {Decimal(premium)/UNIT:.6f} QUOTE. Pool price: {price:.4f} QUOTE/BASE.", flush=True)
+        print(f"Spot bought 100 BASE for {Decimal(spot_cost)/UNIT:.6f} QUOTE on the comparison branch.", flush=True)
+        print(f"Guarded exercise will buy 100 BASE for {Decimal(values[2]-values[1])/UNIT:.6f} QUOTE now.", flush=True)
+        input("Press Enter to sign and mine the guarded exercise on the local chain. ")
     exercise = n.tx(holder, call, hook)
     signed = n.rpc("eth_getTransactionByHash", exercise["transactionHash"])
     check(signed["from"].lower() == holder.lower() and signed["to"].lower() == hook.lower() and
           signed["input"] == call and all(int(signed[k], 16) != 0 for k in ("r", "s")),
           "Exercise signature, signer or calldata mismatch")
+    ex_block = n.rpc("eth_getBlockByHash", exercise["blockHash"], False)
+    check(ex_block["parentHash"] == parent["hash"] and ex_block["timestamp"] == spot_block["timestamp"] and
+          ex_block["baseFeePerGas"] == spot_block["baseFeePerGas"] and signed["nonce"] == spot_signed["nonce"],
+          "The alternative purchases must start from the same block and execute at the same timestamp")
     after, lp_after = balances(holder), balances(writer)
     ex_topic = cast("keccak", "Exercised(uint256,address,uint256,uint256,uint256,uint160)")
     event = next(e for e in exercise["logs"] if e["address"].lower() == hook.lower() and e["topics"][0] == ex_topic)
@@ -233,7 +291,47 @@ def exercise_demo(n):
     plain = [plain_end[i] - plain_before[i] for i in range(2)]
     check(redeemable == [plain[0] - bought, plain[1] + premium + strike - claim], "Matched LP economics diverged")
 
-    return dict(chainId=31337, tokenDecimals=18, baseToken=base, quoteToken=quote,
+    range_cost = premium + strike - claim
+    check(range_cost == buyer_start[1] - after[1], "Premium-inclusive RangeCall cost does not match wallet")
+    edge = spot_cost - range_cost
+    holder_option_cost = before[1] - holder_end[1]
+    physical_saving = holder_option_cost - (strike - claim)
+    check(physical_saving == spot_cost - strike, "Existing-holder comparison did not preserve the same cash claim")
+    holder_control = dict(cashOnlyReceipt=cash_only, spotAfterCashOnlyReceipt=holder_spot,
+                          cashClaim=values[1], cashOnlyThenSpotNetQuotePaid=holder_option_cost,
+                          physicalExerciseNetQuotePaid=strike-claim, extraQuoteForCashOnlyThenSpot=physical_saving,
+                          walletAfterCashOnly=cash_after, walletAfterSpot=holder_end,
+                          gasUsedCashOnly=int(cash_only["gasUsed"], 16), gasUsedSpot=int(holder_spot["gasUsed"], 16))
+    gas = {name: int(receipt["gasUsed"], 16) for name, receipt in (
+        ("approveHook", hook_approval), ("bid", bid), ("exercise", exercise),
+        ("approveSpotRouter", spot_approval), ("spotSwap", spot_tx))}
+    route_gas = gas["bid"] + gas["exercise"]
+    gas_deltas = {
+        "allowancesAlreadySet": route_gas - gas["spotSwap"],
+        "oneNewAllowancePerRoute": route_gas + gas["approveHook"] - gas["spotSwap"] - gas["approveSpotRouter"],
+    }
+    thresholds = {}
+    illustrative_difference = {}
+    for case, extra_gas in gas_deltas.items():
+        # One gwei times 3,000 quote per native token, expressed in 18-decimal quote units.
+        illustrative_difference[case] = edge - extra_gas * 10**9 * 3000
+        if extra_gas > 0 and edge > 0:
+            quote_per_gas = Decimal(edge) / UNIT / extra_gas
+            thresholds[case] = dict(quotePerGas=str(quote_per_gas),
+                                    gweiAt3000QuotePerNative=str(quote_per_gas * 10**9 / 3000),
+                                    quotePerNativeAt1Gwei=str(quote_per_gas * 10**9))
+    comparison = dict(parentBlockHash=parent["hash"], executionTimestamp=int(ex_block["timestamp"], 16),
+                      spotBlockHash=spot_tx["blockHash"], exerciseBlockHash=exercise["blockHash"],
+                      baseBoughtOnBothRoutes=amount, spotQuotePaid=spot_cost, premiumIncludedRangeQuotePaid=range_cost,
+                      extraSpotQuoteBeforeGas=edge, spotWalletBefore=before, spotWalletAfter=spot_after,
+                      preTradeSqrtPriceX96=target, spotPostSwapSqrtPriceX96=swap_amounts[2], poolFeePips=swap_amounts[5],
+                      markValueAtPreTradePriceRoundedDown=amount * target**2 // Q96**2,
+                      spotReceipt=spot_tx, spotSignedTransaction=spot_signed, bidReceipt=bid,
+                      approvalReceipts={"hook": hook_approval, "spotRouter": spot_approval},
+                      existingHolderComparison=holder_control,
+                      gasUsed=gas, additionalRangeGas=gas_deltas, breakEven=thresholds,
+                      spotMinusRangeQuoteAt1GweiAnd3000QuotePerNative=illustrative_difference)
+    return dict(chainId=31337, buyerComparison=comparison, tokenDecimals=18, baseToken=base, quoteToken=quote,
                 hook=hook, deployTx=hook_deploy["transactionHash"], poolManager=manager, quoteLens=lens,
                 roles=dict(holder=holder, lp=writer, plainLP=control),
                 range=dict(lowerTick=200, upperTick=690, liquidity=liquidity, baseDeposited=deposit),
@@ -260,6 +358,27 @@ def show(r):
     print(f"Holder bought {units(r['bought'])} base (minimum {units(r['minimumBase'])}). "
           f"Gross strike {units(r['strike'])} quote, cash claim {units(r['cashClaim'])} quote.")
     print(f"Holder wallet before  {pair(r['holderWalletBefore'])}\nHolder wallet after   {pair(r['holderWalletAfter'])}")
+    c = r["buyerComparison"]
+    g = c["gasUsed"]
+    print(f"Buyer cost for the same 100 base: spot {units(c['spotQuotePaid'])} quote incl. fee and impact; "
+          f"RangeCall {units(c['premiumIncludedRangeQuotePaid'])} quote incl. the earlier premium.")
+    print(f"Spot minus RangeCall before gas: {units(c['extraSpotQuoteBeforeGas'])} quote.")
+    print(f"Measured gas: bid {g['bid']:,} + exercise {g['exercise']:,}; spot swap {g['spotSwap']:,}. "
+          f"First approval: hook {g['approveHook']:,}, spot router {g['approveSpotRouter']:,}.")
+    for case, description in (("allowancesAlreadySet", "Existing allowances"), ("oneNewAllowancePerRoute", "First use")):
+        extra_gas = c["additionalRangeGas"][case]
+        example = c["spotMinusRangeQuoteAt1GweiAnd3000QuotePerNative"][case]
+        print(f"{description}: RangeCall uses {extra_gas:,} additional gas. "
+              f"At 1 gwei and 3,000 quote/native, spot minus RangeCall is {units(example)} quote all-in.")
+        if case in c["breakEven"]:
+            threshold = c["breakEven"][case]
+            print(f"  Break-even {Decimal(threshold['gweiAt3000QuotePerNative']):.4f} gwei at 3,000 quote/native, "
+                  f"or {Decimal(threshold['quotePerNativeAt1Gwei']):.2f} quote/native at 1 gwei.")
+    h = c["existingHolderComparison"]
+    print(f"Already own the right? Cash-only exercise plus 100 base on spot costs {units(h['cashOnlyThenSpotNetQuotePaid'])} "
+          f"quote net; physical exercise costs {units(h['physicalExerciseNetQuotePaid'])} quote net. "
+          f"Same claim, physical delivery saves {units(h['extraQuoteForCashOnlyThenSpot'])} quote before gas.")
+    print(f"Cash-only exercise uses {h['gasUsedCashOnly']:,} gas plus {h['gasUsedSpot']:,} gas for the spot purchase.")
     print(f"LP wallet before      {pair(r['lpWalletBefore'])}\nLP wallet after       {pair(r['lpWalletAfter'])}")
     print(f"LP premium claimable before exercise: {units(r['lpClaimablePremiumBefore'])} quote.")
     print(f"LP proceeds redeemed  {pair(r['lpRedeemable'])}, including the premium.")
@@ -275,12 +394,15 @@ def show(r):
 def main():
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument("--json", action="store_true", help="print receipts, balances and transaction IDs in raw units")
+    args.add_argument("--present", action="store_true", help="wait for Enter immediately before signing the local exercise")
     options = args.parse_args()
+    if options.present and options.json:
+        args.error("--present is interactive; use --json separately for machine-readable output")
     # Include the real core test routers and mock tokens supplied by the project's existing vendored dependencies.
     subprocess.run(["forge", "build", "--offline", "--quiet"], cwd=ROOT, env={**os.environ, "FOUNDRY_PROFILE": "default"},
                    check=True, stdout=subprocess.DEVNULL)
     with fresh_node() as node:
-        result = exercise_demo(node)
+        result = exercise_demo(node, present=options.present)
     if options.json:
         print(json.dumps(result, indent=2))
     else:
