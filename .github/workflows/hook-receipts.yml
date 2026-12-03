@@ -161,7 +161,10 @@ jobs:
           python3 "$call/preference/study.py" | cmp - <(gzip -dc "$call/preference/results.json.gz")
           python3 "$call/preference/minimum/reserve.py" | cmp - <(gzip -dc "$call/preference/minimum/results.json.gz")
           python3 "$call/preference/minimum/auction_receipt.py"
+          python3 "$call/preference/minimum/gas/price.py" | cmp - <(gzip -dc "$call/preference/minimum/gas/results.json.gz")
+          python3 "$call/preference/minimum/gas/units.py" | cmp - <(gzip -dc "$call/preference/minimum/gas/buyer-meters.json.gz")
           python3 research/v4-september/evaluate.py
+          python3 research/v4-september/budget-cap/verify.py
           python3 research/v4-september/cap-marks/check.py > "$RUNNER_TEMP/september-cap-marks.json"
           python3 "$floor/standing-bid/compare.py" | cmp - <(gzip -dc "$floor/standing-bid/results.json.gz")
           python3 "$floor/cash-reserve/study.py" | cmp - "$floor/cash-reserve/results.json"

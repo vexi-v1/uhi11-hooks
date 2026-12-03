@@ -43,6 +43,7 @@ def rpc_transport(url):
             "eth_getBlockByNumber",
             "eth_getBlockByHash",
             "eth_getCode",
+            "eth_getStorageAt",
             "eth_call",
         ):
             raise ValueError("Unsupported read method")
@@ -869,11 +870,15 @@ def main():
                         help="compare one-hop purchases on the specified v4 pool and optionally four Ethereum v3 fee tiers")
     parser.add_argument("--safe-route", choices=("physical", "partialPlusSpot", "cashPlusSpot", "inventoryPlusSpot", "cashOnly", "exerciseAndSell", "bidPlusSpot"),
                         help="prepare one unsigned standard Safe transaction from this comparison")
+    parser.add_argument("--scoped-spot-approval", action="store_true",
+                        help="replace insufficient ordinary grants for one funded cap claim and exact BASE purchase")
     parser.add_argument("--deadline-seconds", type=int, default=120,
                         help="router deadline in seconds from the pinned block (default 120)")
     parser.add_argument("--human", action="store_true", help="print a wallet summary instead of JSON")
     options = parser.parse_args()
     fixed_budget = options.quote_budget_raw is not None or options.quote_budget is not None
+    if options.scoped_spot_approval and (options.safe_route != "cashPlusSpot" or fixed_budget):
+        parser.error("--scoped-spot-approval requires --safe-route cashPlusSpot and an exact BASE target")
     if options.spot_venues == "v3-and-v4" and options.liquidate:
         parser.error("--spot-venues v3-and-v4 requires a spot purchase")
     if fixed_budget and (options.before_bid or options.safe_route not in (None, "inventoryPlusSpot", "cashPlusSpot")):
@@ -904,7 +909,7 @@ def main():
             from safe_prepare import prepare
             minimum_supplied = options.min_base_raw is not None or options.min_base is not None
             result["safeBatch"] = prepare(rpc, result, options.safe_route, options.deadline_seconds,
-                                          minimum_supplied=minimum_supplied)
+                                          minimum_supplied=minimum_supplied, scoped_spot_approval=options.scoped_spot_approval)
         canonical = rpc("eth_getBlockByNumber", hex(result["block"]["number"]), False)
         if not canonical or canonical["hash"] != result["block"]["hash"]:
             raise ValueError("Observation block changed during comparison")

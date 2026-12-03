@@ -1,6 +1,7 @@
 """Offline checks for opt-in one-hop exact-output routing. No chain or signing key required."""
 
 from functools import lru_cache
+from io import BytesIO
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -267,6 +268,65 @@ class VenueChecks(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "pool address"):
                     pools([int(venues.FACTORY, 16)], malformed)
 
+    def test_holder_transport_accepts_pinned_implementation_read(self):
+        result = packed(int(builder.USDC_IMPLEMENTATION, 16))
+        rpc = compare.rpc_transport("http://127.0.0.1")
+        with patch.object(compare, "urlopen", return_value=BytesIO(compare.json.dumps({"result": result}).encode())) as request:
+            self.assertEqual(rpc("eth_getStorageAt", builder.USDC, builder.USDC_IMPLEMENTATION_SLOT, PIN), result)
+            payload = compare.json.loads(request.call_args.args[0].data)
+            self.assertEqual(payload["params"], [builder.USDC, builder.USDC_IMPLEMENTATION_SLOT, PIN])
+
+    def test_scoped_approval_fails_closed_after_usdc_upgrade(self):
+        def reads(method, *args):
+            self.assertEqual(args[-1], PIN)
+            if method == "eth_getStorageAt":
+                self.assertEqual(args[:-1], (builder.USDC, builder.USDC_IMPLEMENTATION_SLOT))
+                return self.implementation_word
+            self.assertEqual(method, "eth_getCode")
+            return "0x01"
+        self.implementation_word = packed(int(builder.USDC_IMPLEMENTATION, 16))
+        digest = compare.cast("keccak", "0x01")
+        with patch.dict(builder.USDC_APPROVAL_RUNTIMES, {a: digest for a in builder.USDC_APPROVAL_RUNTIMES}):
+            self.assertTrue(builder.known_usdc_approval(reads, PIN))
+            with patch.dict(builder.USDC_APPROVAL_RUNTIMES, {builder.USDC_IMPLEMENTATION: "0x" + "00" * 32}):
+                self.assertFalse(builder.known_usdc_approval(reads, PIN))
+            self.implementation_word = packed(int(TOKEN0, 16))
+            self.assertFalse(builder.known_usdc_approval(reads, PIN))
+
+    def test_temporary_grants_only_replace_short_or_expired_layers(self):
+        for token in (TOKEN0, TOKEN1):
+            for erc20, amount, expiry, erc_changed, permit_changed in (
+                (8, 10, 51, True, False),
+                (10, 11, 49, False, True),
+                (0, 0, 0, True, True),
+                (10, 10, 170, False, False),
+            ):
+                def read(to, signature, *args):
+                    return [erc20] if to == token else [amount, expiry, 7]
+
+                # Exercise the currency ordering separately from the production USDC allowlist.
+                with patch.object(builder, "USDC", token):
+                    auth, reason = builder.authorizations(read, HOLDER, token, None, 0, 10, None, 170, 50, scoped=True)
+                if erc_changed:
+                    _, unsupported = builder.authorizations(read, HOLDER, token, None, 0, 10, None, 170, 50, scoped=True)
+                    self.assertIn("Ethereum USDC", unsupported)
+                self.assertIsNone(reason)
+                scope = auth["scopedSpotApproval"]
+                self.assertEqual((scope["erc20Replaced"], scope["permit2Replaced"]), (erc_changed, permit_changed))
+                self.assertEqual(auth["lastValidTimestamp"], 170 if permit_changed else min(170, expiry))
+                self.assertEqual(auth["permit2Nonce"], "7")
+                before, after = builder.scoped_spot_calls(token, auth)
+                existing = bool(erc_changed and erc20)
+                self.assertEqual([x["to"] for x in before],
+                                 [token] * (int(erc_changed) + int(existing)) + [builder.PERMIT2] * int(permit_changed))
+                self.assertEqual([x["to"] for x in after], [token] * int(erc_changed) + [builder.PERMIT2] * int(permit_changed))
+                if erc_changed:
+                    self.assertEqual(after[0]["data"], compare.calldata("approve(address,uint256)", builder.PERMIT2, 0))
+                    if existing:
+                        self.assertEqual(before[0]["data"], after[0]["data"])
+                if permit_changed:
+                    self.assertEqual(after[-1]["data"], compare.calldata("approve(address,address,uint160,uint48)",token,builder.ROUTER,0,170))
+
     def test_safe_command_recipient_maximum_and_reversed_path(self):
         signature = lru_cache(None)(lambda s: compare.cast("sig", s))
         codehash = compare.cast("keccak", "0x01")
@@ -329,6 +389,26 @@ class VenueChecks(unittest.TestCase):
                 patch.dict(builder.RUNTIMES, {a: codehash for a in builder.RUNTIMES}),
             ):
                 result = builder.prepare(rpc, data, "cashPlusSpot", ttl_seconds=120)
+                funded = builder.prepare(rpc, data, "cashPlusSpot", scoped_spot_approval=True)
+                self.assertEqual(funded["safeTransaction"], result["safeTransaction"])
+                self.assertEqual(len(funded["innerCalls"]), 2)
+                def short_grant(layer):
+                    def read(method, obj, pin):
+                        if method == "eth_call" and obj["data"][:10] == signature(layer):
+                            return packed(maximum - 1, 180, 0) if layer.count("address") == 3 else packed(maximum - 1)
+                        return rpc(method, obj, pin)
+                    return read
+                only_permit = builder.prepare(short_grant("allowance(address,address,address)"), data, "cashPlusSpot", scoped_spot_approval=True)
+                self.assertEqual(only_permit["status"], "prepared")
+                self.assertEqual([x["to"] for x in only_permit["innerCalls"]], [HOOK,builder.PERMIT2,builder.ROUTER,builder.PERMIT2])
+                unknown = builder.prepare(short_grant("allowance(address,address)"), data, "cashPlusSpot", scoped_spot_approval=True)
+                self.assertEqual(unknown["status"], "unavailable")
+                self.assertIn("Ethereum USDC", unknown["reason"])
+                not_capped = builder.prepare(rpc, dict(data, phase="Live"), "cashPlusSpot", scoped_spot_approval=True)
+                self.assertEqual(not_capped["status"], "unavailable")
+                with patch.object(builder, "simulate", return_value=dict(status="unknown", reason="unconfirmed")):
+                    no_plan = builder.prepare(rpc, data, "cashPlusSpot", scoped_spot_approval=True)
+                    self.assertNotIn("safeTransaction", no_plan)
                 v4 = self.decision([75, 60000], {}, base)
                 v4["cashTransaction"]["data"] = route["cashTransaction"]["data"]
                 control = builder.prepare(rpc, dict(data, cashPlusSpot=v4), "cashPlusSpot", ttl_seconds=120)

@@ -8,6 +8,13 @@ SAFE = "0x41675c099f32341bf84bfc5382af534df5c7461a"
 MULTISEND = "0x9641d764fc13c8b624c04430c7356c1c7c8102e2"
 ROUTER = "0x66a9893cc07d91d95644aedd05d03f95e1dba8af"
 PERMIT2 = "0x000000000022d473030f116ddee9f6b43ac78ba3"
+USDC = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+USDC_IMPLEMENTATION_SLOT = "0x7050c9e0f4ca769c69bd3a8ef740bc37934f8e2c036e5a723fd8ee048ed3f8c3"
+USDC_IMPLEMENTATION = "0x43506849d7c04f9138d1a2050bbf3a0c054402dd"
+USDC_APPROVAL_RUNTIMES = {
+    USDC: "0xd80d4b7c890cb9d6a4893e6b52bc34b56b25335cb13716e0d1d31383e6b41505",
+    USDC_IMPLEMENTATION: "0xcdfb7d322961af3acae7a8f7ee8b69c205b36f576cc5b077f170c7eb8ecbe3ea",
+}
 MANAGER = "0x000000000004444c5dc75cb358380d2e3de08a90"
 QUOTER = "0x99bd42b2b22e531f283b7f8a86dff631eb16a9d1"
 PROXY_HASH = "0xd7d408ebcd99b2b70be43e20253d6d92a8ea8fab29bd3be7f55b10032331fb4c"
@@ -75,7 +82,7 @@ def simulate(rpc, holder, data, pin):
     return dict(status="unknown", reason="The RPC did not return the expected Safe simulation envelope.")
 
 
-def authorizations(read, holder, quote, hook_allowance, hook_due, maximum, expiry, deadline, now):
+def authorizations(read, holder, quote, hook_allowance, hook_due, maximum, expiry, deadline, now, *, scoped=False):
     info = dict(hookDueRaw=str(hook_due), hookAllowanceRaw=None if hook_allowance is None else str(hook_allowance),
                 routerMaximumQuoteRaw=str(maximum))
     try:
@@ -87,16 +94,68 @@ def authorizations(read, holder, quote, hook_allowance, hook_due, maximum, expir
         return info, "Could not verify ERC-20 and Permit2 allowances at the pinned block."
     info.update(erc20ToPermit2Raw=str(erc20[0]), permit2ToRouterRaw=str(permit[0]),
                 permit2Expiry=permit[1], permit2Nonce=str(permit[2]))
-    if min(erc20[0], permit[0]) < maximum or (hook_due and (hook_allowance is None or hook_allowance < hook_due)):
+    if hook_due and (hook_allowance is None or hook_allowance < hook_due):
         return info, "At least one existing allowance is below its leg's maximum payment."
     last = min(deadline, permit[1])
+    if scoped:
+        if maximum <= 0 or deadline >= 2**48:
+            return info, "Scoped approval requires a positive spot payment and a uint48 deadline."
+        info["scopedSpotApproval"] = dict(
+            maximumRaw=str(maximum), erc20Replaced=erc20[0] < maximum,
+            permit2Replaced=permit[0] < maximum or permit[1] <= now,
+            replacedAmountsAfterSwapRaw="0", permit2ReplacementExpiry=deadline,
+        )
+        # MultiSendCallOnly checks call success but cannot validate an arbitrary token's approve return value.
+        if info["scopedSpotApproval"]["erc20Replaced"] and quote.lower() != USDC:
+            return info, "Replacing an ERC-20 grant in this batch currently supports Ethereum USDC only."
+        if info["scopedSpotApproval"]["permit2Replaced"]:
+            last = deadline
+    elif min(erc20[0], permit[0]) < maximum:
+        return info, "At least one existing allowance is below its leg's maximum payment."
     info["lastValidTimestamp"] = last if expiry is None else min(last, expiry - 1)
     if info["lastValidTimestamp"] <= now:
         return info, "The series, router deadline or Permit2 approval leaves no later valid timestamp."
     return info, None
 
 
-def prepare(rpc, decision, route_name, ttl_seconds=120, *, minimum_supplied=None):
+def known_usdc_approval(rpc, pin):
+    """Bind USDC's proxy, implementation and approve behavior to the observed block."""
+    implementation = rpc("eth_getStorageAt", USDC, USDC_IMPLEMENTATION_SLOT, pin)
+    expected = "0x" + USDC_IMPLEMENTATION[2:].rjust(64, "0")
+    if not isinstance(implementation, str) or implementation.lower() != expected:
+        return False
+    return all(cast("keccak", rpc("eth_getCode", addr, pin)) == digest
+               for addr, digest in USDC_APPROVAL_RUNTIMES.items())
+
+
+def scoped_spot_calls(quote, auth):
+    """Temporarily replace only inadequate ordinary grants and clear their residuals."""
+    scope = auth["scopedSpotApproval"]
+    maximum = scope["maximumRaw"]
+    deadline = scope["permit2ReplacementExpiry"]
+    before, after = [], []
+
+    def grant(to, action, data):
+        return dict(to=to, value="0", operation=0, action=action, data=data)
+
+    if scope["erc20Replaced"]:
+        clear = grant(quote, "clear QUOTE allowance to Permit2", calldata("approve(address,uint256)", PERMIT2, 0))
+        if int(auth["erc20ToPermit2Raw"]):
+            before.append(clear)  # Tokens that require zero before replacing an existing grant.
+        before.append(grant(quote, "approve exact spot ceiling to Permit2",
+                            calldata("approve(address,uint256)", PERMIT2, maximum)))
+        after.append(clear)
+    if scope["permit2Replaced"]:
+        def router_grant(amount, action):
+            data = calldata("approve(address,address,uint160,uint48)", quote, ROUTER, amount, deadline)
+            return grant(PERMIT2, action, data)
+
+        before.append(router_grant(maximum, "approve exact spot ceiling to router"))
+        after.append(router_grant(0, "clear router allowance in Permit2"))
+    return before, after
+
+
+def prepare(rpc, decision, route_name, ttl_seconds=120, *, minimum_supplied=None, scoped_spot_approval=False):
     liquidate = decision.get("mode") == "liquidate"
     budgeted = decision.get("mode") == "quoteBudget"
     entry = decision.get("mode") == "beforeBid"
@@ -143,6 +202,8 @@ def prepare(rpc, decision, route_name, ttl_seconds=120, *, minimum_supplied=None
     if decision["chainId"] not in (1, 31337) or decision["poolManager"] != MANAGER or decision["spot"]["quoter"] != QUOTER:
         return unavailable("Requires the supported Ethereum deployments on Ethereum or a chain-31337 fork.")
     funded_claim = route_name in ("cashOnly", "cashPlusSpot") and decision["phase"] == "KnockedOut"
+    if scoped_spot_approval and (not funded_claim or budgeted or route_name != "cashPlusSpot"):
+        return unavailable("Scoped spot approval requires a funded cap claim and an exact BASE purchase.")
     if entry:
         if decision["phase"] != "Auction" or decision["bid"].get("status") != "simulated":
             return unavailable("The displayed bid is unavailable for this Safe at the pinned block.")
@@ -312,10 +373,14 @@ def prepare(rpc, decision, route_name, ttl_seconds=120, *, minimum_supplied=None
                               baseRecipient=holder, minimumBaseRaw=str(base_from_hook), minimumClaimRaw=str(claim),
                               maximumGrossStrikeRaw=str(strike))
         auth, reason = authorizations(read, holder, quote, allowance, due, maximum,
-                                      None if funded_claim else expiry, deadline, now)
+                                      None if funded_claim else expiry, deadline, now, scoped=scoped_spot_approval)
         out["authorizations"] = auth
         if reason:
             return unavailable(reason)
+        if scoped_spot_approval and auth["scopedSpotApproval"]["erc20Replaced"]:
+            if not known_usdc_approval(rpc, pin):
+                return unavailable("USDC approval proxy or implementation differs from the verified deployment.")
+            auth["scopedSpotApproval"]["erc20ApprovalImplementation"] = USDC_IMPLEMENTATION
         out["lastValidTimestamp"] = auth["lastValidTimestamp"]
         if venue["protocol"] == "v3":
             if exact_input:
@@ -343,15 +408,16 @@ def prepare(rpc, decision, route_name, ttl_seconds=120, *, minimum_supplied=None
         else:
             spot_call = dict(action=f"ordinary {venue['protocol']} exact output", exactBaseRaw=str(delivered),
                              maximumQuoteRaw=str(maximum))
+        grants, cleanup = scoped_spot_calls(quote, auth) if scoped_spot_approval else ([], [])
         calls = [
-            first_call,
+            first_call, *grants,
             dict(to=ROUTER, value="0", operation=0, data=spot_data, baseRecipient=holder, quotePayer=holder,
-                 **spot_call),
+                 **spot_call), *cleanup,
         ]
     data = multisend(calls)
     simulation = simulate(rpc, holder, data, pin)
     out["simulation"] = simulation
-    if simulation["status"] == "reverted" or ((budgeted or entry) and simulation["status"] != "succeeded"):
+    if simulation["status"] == "reverted" or ((budgeted or entry or scoped_spot_approval) and simulation["status"] != "succeeded"):
         return unavailable(simulation["reason"])
     safe_tx = dict(to=MULTISEND, value="0", data=data, operation=1, safeTxGas="0", baseGas="0", gasPrice="0",
                    gasToken=ZERO, refundReceiver=ZERO, nonce=str(nonce))
@@ -422,14 +488,26 @@ def present_safe(plan):
         if plan.get("spotVenue"):
             venue = plan["spotVenue"]
             print(f"Selected spot venue {venue['protocol']} at {venue['fee']} pips, before gas.")
-        exercise, spot = plan["innerCalls"]
+        exercise = plan["innerCalls"][0]
+        spot = next(call for call in plan["innerCalls"] if call["to"] == ROUTER)
+        if "scopedSpotApproval" in auth:
+            scope = auth["scopedSpotApproval"]
+            for name, field in (("ERC-20 to Permit2", "erc20Replaced"), ("Permit2 to router", "permit2Replaced")):
+                policy = "replace up to the spot ceiling and clear after the swap" if scope[field] else "use existing grant"
+                print(f"{name}: {policy}.")
+            expiry_after = scope["permit2ReplacementExpiry"] if scope["permit2Replaced"] else auth["permit2Expiry"]
+            print(f"After settlement, replaced allowances end at zero. Permit2 expiry {expiry_after}, nonce {auth['permit2Nonce']}.")
+            print(f"Safe QUOTE balance {plan['holderQuoteBalanceRaw']} raw. "
+                  f"Net wallet payment after claim {plan['netQuoteRaw']} raw QUOTE, before gas.")
+            print(f"Spot ceiling {scope['maximumRaw']} raw QUOTE. The Safe executes all calls atomically.")
         print(f"1. CALL {exercise['to']}  |  {exercise['action']}  |  minimum {exercise['minimumBaseRaw']} raw BASE to Safe")
         print(f"   Minimum claim {exercise['minimumClaimRaw']}  |  maximum gross strike {exercise['maximumGrossStrikeRaw']} raw QUOTE")
         if plan.get("mode") == "quoteBudget":
             print(f"2. CALL {spot['to']}  |  exact input {spot['exactQuoteRaw']} raw QUOTE  |  "
                   f"at least {spot['minimumBaseRaw']} raw BASE to Safe")
         else:
-            print(f"2. CALL {spot['to']}  |  exact {spot['exactBaseRaw']} raw BASE to Safe  |  at most {spot['maximumQuoteRaw']} raw QUOTE")
+            step = "Spot" if "scopedSpotApproval" in auth else "2."
+            print(f"{step} CALL {spot['to']}  |  exact {spot['exactBaseRaw']} raw BASE to Safe  |  at most {spot['maximumQuoteRaw']} raw QUOTE")
     sim = plan["simulation"]
     print(f"Safe-context simulation {sim['status']}  |  {sim.get('scope', sim.get('reason'))}")
     print(f"Review and authorize any execution in your Safe. Threshold {plan['threshold']}  |  SafeTx hash {plan['safeTransactionHash']}")
