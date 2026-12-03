@@ -125,3 +125,16 @@ python3 tools/rangecall-holder/check.py
 The check creates two disposable local Anvil chains using the pinned PoolManager and official V4Quoter bytecode. It places BASE on each side in turn, runs the CLI through HTTP, and executes the returned guarded call and the separate cash-plus-spot route from the same decision parent using local accounts. For the demo's **100 BASE**, both orders produce **97.166638633220006748 QUOTE** for physical delivery and **99.257960590660966169 QUOTE** for cash-only plus spot, a **2.091321957440959421 QUOTE** difference before gas. It also tests short inventory, zero claim, wallet authorization and historical reads. [Local integration check](check.py)
 
 At the November 15 fork's exercise parent the same tool quoted **146.364069 USDC** for physical delivery of **0.083471330007296973 WETH** and **148.804559 USDC** for cash-only plus twin spot. The separately mined routes produced those exact debits. The closing mark and existing Ethereum contracts are historical. The RangeCall series, ordinary twin, wallet, and signed transactions are local to the fork. [Fork setup and receipts](../../research/rangecall-fork/README.md)
+
+## First purchase from a Safe with zero allowances
+
+A first-time Safe can cap the auction payment, buy the right and clear the unused hook allowance in one transaction. If the holder later needs more BASE than remains in the range, it can buy the inventory and the shortfall in a second transaction. Both commands below prepare an unsigned Safe 1.4.1 batch and simulate it at one pinned block. Use the first during the auction and the second while the Safe owns the live right. Set `UHI_READ_RPC` to the Ethereum or private fork read endpoint. Supply trusted RangeCall hook and lens addresses and standard ERC-20 assets.
+
+```sh
+python3 tools/rangecall-holder/bounded.py --holder "$SAFE" --hook "$HOOK" --series 1 \
+  --bid-cap-raw 10000000
+python3 tools/rangecall-holder/bounded.py --holder "$SAFE" --hook "$HOOK" --series 1 \
+  --base-raw 750000000000000000 --lens "$LENS" --spot-pool-id "$MATCHED_POOL_ID"
+```
+
+The example caps the premium at 10 USDC and targets 0.75 WETH. Set amounts in the actual tokens' smallest units. The second command uses the hookless pool matching the series currencies, fee and tick spacing. The Safe authorizes the guarded net hook payment, clears that approval, and prefunds the router in the same batch. Any excess from this swap returns to the Safe. Both the ERC-20 allowance to Permit2 and Permit2 allowance to the router stay at zero. Each output contains the Safe nonce, digest, exact calls and simulated spending limits. Subsequent bids, wallet funding and execution prices can change between plan preparation and inclusion. [First-use costs, signed receipts and failure controls](../../research/rangecall-fork/allowances/README.md)

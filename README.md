@@ -100,6 +100,12 @@ For an existing Safe 1.4.1 holder, the read-only CLI can prepare both legs from 
 quote for review and signing. In the sample it saved 78,960 gas compared with sending the two
 legs separately. [Prepare an unsigned Safe transaction](tools/rangecall-holder/README.md) · [Quoted and executed amounts](research/rangecall-fork/SAFE-PREPARED.md).
 
+A first-time Safe can also bid and close with zero standing token allowances. Limiting each
+approval to its transaction reduced the first purchase from three Safe transactions to two and
+saved 134,743 gas in the matched replay. A returning buyer with sufficient allowances already
+in place used 30,907 less gas with the existing flow. Both obtained the same 0.75 WETH.
+[First-purchase balances, allowances and receipts](research/rangecall-fork/allowances/README.md).
+
 ### Offline alternative
 
 With the project built, `python3 demo/rangecall/run.py --present` mines a complete 100 BASE example

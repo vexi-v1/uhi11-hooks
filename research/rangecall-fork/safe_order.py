@@ -10,7 +10,7 @@ from safe_batch import PERMIT2, ROUTER, SafeHolder
 from safe_prepared import CLI, fork, read_endpoint
 
 
-def setup(n):
+def setup(n, *, bounded_bid=None):
     d = fork.demo
     admin, writer, owner, trader = n.actors
 
@@ -50,11 +50,12 @@ def setup(n):
             n.invoke("approve." + label + "." + spender, who, token, "approve(address,uint256)",
                      spender, maximum * d.UNIT)
     balance = 10000 * d.UNIT
-    safe.batch("wallet.approve", [
-        (quote, d.calldata("approve(address,uint256)", hook, balance)),
-        (quote, d.calldata("approve(address,uint256)", PERMIT2, balance)),
-        (PERMIT2, d.calldata("approve(address,address,uint160,uint48)", quote, ROUTER, balance, n.timestamp + 172800)),
-    ])
+    if bounded_bid is None:
+        safe.batch("wallet.approve", [
+            (quote, d.calldata("approve(address,uint256)", hook, balance)),
+            (quote, d.calldata("approve(address,uint256)", PERMIT2, balance)),
+            (PERMIT2, d.calldata("approve(address,address,uint160,uint48)", quote, ROUTER, balance, n.timestamp + 172800)),
+        ])
     liquidity = 50000 * d.UNIT
     for label, pool in [("plain", plain), ("hook", managed)]:
         n.invoke("background." + label, admin, modify, d.MODIFY, pool,
@@ -65,7 +66,10 @@ def setup(n):
     n.invoke("deposit", writer, hook, "deposit(uint256,uint128,uint256)", 1, liquidity, d.MAX)
     n.invoke("plain.deposit", writer, modify, d.MODIFY, plain, f"(200,690,{liquidity},{d.ZERO_WORD})", "0x")
     n.timestamp = start + 1800 - 1
-    safe.execute("bid", hook, d.calldata("bid(uint256,uint256,address)", 1, balance, safe.address))
+    if bounded_bid is None:
+        safe.execute("bid", hook, d.calldata("bid(uint256,uint256,address)", 1, balance, safe.address))
+    else:
+        bounded_bid(safe, hook, base, quote)
     for label, pool in [("plain", plain), ("hook", managed)]:
         n.invoke("move." + label, trader, swaps, d.SWAP, pool,
                  f"(false,{-1000000 * d.UNIT},{d.Q96 * 102 // 100})", "(false,false)", "0x")
@@ -116,7 +120,7 @@ def measure(n):
             n.timestamp = timestamp
             assert n.rpc("eth_getBlockByNumber", "latest", False)["hash"] == parent
     return dict(sourceBlock=26423850, chainId=31337, manager=fork.MANAGER, base=base, quote=quote,
-                safe=safe.address, owner=owner, hook=hook, ordinaryPoolId=fork.pool_id(plain), routes=results)
+                safe=safe.address, owner=safe.owner, hook=hook, ordinaryPoolId=fork.pool_id(plain), routes=results)
 
 
 if __name__ == "__main__":
