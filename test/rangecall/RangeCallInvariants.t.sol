@@ -212,7 +212,8 @@ abstract contract RangeCallStatefulTest is RangeCallFixture {
         _addBackground(key, 20 * _liquidityFor(l, h, 1000e18));
         handler = new RangeCallHandler(hook, manager, swapRouter, curator, swapper, lpA, lpB);
         targetContract(address(handler));
-        bytes4[] memory sel = new bytes4[](13);
+        // With a floor, the run also exercises knocked-out rights for their floor and redeems after expiry.
+        bytes4[] memory sel = new bytes4[](floorBps() == 0 ? 13 : 20);
         sel[0] = RangeCallHandler.open.selector;
         sel[1] = RangeCallHandler.deposit.selector;
         sel[2] = RangeCallHandler.withdraw.selector;
@@ -226,11 +227,22 @@ abstract contract RangeCallStatefulTest is RangeCallFixture {
         sel[10] = RangeCallHandler.claimPremium.selector;
         sel[11] = RangeCallHandler.donate.selector;
         sel[12] = RangeCallHandler.open.selector; // opening twice as often keeps series coming
+        if (floorBps() != 0) {
+            sel[13] = RangeCallHandler.exerciseAfterKnockOut.selector;
+            sel[14] = RangeCallHandler.exerciseAfterKnockOut.selector;
+            sel[15] = RangeCallHandler.redeemAfterExpiry.selector;
+            // More sales and more time, so knock-outs with a pending floor are common enough to reach.
+            sel[16] = RangeCallHandler.warpAndBid.selector;
+            sel[17] = RangeCallHandler.warpAndBid.selector;
+            sel[18] = RangeCallHandler.warp.selector;
+            sel[19] = RangeCallHandler.swap.selector;
+        }
         targetSelector(FuzzSelector(address(handler), sel));
     }
 
-    /// V1: every check, after every call of the run.
-    function invariant_V1_I3_I6_I16_I24_I25() public view {
+    /// V1: every check, after every call of the run (with the floor's F1-F5 and F7; at `floorBps = 0` they
+    /// reduce to the checks of the run without a floor).
+    function invariant_V1_I3_I6_I16_I24_I25() public {
         _checkAll();
     }
 
@@ -238,7 +250,7 @@ abstract contract RangeCallStatefulTest is RangeCallFixture {
     // Checks
     // ------------------------------------------------------------------------------------------------
 
-    function _checkAll() internal view {
+    function _checkAll() internal {
         assertFalse(handler.ghostFailed(), handler.failure());
         uint256 n = handler.lastId();
         uint256 sumB;
@@ -249,12 +261,15 @@ abstract contract RangeCallStatefulTest is RangeCallFixture {
             _checkLedger(i, s);
             _checkWriteOnce(i, s);
             _checkBounds(i, s);
-            sumB += s.unpaidBase;
+            _checkFloor(i, s);
+            _checkFloorReach(i, s);
+            sumB += uint256(s.unpaidBase) + s.escrow;
             sumQ += s.unpaidQuote;
             if (s.status == IRangeCall.Status.PreSale || s.status == IRangeCall.Status.Live) ++active;
         }
         assertLe(active, 2, "I16: at most two series in PreSale or Live");
-        assertEq(_claims(base), sumB + handler.donatedClaimsBase(), "I3 base claims == ledgers + donations");
+        // F1 (and I3 for base): the hook's base claims are the series' escrows plus their unpaid base.
+        assertEq(_claims(base), sumB + handler.donatedClaimsBase(), "F1/I3 base claims == escrow + ledgers + donations");
         assertEq(_claims(quoteC), sumQ + handler.donatedClaimsQuote(), "I3 quote claims == ledgers + donations");
         assertEq(_erc20(base, address(hook)), handler.donatedErc20Base(), "I3 base ERC-20 == donations");
         assertEq(_erc20(quoteC, address(hook)), handler.donatedErc20Quote(), "I3 quote ERC-20 == donations");
@@ -264,6 +279,7 @@ abstract contract RangeCallStatefulTest is RangeCallFixture {
     ///      within `n` wei per pot, `n` the LPs it ever had.
     function _checkLedger(uint256 i, RangeCallHook.Series memory s) internal view {
         assertEq(s.unpaidBase, handler.ghostBase(i), "I24 base ledger == ghost");
+        assertEq(s.escrow, handler.ghostEscrow(i), "F1 escrow == ghost escrow");
         assertEq(s.unpaidQuote, handler.ghostQuote(i), "I24 quote ledger == ghost");
         uint256 owedB;
         uint256 owedQ;
@@ -307,6 +323,84 @@ abstract contract RangeCallStatefulTest is RangeCallFixture {
         assertLe(_baseOut(s.tickLower, s.tickUpper, s.liquidity), s.maxBase, "I16 baseOf(liquidity) <= maxBase");
         if (hook.phase(i) == IRangeCall.Phase.Live) {
             assertFalse(_filled(_tick(), s.tickLower, s.tickUpper), "I6: no live series at or beyond its cap");
+        }
+    }
+
+    /// @dev F2, F3, F7 for one series: what the series ever held in base (`x` of its closing removal, the base
+    ///      fees and the escrow at sale) is what the holder bought plus the LP pot plus the floor still pending;
+    ///      the holder never buys more than `x` plus the floor (only the floor after a knock-out), at the strike;
+    ///      and a series without liquidity or without shares holds no escrow.
+    function _checkFloor(uint256 i, RangeCallHook.Series memory s) internal view {
+        uint256 e = handler.escrowAtSale(i);
+        if (s.status == IRangeCall.Status.Live) assertEq(s.escrow, e, "F2 escrow fixed after the sale");
+        if (s.status >= IRangeCall.Status.Exercised) {
+            uint256 x = handler.ghostX(i);
+            assertEq(
+                x + s.feeBase + e, s.baseBought + s.lpBase + s.escrow, "F2 x + feeBase + escrowAtSale == bought + lpBase + escrow"
+            );
+            assertLe(s.baseBought, x + e, "F3 bought <= x + escrowAtSale");
+            if (s.status == IRangeCall.Status.KnockedOut) assertLe(s.baseBought, e, "F3 bought <= escrowAtSale after a latch");
+            assertEq(s.strikePaid, _strikeQuote(s.tickLower, s.tickUpper, s.baseBought), "F3 strike == strikeQuote(bought)");
+            if (s.status != IRangeCall.Status.KnockedOut) assertEq(s.escrow, 0, "F2 no escrow after an exercise or a closure");
+        }
+        address[2] memory lps = handler.lpList();
+        (uint128 sh0,) = hook.sharesOf(i, lps[0]);
+        (uint128 sh1,) = hook.sharesOf(i, lps[1]);
+        if (s.liquidity == 0 || sh0 + sh1 == 0) assertEq(s.escrow, 0, "F7 no escrow once every LP left");
+    }
+
+    /// @dev F4 and F5 for one series, by calls that revert: before expiry, the holder's
+    ///      `exerciseWithMinBase(id, max, escrowAtSale, ...)` succeeds on a live series and, on a knocked-out one
+    ///      with its floor pending, delivers exactly the floor at `strikeQuote(escrowAtSale)` plus the funded
+    ///      claim; at or after expiry, or with no floor, the knocked-out right cannot be exercised; and no LP can
+    ///      redeem while the floor is pending before expiry.
+    function _checkFloorReach(uint256 i, RangeCallHook.Series memory s) internal {
+        uint256 e = handler.escrowAtSale(i);
+        if (hook.balanceOf(address(handler.buyer()), i) != 0) {
+            if (s.status == IRangeCall.Status.Live && block.timestamp < s.expiry && e != 0) {
+                (bool ok, bytes memory err, uint256 bb,,,) = _probe(i, uint128(e), 0, type(uint256).max);
+                assertTrue(ok, string.concat("F4 live exercise with minBase = escrowAtSale: ", vm.toString(err)));
+                assertGe(bb, e, "F4 live: at least the floor");
+            } else if (s.status == IRangeCall.Status.KnockedOut && !s.claimPaid) {
+                if (s.escrow != 0 && block.timestamp < s.expiry) {
+                    uint256 k = _strikeQuote(s.tickLower, s.tickUpper, e);
+                    (bool ok, bytes memory err, uint256 bb, uint256 sp, uint256 cl, uint256 got) =
+                        _probe(i, uint128(e), s.claimFunded, k);
+                    assertTrue(ok, string.concat("F4 latched exercise with minBase = escrowAtSale: ", vm.toString(err)));
+                    assertEq(bb, e, "F4 the whole floor");
+                    assertEq(got, e, "F4 the holder received the floor");
+                    assertEq(sp, k, "F4 at strikeQuote(escrowAtSale)");
+                    assertEq(cl, s.claimFunded, "F4 plus the funded claim");
+                } else {
+                    (bool ok, bytes memory err,,,,) = _probe(i, 0, 0, type(uint256).max);
+                    assertFalse(ok, "F4 no latched exercise without a floor or after expiry");
+                    assertEq(err, _wrongPhase(IRangeCall.Phase.KnockedOut), "F4 WrongPhase(KnockedOut)");
+                }
+            }
+        }
+        if (s.status == IRangeCall.Status.KnockedOut && s.escrow != 0 && block.timestamp < s.expiry) {
+            address[2] memory lps = handler.lpList();
+            for (uint256 j; j < 2; ++j) {
+                (uint128 sh,) = hook.sharesOf(i, lps[j]);
+                if (sh == 0) continue;
+                vm.prank(lps[j]);
+                try hook.redeem(i) {
+                    assertTrue(false, "F5 redeem succeeded while the floor is pending");
+                } catch (bytes memory err) {
+                    assertEq(err, abi.encodeWithSelector(IRangeCall.FloorPending.selector), "F5 FloorPending");
+                }
+            }
+        }
+    }
+
+    function _probe(uint256 i, uint128 minBase, uint256 minClaim, uint256 maxStrike)
+        internal
+        returns (bool ok, bytes memory err, uint256 bb, uint256 sp, uint256 cl, uint256 got)
+    {
+        try handler.probeExercise(i, minBase, minClaim, maxStrike) {
+            revert("probe returned");
+        } catch (bytes memory raw) {
+            (ok, err, bb, sp, cl, got) = abi.decode(raw, (bool, bytes, uint256, uint256, uint256, uint256));
         }
     }
 

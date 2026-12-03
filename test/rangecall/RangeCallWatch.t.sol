@@ -251,13 +251,14 @@ abstract contract RangeCallWatchTest is RangeCallFixture {
         assertEq(_phaseOf(sid), uint8(p), "phase");
         uint256 w = hook.harnessWatchWord();
         assertTrue(w != 0, "another series holds a watch entry");
-        IRangeCall.Record memory r0 = hook.record(curator);
         RangeCallHook.Series memory s0 = hook.harnessSeries(sid);
+        vm.recordLogs();
         vm.expectRevert(_wrongPhase(p));
         hook.close(sid);
         assertEq(hook.harnessWatchWord(), w, "watch unchanged");
-        IRangeCall.Record memory r1 = hook.record(curator);
-        assertEq(abi.encode(r1), abi.encode(r0), "record unchanged");
+        // The record is rebuilt from events; a rejected close emits none, so it leaves the record unchanged.
+        Tally memory none;
+        assertEq(abi.encode(_tally(address(hook), vm.getRecordedLogs())), abi.encode(none), "record unchanged");
         assertEq(abi.encode(hook.harnessSeries(sid)), abi.encode(s0), "series unchanged");
     }
 

@@ -5,6 +5,7 @@ import {Script} from "forge-std/Script.sol";
 import {console2} from "forge-std/console2.sol";
 import {Vm} from "forge-std/Vm.sol";
 import {IRangeCall} from "../src/rangecall/IRangeCall.sol";
+import {RangeCallReceipts} from "../src/rangecall/RangeCallExerciseLens.sol";
 
 /// @notice Read a funded series on a pinned Foundry fork and preview the hook's own auction prices.
 /// @dev All time changes and the reverting zero-budget eligibility probe run locally.
@@ -96,7 +97,7 @@ contract RangeCallBidWindow is Script {
         }
         (int24 lower, int24 upper, uint40 start, uint40 end, uint40 expiry,,) =
             abi.decode(entry.data, (int24, int24, uint40, uint40, uint40, uint16, uint128));
-        IRangeCall.Receipt memory receipt = hook.receipt(id);
+        IRangeCall.Receipt memory receipt = RangeCallReceipts.read(hook, id);
         if (
             entry.topics[2] != bytes32(uint256(uint160(receipt.curator))) || receipt.tickLower != lower
                 || receipt.tickUpper != upper || receipt.expiry != expiry || start >= end

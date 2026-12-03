@@ -6,6 +6,7 @@ import {RangeCallFixture} from "./RangeCallFixture.sol";
 import {RangeCallMockBuyer, RangeCallLaggingTrader} from "./RangeCallMocks.sol";
 import {IRangeCall} from "../../src/rangecall/IRangeCall.sol";
 import {RangeCallHook} from "../../src/rangecall/RangeCallHook.sol";
+import {RangeCallExerciseLens} from "../../src/rangecall/RangeCallExerciseLens.sol";
 import {RangeCallHookHarness} from "./RangeCallHookHarness.sol";
 
 import {Hooks} from "v4-core/src/libraries/Hooks.sol";
@@ -21,12 +22,15 @@ abstract contract RangeCallLifecycleTest is RangeCallFixture {
     using PoolIdLibrary for PoolKey;
 
     IRangeCall internal rc;
+    /// @dev Receipts come from the lens: the hook exposes only its raw series slots.
+    RangeCallExerciseLens internal lens;
     address internal bidder = makeAddr("bidder");
     address internal holder2 = makeAddr("holder2");
 
     function setUp() public virtual override {
         super.setUp();
         rc = IRangeCall(address(hook));
+        lens = new RangeCallExerciseLens();
         (int24 lo, int24 hi) = _range(STRIKE, CAP);
         _addBackground(key, 20 * _liquidityFor(lo, hi, 1000e18));
     }
@@ -40,7 +44,7 @@ abstract contract RangeCallLifecycleTest is RangeCallFixture {
     }
 
     function _depositVia(address lp, uint256 sid, uint256 tokens) internal {
-        IRangeCall.Receipt memory r = rc.receipt(sid);
+        IRangeCall.Receipt memory r = lens.receipt(rc, sid);
         _prepareLp(lp);
         vm.prank(lp);
         rc.deposit(sid, _liquidityFor(r.tickLower, r.tickUpper, tokens), type(uint256).max);
@@ -56,6 +60,7 @@ abstract contract RangeCallLifecycleTest is RangeCallFixture {
     /// zero-balance holder contract that sells into the pool, redemption; a second series knocked out and
     /// claimed; a third lapsed and closed. Everything through `IRangeCall`; the hook ends holding only dust.
     function test_C1_lifecycle_throughTheInterfaceOnly() public {
+        vm.recordLogs();
         // Series 1 (exercised through the callback) and series 2 (knocked out later), opened together.
         (uint256 s1, uint40 st1,) = _openVia(STRIKE, CAP);
         _depositVia(lpA, s1, 700e18);
@@ -77,7 +82,7 @@ abstract contract RangeCallLifecycleTest is RangeCallFixture {
         // Series 2: knocked out and claimed.
         _swapToDocTick(900);
         assertEq(uint8(rc.phase(s2)), uint8(IRangeCall.Phase.KnockedOut));
-        uint256 owed = rc.receipt(s2).claimFunded;
+        uint256 owed = lens.receipt(rc, s2).claimFunded;
         vm.prank(holder2);
         assertEq(rc.claim(s2), owed);
         vm.prank(lpC);
@@ -94,22 +99,31 @@ abstract contract RangeCallLifecycleTest is RangeCallFixture {
         vm.prank(lpD);
         rc.redeem(s3);
 
-        IRangeCall.Record memory rec = rc.record(curator);
+        _assertRecord(premiums, [s1, s2, s3]);
+        assertLe(_claims(base) + _claims(quoteC), 6, "only rounding dust left in the hook");
+        (uint256 a, uint256 b) = rc.activeSeries();
+        assertEq(a + b, 0);
+    }
+
+    /// @dev The curator's record, rebuilt from the hook's events, against the receipts of the three series.
+    function _assertRecord(uint256 premiums, uint256[3] memory ids) internal {
+        Tally memory rec = _tally(address(rc), vm.getRecordedLogs());
         assertEq(rec.opened, 3);
         assertEq(rec.sold, 3);
         assertEq(rec.exercised + rec.knockedOut + rec.lapsed, 3);
         assertEq(rec.cumPremium, premiums);
-        assertEq(rec.cumVsPlain, rc.lpVsPlain(s1) + rc.lpVsPlain(s2) + rc.lpVsPlain(s3), "record = sum of receipts");
-        assertLe(_claims(base) + _claims(quoteC), 6, "only rounding dust left in the hook");
-        (uint256 a, uint256 b) = rc.activeSeries();
-        assertEq(a + b, 0);
+        assertEq(
+            rec.cumVsPlain,
+            lens.receipt(rc, ids[0]).lpVsPlain + lens.receipt(rc, ids[1]).lpVsPlain + lens.receipt(rc, ids[2]).lpVsPlain,
+            "record = sum of receipts"
+        );
     }
 
     function _exerciseThroughCallback(RangeCallMockBuyer buyer, uint256 s1) internal {
         assertEq(uint8(rc.phase(s1)), uint8(IRangeCall.Phase.Live));
         (, uint256 claimNow, uint256 baseNow, uint256 strikeForAll,) = rc.quote(s1);
         (uint256 bought, uint256 paid, uint256 c) = buyer.exercise(
-            s1, type(uint128).max, 0, rc.receipt(s1).notionalQuote, abi.encode(RangeCallMockBuyer.Mode.SellPool, 0)
+            s1, type(uint128).max, 0, lens.receipt(rc, s1).notionalQuote, abi.encode(RangeCallMockBuyer.Mode.SellPool, 0)
         );
         assertEq(bought, baseNow);
         assertEq(paid, strikeForAll);
@@ -128,7 +142,7 @@ abstract contract RangeCallLifecycleTest is RangeCallFixture {
     function test_I1_productionHook_create2UnderEip170_shortLife() public {
         bytes memory init = abi.encodePacked(
             type(RangeCallHook).creationCode,
-            abi.encode(manager, currency0, currency1, FEE, SPACING, SQRT_PRICE_1_1, b0, curator, MIN_LOT)
+            abi.encode(manager, currency0, currency1, FEE, SPACING, SQRT_PRICE_1_1, b0, curator, MIN_LOT, floorBps())
         );
         bytes32 h = keccak256(init);
         bytes32 salt;
@@ -142,10 +156,11 @@ abstract contract RangeCallLifecycleTest is RangeCallFixture {
         }
         assertEq(uint160(predicted) & Hooks.ALL_HOOK_MASK, HOOK_FLAGS, "mined");
         RangeCallHook prod = new RangeCallHook{salt: salt}(
-            manager, currency0, currency1, FEE, SPACING, SQRT_PRICE_1_1, b0, curator, MIN_LOT
+            manager, currency0, currency1, FEE, SPACING, SQRT_PRICE_1_1, b0, curator, MIN_LOT, floorBps()
         );
         assertEq(address(prod), predicted, "deployed at the mined address");
         assertLe(address(prod).code.length, 24_576, "EIP-170");
+        assertLe(address(prod).code.length, 24_476, "at least 100 B under EIP-170");
 
         hook = RangeCallHookHarness(address(prod)); // only its address is used below: approvals, claims
         rc = IRangeCall(address(prod));
@@ -158,14 +173,14 @@ abstract contract RangeCallLifecycleTest is RangeCallFixture {
         vm.warp(st + 30 minutes);
         uint256 premium = _bidVia(sid, bidder);
         _swapToDocTick(400);
-        uint256 notional = rc.receipt(sid).notionalQuote;
+        uint256 notional = lens.receipt(rc, sid).notionalQuote;
         vm.prank(bidder);
         (uint256 bought,, uint256 c) = rc.exercise(sid, type(uint128).max, 0, notional, "");
         assertGt(bought, 0);
         assertGt(c, 0);
         vm.prank(lpA);
         (uint256 ob, uint256 oq) = rc.redeem(sid);
-        IRangeCall.Receipt memory r = rc.receipt(sid);
+        IRangeCall.Receipt memory r = lens.receipt(rc, sid);
         assertEq(ob, r.lpBase);
         assertEq(oq, r.lpQuote + premium);
         assertEq(_claims(base) + _claims(quoteC), 0, "everything paid");
@@ -186,7 +201,7 @@ abstract contract RangeCallLifecycleTest is RangeCallFixture {
         uint256 b0bal = _erc20(base, address(trader));
         uint256 q0bal = _erc20(quoteC, address(trader));
         uint256 premium = trader.run(rc, swapRouter, sid, !b0, TickMath.getSqrtPriceAtTick(_poolTick(400)));
-        IRangeCall.Receipt memory r = rc.receipt(sid);
+        IRangeCall.Receipt memory r = lens.receipt(rc, sid);
         assertEq(uint8(r.status), uint8(IRangeCall.Status.Exercised), "bid, swap and exercise all succeeded");
         assertEq(r.premium, premium);
         assertLt(r.lpVsPlain, 0, "LPs lose against the plain range");

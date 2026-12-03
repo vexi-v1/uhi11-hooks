@@ -124,6 +124,8 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         uint256 unpaidQuote;
         uint160 closeSqrtPriceX96;
         uint40 closedAt;
+        // Floor base still owed to the holder, held as the hook's ERC-6909 claims; 0 once settled.
+        uint128 escrow;
     }
 
     /// @dev Arguments of an exercise, carried into the hook's unlock.
@@ -176,13 +178,14 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
     address public immutable curator;
     /// @notice Smallest `strikeQuote(base0)` that may be sold, in quote wei.
     uint256 public immutable minLotQuote;
+    /// @notice Floor held out of the pool for the holder, in basis points of the range base.
+    uint16 public immutable floorBps;
 
     uint256 internal watch;
     uint32 internal nextId;
     uint256 internal locked;
     mapping(uint256 id => Series) internal series;
     mapping(uint256 id => mapping(address lp => LpPosition)) internal lpPositions;
-    mapping(address curator => Record) internal records;
 
     // ------------------------------------------------------------------------------------------------
     // Construction
@@ -198,6 +201,7 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
     /// @param baseIsCurrency0_ Whether the base is `currency0`.
     /// @param curator_ The curator.
     /// @param minLotQuote_ Minimum lot in quote wei, at least `MIN_LOT_QUOTE_FLOOR`.
+    /// @param floorBps_ Floor in basis points of the range base, at most 10,000.
     constructor(
         IPoolManager poolManager_,
         Currency currency0_,
@@ -207,12 +211,14 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         uint160 sqrtPriceX96_,
         bool baseIsCurrency0_,
         address curator_,
-        uint256 minLotQuote_
+        uint256 minLotQuote_,
+        uint16 floorBps_
     ) BaseHook(poolManager_) {
         if (currency0_.isAddressZero()) revert UnsupportedCurrency();
         if (fee_ == 0 || fee_ >= 1_000_000) revert InvalidFee();
         if (curator_ == address(0)) revert ZeroAddress();
         if (minLotQuote_ < MIN_LOT_QUOTE_FLOOR) revert InvalidMinLot();
+        if (floorBps_ > BPS) revert InvalidFloor();
         currency0 = currency0_;
         currency1 = currency1_;
         fee = fee_;
@@ -220,6 +226,7 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         baseIsCurrency0 = baseIsCurrency0_;
         curator = curator_;
         minLotQuote = minLotQuote_;
+        floorBps = floorBps_;
         PoolKey memory key = PoolKey(currency0_, currency1_, fee_, tickSpacing_, IHooks(address(this)));
         PoolId id_ = key.toId();
         poolId = id_;
@@ -272,7 +279,6 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
             )
             sstore(add(a, 1), or(or(auctionEnd, shl(40, expiry)), or(or(shl(80, reserveBps), shl(96, 1)), shl(112, maxBase))))
         }
-        records[msg.sender].opened++;
         _emitOpened(id, s);
     }
 
@@ -356,9 +362,12 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         if (block.timestamp + WITHDRAW_CUTOFF >= s.auctionStart) revert WithdrawClosed();
         LpPosition storage lp = lpPositions[id][msg.sender];
         if (lp.shares < liquidity) revert InsufficientShares();
+        // The pro-rata floor share, taken before the liquidity falls; the last LP gets exactly the remainder.
+        uint256 floorOut = FullMath.mulDiv(s.escrow, liquidity, s.liquidity);
+        s.escrow -= uint128(floorOut);
         lp.shares -= liquidity;
         s.liquidity -= liquidity;
-        baseOut = _unlock(ACTION_WITHDRAW, id, msg.sender, liquidity, 0);
+        baseOut = _unlock(ACTION_WITHDRAW, id, msg.sender, liquidity, floorOut);
         emit Withdrawn(id, msg.sender, liquidity, baseOut);
     }
 
@@ -388,10 +397,6 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         _goLive(id, base0, notional);
         s.premium = price;
         s.unpaidQuote += price;
-        Record storage r = records[s.curator];
-        r.sold++;
-        r.cumNotionalQuote += notional;
-        r.cumPremium += price;
         _mintRight(to, id);
         _unlock(ACTION_BID, id, msg.sender, price, 0);
         emit Sold(id, msg.sender, to, price, base0, notional);
@@ -415,17 +420,29 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
     function exerciseWithMinBase(
         uint256 id, uint128 baseToBuy, uint128 minBaseBought, uint256 minClaim, uint256 maxStrike, bytes calldata data
     ) public nonReentrant returns (uint256 baseBought, uint256 strikePaid, uint256 claimAmount) {
-        if (holderOf[id] != msg.sender) revert NotHolder();
-        Phase p = _phase(id);
-        if (p != Phase.Live) revert WrongPhase(p);
-        series[id].status = Status.Exercised;
-        _burnRight(id);
-        _release(id);
+        _startExercise(id);
         ExerciseArgs memory args = ExerciseArgs(id, msg.sender, baseToBuy, minBaseBought, minClaim, maxStrike, data);
         bytes memory result = _unlockPayload(abi.encode(ACTION_EXERCISE, args));
         uint160 sqrtPriceX96;
         (baseBought, strikePaid, claimAmount, sqrtPriceX96) = abi.decode(result, (uint256, uint256, uint256, uint160));
         emit Exercised(id, msg.sender, baseBought, strikePaid, claimAmount, sqrtPriceX96);
+    }
+
+    /// @dev §7.6 step 1, before the unlock. A live series becomes `Exercised` and releases its watch entry.
+    ///      After a knock-out the right still buys the floor until expiry, unless the claim was paid; the
+    ///      status stays `KnockedOut` and there is no watch entry left to release.
+    function _startExercise(uint256 id) internal {
+        if (holderOf[id] != msg.sender) revert NotHolder();
+        Series storage s = series[id];
+        Phase p = _phase(id);
+        bool live = p == Phase.Live;
+        if (live) {
+            s.status = Status.Exercised;
+        } else if (p != Phase.KnockedOut || s.escrow == 0 || s.claimPaid || block.timestamp >= s.expiry) {
+            revert WrongPhase(p);
+        }
+        _burnRight(id);
+        if (live) _release(id);
     }
 
     /// @inheritdoc IRangeCall
@@ -436,6 +453,8 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         amount = s.claimFunded;
         s.claimPaid = true;
         s.unpaidQuote -= amount;
+        // Taking the cash forfeits the floor to the LPs.
+        _releaseFloor(s, id);
         _burnRight(id);
         _payOut(msg.sender, 0, amount);
         emit ClaimPaid(id, msg.sender, amount);
@@ -476,6 +495,11 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
     function redeem(uint256 id) external nonReentrant returns (uint256 baseOut, uint256 quoteOut) {
         Series storage s = series[id];
         if (s.status < Status.Exercised) revert WrongPhase(_phase(id));
+        // A floor left after a knock-out is the holder's until expiry, then the LPs'.
+        if (s.escrow != 0) {
+            if (block.timestamp < s.expiry) revert FloorPending();
+            _releaseFloor(s, id);
+        }
         LpPosition storage lp = lpPositions[id][msg.sender];
         uint256 shares = lp.shares;
         if (shares == 0) revert NoShares();
@@ -550,8 +574,9 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
             return "";
         }
         // Deposit (§7.2) or withdrawal (§7.3).
+        Series storage s = series[id];
         (BalanceDelta callerDelta, BalanceDelta feesAccrued) =
-            _modify(id, series[id], action == ACTION_DEPOSIT ? int256(a) : -int256(a));
+            _modify(id, s, action == ACTION_DEPOSIT ? int256(a) : -int256(a));
         (int128 baseAmount, int128 quoteAmount) = baseIsCurrency0
             ? (callerDelta.amount0(), callerDelta.amount1())
             : (callerDelta.amount1(), callerDelta.amount0());
@@ -559,12 +584,19 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         if (action == ACTION_DEPOSIT) {
             if (baseAmount >= 0) revert UnexpectedDelta();
             uint256 baseIn = uint256(-int256(baseAmount));
+            // The floor: `floorBps` of the range base, rounded up, pulled with it and held as claims.
+            uint256 floorIn = FullMath.mulDivRoundingUp(baseIn, floorBps, BPS);
+            baseIn += floorIn;
             if (baseIn > b) revert BaseInAboveMax();
             _pull(base, account, baseIn);
+            _mintClaims(base, floorIn);
+            s.escrow += uint128(floorIn);
             return abi.encode(baseIn);
         }
         if (baseAmount < 0) revert UnexpectedDelta();
-        uint256 baseOut = uint256(int256(baseAmount));
+        // `b` is the withdrawn floor share: burn those claims and send it with the range base.
+        _burnClaims(base, b);
+        uint256 baseOut = uint256(int256(baseAmount)) + b;
         _take(base, account, baseOut);
         return abi.encode(baseOut);
     }
@@ -598,48 +630,24 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
             (baseNow, y) = _principalNow(s);
             (uint160 sL, uint160 sU) = _sqrtPrices(s);
             bool b0 = baseIsCurrency0;
-            strikeForAll = RangeCallMath.strikeQuote(baseNow, sL, sU, b0);
+            // The claim is on the range alone; the floor joins the base an exercise would buy.
             claimNow = RangeCallMath.claim(
                 y,
                 RangeCallMath.strikeQuote(lotBase - baseNow, sL, sU, b0),
                 RangeCallMath.capQuote(lotBase, sL, sU, b0)
             );
+            baseNow += s.escrow;
+            strikeForAll = RangeCallMath.strikeQuote(baseNow, sL, sU, b0);
         }
     }
 
     /// @inheritdoc IRangeCall
-    function receipt(uint256 id) external view returns (Receipt memory r) {
+    function seriesSlots(uint256 id) external view returns (bytes32[14] memory r) {
         Series storage s = series[id];
-        r.status = s.status;
-        r.curator = s.curator;
-        r.tickLower = s.tickLower;
-        r.tickUpper = s.tickUpper;
-        r.expiry = s.expiry;
-        r.liquidity = s.liquidity;
-        r.base0 = s.base0;
-        r.notionalQuote = s.notionalQuote;
-        r.premium = s.premium;
-        r.claimFunded = s.claimFunded;
-        r.claimPaid = s.claimPaid;
-        r.baseBought = s.baseBought;
-        r.strikePaid = s.strikePaid;
-        r.lpBase = s.lpBase;
-        r.lpQuote = s.lpQuote;
-        r.feeBase = s.feeBase;
-        r.feeQuote = s.feeQuote;
-        r.closeSqrtPriceX96 = s.closeSqrtPriceX96;
-        r.closedAt = s.closedAt;
-        r.lpVsPlain = _lpVsPlain(s);
-    }
-
-    /// @inheritdoc IRangeCall
-    function record(address curator_) external view returns (Record memory) {
-        return records[curator_];
-    }
-
-    /// @inheritdoc IRangeCall
-    function lpVsPlain(uint256 id) external view returns (int256) {
-        return _lpVsPlain(series[id]);
+        assembly ("memory-safe") {
+            let p := s.slot
+            for { let i := 0 } lt(i, 14) { i := add(i, 1) } { mstore(add(r, shl(5, i)), sload(add(p, i))) }
+        }
     }
 
     /// @inheritdoc IRangeCall
@@ -682,9 +690,13 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
 
     /// @dev `burn` the hook's claims and `take` the tokens to `to`; skipped for a zero amount.
     function _send(Currency currency, address to, uint256 amount) internal {
-        if (amount == 0) return;
-        poolManager.burn(address(this), currency.toId(), amount);
+        _burnClaims(currency, amount);
         _take(currency, to, amount);
+    }
+
+    /// @dev `burn` of `amount` of the hook's own claims; no call for a zero amount.
+    function _burnClaims(Currency currency, uint256 amount) internal {
+        if (amount != 0) poolManager.burn(address(this), currency.toId(), amount);
     }
 
     /// @dev `take` of `amount` to `to`; no call for a zero amount.
@@ -814,10 +826,17 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         return RangeCallMath.capQuote(b, sL, sU, baseIsCurrency0);
     }
 
-    /// @dev Auction price of §6.6 at the current block time, for the lot `(base0, notional)`.
+    function _strikeQuote(uint256 b, Series storage s) internal view returns (uint256) {
+        (uint160 sL, uint160 sU) = _sqrtPrices(s);
+        return RangeCallMath.strikeQuote(b, sL, sU, baseIsCurrency0);
+    }
+
+    /// @dev Auction price of §6.6 at the current block time, for the lot `(base0, notional)` plus the floor.
     function _auctionPrice(Series storage s, uint256 base0, uint256 notional) internal view returns (uint256) {
-        (uint256 reserve, uint256 start) =
-            RangeCallMath.auctionBounds(notional, _capQuote(base0, s), s.reserveBps, AUCTION_START_MULTIPLE);
+        uint256 e = s.escrow;
+        (uint256 reserve, uint256 start) = RangeCallMath.auctionBounds(
+            notional + _strikeQuote(e, s), _capQuote(base0 + e, s), s.reserveBps, AUCTION_START_MULTIPLE
+        );
         return RangeCallMath.auctionPrice(reserve, start, s.auctionStart, s.auctionEnd, block.timestamp);
     }
 
@@ -936,10 +955,6 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         _writeClosure(s, x + feeBase, y + feeQuote - claimFunded, feeBase, feeQuote, sqrtPriceX96);
         s.unpaidQuote += claimFunded;
         s.status = Status.KnockedOut;
-        Record storage r = records[s.curator];
-        r.knockedOut++;
-        r.cumClaimFunded += claimFunded;
-        r.cumVsPlain += int256(s.premium) - int256(claimFunded);
         emit KnockedOut(id, claimFunded, sqrtPriceX96);
     }
 
@@ -970,20 +985,14 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         Series storage s = series[id];
         (uint256 x, uint256 y, uint128 feeBase, uint128 feeQuote) = _removeAndMint(id, s);
         (uint160 sqrtPriceX96,) = _slot0();
-        _writeClosure(s, x + feeBase, y + feeQuote, feeBase, feeQuote, sqrtPriceX96);
+        // The floor is already held as claims: it joins the LPs' base pot without a mint.
+        x += feeBase + s.escrow;
+        s.escrow = 0;
+        _writeClosure(s, x, y + feeQuote, feeBase, feeQuote, sqrtPriceX96);
         _release(id);
-        Record storage r = records[s.curator];
-        Status st;
-        if (s.status == Status.Live) {
-            st = Status.Expired;
-            r.lapsed++;
-            r.cumVsPlain += int256(s.premium);
-        } else {
-            st = Status.Unsold;
-            r.unsold++;
-        }
+        Status st = s.status == Status.Live ? Status.Expired : Status.Unsold;
         s.status = st;
-        emit Closed(id, st, x + feeBase, y + feeQuote, sqrtPriceX96);
+        emit Closed(id, st, x, y + feeQuote, sqrtPriceX96);
     }
 
     /// @dev `modifyLiquidity` on the series' own position `(hook, tickLower, tickUpper, bytes32(id))`.
@@ -1044,54 +1053,93 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         return abi.encode(baseBought, strikePaid, claimAmount, sqrtPriceX96);
     }
 
-    /// @dev §7.6 steps 2-4: removes the position, applies the guards, writes the closure, the receipt
-    ///      fields and the curator record, and mints the two LP pots as claims.
+    /// @dev §7.6 steps 2-4: removes the position, applies the guards, writes the closure and the receipt
+    ///      fields, and mints the two LP pots as claims. A knocked-out series takes `_exerciseLatched`.
     function _exerciseClose(ExerciseArgs memory a, uint160 sqrtPriceX96)
         internal
         returns (uint256 claimAmount, uint256 baseBought, uint256 strikePaid)
     {
         Series storage s = series[a.id];
+        if (s.status == Status.KnockedOut) return _exerciseLatched(s, a);
         (uint256 x, uint256 y, uint128 feeBase, uint128 feeQuote) = _remove(a.id, s);
-        (claimAmount, baseBought, strikePaid) = _exerciseTerms(s, x, y, a);
+        claimAmount = _claimOf(s, x, y);
+        s.claimFunded = claimAmount;
+        // The floor joins the base on offer: its claims are burned here, a credit inside this unlock.
+        x += _takeFloor(s);
+        (baseBought, strikePaid) = _exerciseTerms(s, x, claimAmount, a);
         _writeClosure(s, x - baseBought + feeBase, y - claimAmount + strikePaid + feeQuote, feeBase, feeQuote, sqrtPriceX96);
-        _recordExercise(s);
         (Currency b, Currency q) = _roles();
         _mintClaims(b, s.lpBase);
         _mintClaims(q, s.lpQuote);
     }
 
-    /// @dev §5.2 steps 3-4: the claim, the purchase and the guards. Writes `claimFunded`, `baseBought`,
-    ///      `strikePaid` and `claimPaid` (the exercise pays the claim at once).
-    function _exerciseTerms(Series storage s, uint256 x, uint256 y, ExerciseArgs memory a)
-        internal
-        returns (uint256 claimAmount, uint256 baseBought, uint256 strikePaid)
-    {
+    /// @dev The claim of §5.2 step 3 for range principal `(x, y)`; the claim is on the range alone (swaps
+    ///      never see the floor).
+    function _claimOf(Series storage s, uint256 x, uint256 y) internal view returns (uint256) {
         (uint160 sL, uint160 sU) = _sqrtPrices(s);
         bool b0 = baseIsCurrency0;
         uint256 base0 = s.base0;
-        claimAmount = RangeCallMath.claim(
+        return RangeCallMath.claim(
             y, RangeCallMath.strikeQuote(base0 - x, sL, sU, b0), RangeCallMath.capQuote(base0, sL, sU, b0)
         );
-        baseBought = a.baseToBuy < x ? a.baseToBuy : x;
-        strikePaid = RangeCallMath.strikeQuote(baseBought, sL, sU, b0);
+    }
+
+    /// @dev Exercise of the floor after a knock-out. The closure is already written and the claim funded as
+    ///      claims, so nothing is removed: the floor's unbought part and the strike join the LP pots, and the
+    ///      hook's claims change by exactly what the shared tail of `_exerciseUnlocked` takes and pulls.
+    function _exerciseLatched(Series storage s, ExerciseArgs memory a)
+        internal
+        returns (uint256 claimAmount, uint256 baseBought, uint256 strikePaid)
+    {
+        uint256 e = _takeFloor(s);
+        claimAmount = s.claimFunded;
+        (baseBought, strikePaid) = _exerciseTerms(s, e, claimAmount, a);
+        uint128 toLps = uint128(e - baseBought);
+        s.lpBase += toLps;
+        s.unpaidBase += toLps;
+        s.lpQuote += strikePaid;
+        s.unpaidQuote = s.unpaidQuote + strikePaid - claimAmount;
+        // The floor's claims were burned whole; the unbought part, the strike and the paid claim settle here.
+        (Currency b, Currency q) = _roles();
+        _mintClaims(b, toLps);
+        _burnClaims(q, claimAmount);
+        _mintClaims(q, strikePaid);
+        emit FloorSettled(a.id, baseBought, toLps);
+    }
+
+    /// @dev §5.2 steps 3-4: the purchase out of `avail` base and the guards. Writes `baseBought`,
+    ///      `strikePaid` and `claimPaid` (the exercise pays the claim at once).
+    function _exerciseTerms(Series storage s, uint256 avail, uint256 claimAmount, ExerciseArgs memory a)
+        internal
+        returns (uint256 baseBought, uint256 strikePaid)
+    {
+        baseBought = a.baseToBuy < avail ? a.baseToBuy : avail;
+        strikePaid = _strikeQuote(baseBought, s);
         if (claimAmount < a.minClaim) revert ClaimBelowMin();
         if (strikePaid > a.maxStrike) revert StrikeAboveMax();
         if (baseBought < a.minBaseBought) revert BaseBelowMin();
         if (baseBought == 0 && claimAmount == 0) revert NothingToExercise();
-        s.claimFunded = claimAmount;
         s.baseBought = baseBought;
         s.strikePaid = strikePaid;
         s.claimPaid = true;
     }
 
-    /// @dev Adds an exercised series to its curator's record (§6.7).
-    function _recordExercise(Series storage s) internal {
-        Record storage r = records[s.curator];
-        r.exercised++;
-        r.cumClaimFunded += s.claimFunded;
-        r.cumBaseBought += s.baseBought;
-        r.cumStrikePaid += s.strikePaid;
-        r.cumVsPlain += _lpVsPlain(s);
+    /// @dev Burns the floor's claims inside the hook's unlock (a credit the exercise spends) and returns it.
+    function _takeFloor(Series storage s) internal returns (uint256 e) {
+        e = s.escrow;
+        s.escrow = 0;
+        (Currency b,) = _roles();
+        _burnClaims(b, e);
+    }
+
+    /// @dev Gives a pending floor to the LPs: its claims are already held, so it only joins the base pot.
+    function _releaseFloor(Series storage s, uint256 id) internal {
+        uint128 e = s.escrow;
+        if (e == 0) return;
+        s.escrow = 0;
+        s.lpBase += e;
+        s.unpaidBase += e;
+        emit FloorSettled(id, 0, e);
     }
 
     /// @dev Splits a principal and a fee delta into base and quote amounts.
@@ -1108,12 +1156,6 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
             (x, y) = (y, x);
             (feeBase, feeQuote) = (feeQuote, feeBase);
         }
-    }
-
-    function _lpVsPlain(Series storage s) internal view returns (int256) {
-        uint256 value =
-            s.baseBought == 0 ? 0 : RangeCallMath.valueQuote(s.closeSqrtPriceX96, s.baseBought, baseIsCurrency0);
-        return int256(s.premium) - int256(s.claimFunded) - (int256(value) - int256(s.strikePaid));
     }
 
     /// @inheritdoc RangeCallRight

@@ -65,7 +65,8 @@ abstract contract RangeCallDecimalsTest is RangeCallFixture {
                     TickMath.getSqrtPriceAtTick(_poolTick(t0)),
                     b0,
                     curator,
-                    hook.MIN_LOT_QUOTE_FLOOR()
+                    hook.MIN_LOT_QUOTE_FLOOR(),
+                    floorBps()
                 ),
                 HOOK_FLAGS,
                 7

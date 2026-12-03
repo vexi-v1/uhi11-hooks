@@ -6,6 +6,7 @@ import {RangeCallSoldFixture} from "./RangeCallSoldFixture.sol";
 import {RangeCallDonor} from "./RangeCallMocks.sol";
 import {IRangeCall} from "../../src/rangecall/IRangeCall.sol";
 import {RangeCallHook} from "../../src/rangecall/RangeCallHook.sol";
+import {RangeCallExerciseLens} from "../../src/rangecall/RangeCallExerciseLens.sol";
 
 import {Currency} from "v4-core/src/types/Currency.sol";
 import {BalanceDelta} from "v4-core/src/types/BalanceDelta.sol";
@@ -13,15 +14,31 @@ import {ModifyLiquidityParams} from "v4-core/src/types/PoolOperation.sol";
 import {FullMath} from "v4-core/src/libraries/FullMath.sol";
 import {MockERC20} from "solmate/src/test/utils/mocks/MockERC20.sol";
 
-/// @notice Receipts, curator records and the per-series ledger (R1, R2, P2, P3; I3, I17, I18, I24, I25).
+/// @notice Receipts, curator records (rebuilt from events) and the per-series ledger (R1, R2, P2, P3; I3, I17,
+///         I18, I24, I25).
 abstract contract RangeCallReceiptTest is RangeCallSoldFixture {
     bytes32 internal constant SHADOW = bytes32(uint256(0x5ad0));
 
+    RangeCallExerciseLens internal lens;
+
     /// Adds the shadow position: same ticks and liquidity as the series, owned by the modify-liquidity
     /// router. No swap has happened yet, so both positions start with the same fee growth.
+    /// Logs are recorded from the start, so R2 can rebuild the curator's record from every event (the
+    /// default series is opened and sold by the fixture).
     function setUp() public virtual override {
+        vm.recordLogs();
         super.setUp();
         modifyLiquidityRouter.modifyLiquidity(key, ModifyLiquidityParams(lo, hi, int256(uint256(liq)), SHADOW), "");
+        lens = new RangeCallExerciseLens();
+    }
+
+    /// @dev The lens decodes the hook's raw slots into exactly the receipt the hook used to return (the
+    ///      harness keeps that view verbatim), every field and `lpVsPlain` included; `escrow` is the stored
+    ///      escrow.
+    function _assertLensReceipt(uint256 sid) internal view {
+        IRangeCall.Receipt memory expected = hook.receipt(sid);
+        expected.escrow = hook.harnessSeries(sid).escrow;
+        assertEq(abi.encode(lens.receipt(IRangeCall(address(hook)), sid)), abi.encode(expected), "lens receipt");
     }
 
     /// @dev Removes the shadow position and returns what it pays, by role (principal plus fees).
@@ -44,6 +61,7 @@ abstract contract RangeCallReceiptTest is RangeCallSoldFixture {
             - (int256(_valueQuote(r.closeSqrtPriceX96, r.baseBought)) - int256(r.strikePaid));
         assertEq(r.lpVsPlain, expected, "lpVsPlain formula");
         assertEq(hook.lpVsPlain(sid), expected, "lpVsPlain view");
+        _assertLensReceipt(sid);
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -283,8 +301,8 @@ abstract contract RangeCallReceiptTest is RangeCallSoldFixture {
         _assertFrozen(frozen1, hook.harnessSeries(1));
         _assertFrozen(frozen2, hook.harnessSeries(id2));
 
-        // R2: the record equals the sums of the receipts.
-        IRangeCall.Record memory rec = hook.record(curator);
+        // R2: the record, rebuilt from the hook's events, equals the sums of the receipts.
+        Tally memory rec = _tally(address(hook), vm.getRecordedLogs());
         assertEq(rec.opened, 4);
         assertEq(rec.sold, 3);
         assertEq(rec.unsold, 1);
@@ -312,6 +330,35 @@ abstract contract RangeCallReceiptTest is RangeCallSoldFixture {
         assertGt(sums[3], 0, "a purchase is included");
         assertEq(hook.lpVsPlain(id3), int256(hook.receipt(id3).premium), "lapsed: +premium");
         assertEq(hook.lpVsPlain(id4), 0, "unsold: 0");
+        for (uint256 i = 1; i <= 4; ++i) {
+            _assertLensReceipt(i);
+        }
+    }
+
+    /// The lens receipt equals the hook's former receipt (kept verbatim by the harness) in every phase before
+    /// closure as well: an unknown id, a fresh `PreSale` series with and without deposits, the sold series
+    /// untouched and inside its range with fees pending, and after a partial exercise.
+    function test_lensReceipt_equalsHarnessReceipt_beforeAndAfterExercise() public {
+        _assertLensReceipt(99);
+        (int24 l2, int24 h2) = _range(300, 800);
+        (uint40 s2,,) = _schedule();
+        vm.prank(curator);
+        uint256 id2 = hook.openSeries(l2, h2, s2, s2 + 1 hours, s2 + 2 days, RESERVE_BPS, MAX_BASE);
+        _assertLensReceipt(id2);
+        _deposit(lpC, id2, _liquidityFor(l2, h2, 1500e18));
+        _assertLensReceipt(id2);
+        _assertLensReceipt(id);
+        _swapToDocTick(520);
+        _swapToDocTick(320);
+        _toInside(450);
+        _assertLensReceipt(id);
+        (uint256 x,) = _principal(lo, hi, liq);
+        _exerciseAs(holder, uint128(x / 3));
+        IRangeCall.Receipt memory r = lens.receipt(IRangeCall(address(hook)), id);
+        assertEq(uint8(r.status), uint8(IRangeCall.Status.Exercised), "exercised");
+        assertGt(r.baseBought, 0, "a purchase");
+        assertTrue(r.claimPaid, "claim paid");
+        _assertLensReceipt(id);
     }
 
     function _assertFrozen(RangeCallHook.Series memory a, RangeCallHook.Series memory b) internal pure {

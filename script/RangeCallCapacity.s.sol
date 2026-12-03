@@ -5,6 +5,7 @@ import {Script} from "forge-std/Script.sol";
 import {console2} from "forge-std/console2.sol";
 import {TickMath} from "v4-core/src/libraries/TickMath.sol";
 import {IRangeCall} from "../src/rangecall/IRangeCall.sol";
+import {RangeCallReceipts} from "../src/rangecall/RangeCallExerciseLens.sol";
 import {RangeCallHook} from "../src/rangecall/RangeCallHook.sol";
 import {RangeCallMath} from "../src/rangecall/RangeCallMath.sol";
 
@@ -82,7 +83,7 @@ contract RangeCallCapacity is Script {
         {
             revert Unavailable(c.phase);
         }
-        IRangeCall.Receipt memory r = hook.receipt(id);
+        IRangeCall.Receipt memory r = RangeCallReceipts.read(hook, id);
         c.baseIs0 = hook.baseIsCurrency0();
         Curve memory curve = Curve(
             r.liquidity, TickMath.getSqrtPriceAtTick(r.tickLower), TickMath.getSqrtPriceAtTick(r.tickUpper), c.baseIs0
