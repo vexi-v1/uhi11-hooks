@@ -29,6 +29,8 @@ V3_ROUTER = "0x68b3465833fb72A70ecDF485E0e4C7bD8665Fc45"
 HISTORICAL_POOL_ID = "0x4f88f7c99022eace4740c6898f59ce6a2e798a1e64ce54589720b7153eb224a7"
 RECEIPT_BASE_WEI = 1_198_016_133_099_329_708_316
 GAS_PRICE = 1_000_000_000
+PRIMARY_ENVELOPES = ("control.spot", "control.twinSpot", "buyer.exercise")
+ENVELOPES = PRIMARY_ENVELOPES + ("holder.cashOnly", "holder.spotAfterCash")
 
 
 def key(spacing, hook):
@@ -97,7 +99,7 @@ class LocalFork(demo.Node):
         item = dict(hash=tx_hash, gasUsed=int(receipt["gasUsed"], 16), block=int(receipt["blockNumber"], 16),
                     blockHash=receipt["blockHash"], parentHash=block["parentHash"], timestamp=actual_time,
                     chainId=int(signed["chainId"], 16), signer=actor, status=1)
-        if label in ("control.spot", "control.twinSpot", "buyer.exercise"):
+        if label in ENVELOPES:
             item["rawSigned"] = self.rpc("eth_getRawTransactionByHash", tx_hash)
             item["receipt"] = receipt
             recovered = verify_envelope(item)
@@ -323,13 +325,62 @@ def run(n, row):
     offset = values[7]
     length = int.from_bytes(raw[offset:offset + 32], "big")
     data = "0x" + raw[offset + 32:offset + 32 + length].hex()
+    def holder_right():
+        return read(hook, "balanceOf(address,uint256)", buyer, 1)[0]
+
+    def native_wei():
+        return int(n.rpc("eth_getBalance", buyer, "latest"), 16)
+
+    # A holder already paid the premium. Execute both ways of receiving equal WETH from this exact parent.
     before = wallet(buyer)
+    before_holder = before
+    native_before = native_wei()
+    nonce_before = n.rpc("eth_getTransactionCount", buyer, "latest")
+    demo.check(holder_right() == 1, "Expected a live holder right")
+    snapshot = n.rpc("evm_snapshot")
+    n.invoke("holder.cashOnly", buyer, hook, "exerciseWithMinBase(uint256,uint128,uint128,uint256,uint256,bytes)",
+             1, 0, 0, values[1], 0, "0x")
+    cash_wallet = wallet(buyer)
+    native_after_cash = native_wei()
+    cash_receipt = n.receipts["holder.cashOnly"]
+    demo.check(cash_wallet == [before[0], before[1] + values[1]] and holder_right() == 0 and
+               slot(plain) == new_close and read(STATE, "getLiquidity(bytes32)", pool_id(plain))[0] == twin_depth,
+               "Cash claim, consumed right or untouched twin differs")
+    holder_spot_quote = quote(plain, request)[0]
+    demo.check(holder_spot_quote == twin_debit, "Cash settlement changed the twin's executable quote")
+    n.invoke("holder.spotAfterCash", buyer, swaps, demo.SWAP, plain, f"(true,{request},4295128740)", "(false,false)", "0x")
+    holder_spot = n.receipts["holder.spotAfterCash"]
+    alternative_wallet = wallet(buyer)
+    native_after_alternative = native_wei()
+    alternative_gas = cash_receipt["gasUsed"] + holder_spot["gasUsed"]
+    demo.check(alternative_wallet == [cash_wallet[0] + request, cash_wallet[1] - holder_spot_quote] and
+               holder_right() == 0 and slot(plain) == twin_after_price and
+               native_before - native_after_cash == GAS_PRICE * cash_receipt["gasUsed"] and
+               native_after_cash - native_after_alternative == GAS_PRICE * holder_spot["gasUsed"] and
+               holder_spot["parentHash"] == cash_receipt["blockHash"] and
+               holder_spot["timestamp"] == cash_receipt["timestamp"] + 1,
+               "Cash-plus-spot balances, gas, mark or block sequence differs")
+    demo.check(n.rpc("evm_revert", snapshot), "Could not restore holder choice")
+    n.timestamp = comparison_time
+    demo.check(n.rpc("eth_getBlockByNumber", "latest", False)["hash"] == comparison_parent and
+               wallet(buyer) == before and native_wei() == native_before and holder_right() == 1 and
+               n.rpc("eth_getTransactionCount", buyer, "latest") == nonce_before and slot(plain) == slot(managed) == new_close,
+               "Original holder portfolio, nonce or decision marks changed")
     n.mine("buyer.exercise", buyer, hook, data)
     after = wallet(buyer)
     bought, claim, strike = values[:3]
     demo.check(bought == after[0] - before[0] == request and before[1] - after[1] == strike - claim,
                "Signed delivery or transfer disagrees with the exercise lens")
     buyer_after = after
+    physical = n.receipts["buyer.exercise"]
+    native_after_physical = native_wei()
+    holder_gas_saved = alternative_gas - physical["gasUsed"]
+    holder_usdc_saved = after[1] - alternative_wallet[1]
+    demo.check(holder_right() == 0 and after[0] == alternative_wallet[0] and holder_usdc_saved == twin_debit - strike and
+               physical["parentHash"] == cash_receipt["parentHash"] == comparison_parent and
+               physical["timestamp"] == cash_receipt["timestamp"] and physical["signer"] == cash_receipt["signer"] == holder_spot["signer"] and
+               native_before - native_after_physical == GAS_PRICE * physical["gasUsed"],
+               "Alternatives lack the same starting holder, mark, delivery or final rights")
     demo.check(n.receipts["buyer.exercise"]["timestamp"] == n.receipts["control.spot"]["timestamp"] == epoch + close_offset
                and n.receipts["buyer.bid"]["timestamp"] == epoch + bid_offset, "Decision timestamps diverged")
     demo.check(n.receipts["buyer.exercise"]["parentHash"] == n.receipts["control.twinSpot"]["parentHash"] and
@@ -363,17 +414,29 @@ def run(n, row):
                            markUSDCperWETH=str(mark), advantageBeforeGasUSDC=str(advantage),
                            advantageAt1GweiUSDC=str(advantage-Decimal(additional_gas)*mark/10**9),
                            breakEvenGasGwei=str(advantage*10**9/(additional_gas*mark))),
+                existingHolder=dict(signer=buyer, parentHash=comparison_parent, decisionTimestamp=physical["timestamp"],
+                                    beforeWETH_USDC=before_holder, afterCashWETH_USDC=cash_wallet,
+                                    afterCashAndSpotWETH_USDC=alternative_wallet, afterPhysicalWETH_USDC=buyer_after,
+                                    startingSlot0=new_close, twinAfterSpot=twin_after_price, sameCashClaimUSDC=claim,
+                                    spotGrossDebitUSDC=holder_spot_quote, cashAndSpotNetDebitUSDC=before_holder[1]-alternative_wallet[1],
+                                    physicalNetDebitUSDC=strike-claim, physicalGas=physical["gasUsed"], cashAndSpotGas=alternative_gas,
+                                    physicalGasSaving=holder_gas_saved, physicalTokenSavingUSDC=holder_usdc_saved,
+                                    nativeBeforeWei=native_before, nativeAfterCashWei=native_after_cash,
+                                    nativeAfterCashAndSpotWei=native_after_alternative, nativeAfterPhysicalWei=native_after_physical,
+                                    nativeGasPriceWei=GAS_PRICE, physicalNativeGasCostWei=GAS_PRICE*physical["gasUsed"],
+                                    cashAndSpotNativeGasCostWei=GAS_PRICE*alternative_gas,
+                                    savingAt1GweiUSDC=str(Decimal(holder_usdc_saved)/10**6 + Decimal(holder_gas_saved)*mark/10**9)),
                 writer=dict(hookOutputWETH_USDC=redemption, plainOutputWETH_USDC=ordinary),
                 gasPriceWei=GAS_PRICE, receipts=n.receipts)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--verify", type=Path, metavar="JSON", help="verify the three signed envelopes offline with cast")
+    parser.add_argument("--verify", type=Path, metavar="JSON", help="verify the captured signed envelopes offline with cast")
     options = parser.parse_args()
     if options.verify:
         sample = json.loads(options.verify.read_text())
-        for label in ("control.spot", "control.twinSpot", "buyer.exercise"):
+        for label in ENVELOPES if "existingHolder" in sample else PRIMARY_ENVELOPES:
             item = sample["receipts"][label]
             verify_envelope(item)
             demo.check(item["receipt"]["blockHash"] == item["blockHash"] and
