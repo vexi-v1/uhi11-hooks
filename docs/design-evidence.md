@@ -77,6 +77,14 @@ The cohort paid 0.369746 WETH in premia plus 0.125714 WETH in protocol fees. The
 to pay for Stryke's optionality. What a RangeCall buyer would pay for physical WETH remains open.
 [Cohort, settlement receipt and verifier](../research/stryke-premium/lifecycle/README.md).
 
+On the supply side, the same-month Ethereum v3 USDC/WETH 0.05% pool had 21 WETH-only
+additions that met RangeCall's opening geometry. Seventeen could each supply 0.75 WETH at
+deposit. In the first such case, 7.046082 WETH entered an existing ordinary position that
+remained funded for the next 24 hours. Eighteen of the 21 additions shared a single core
+owner. The v3 results identify LPs already funding these ranges and give them a measurable
+ordinary alternative. Their willingness to move to v4 and sell a right remains unobserved.
+[All deposits, price checks and selected holding period](../research/rangecall-new-v3-ranges/README.md).
+
 RangeCall's distinct behavior is visible **after the bid**. The same sell range stays deposited. It
 earns ordinary position fees when price trades inside it, and those swaps determine how much base
 remains deliverable. The holder can buy that base and collect the cash claim on inventory already sold.
