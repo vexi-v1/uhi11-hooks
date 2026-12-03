@@ -3,7 +3,7 @@
 The missing observation for RangeCall is a buyer and a writer willing to take opposite sides
 of the **same future auction**. Both see the same terms and ordinary spot prices. Each gives
 its answer before seeing the other side's response or the subsequent price path. No participant
-quotes have been collected.
+quotes have been collected. In two historical spot windows, one of 55 order-sized pool legs traced directly to its payer and WETH recipient. That wallet already held enough USDC to buy outright. Asking the buyer when funds become available remains important. [Ordinary buyers and observed funds](../research/call-demand/ordinary-buyers/README.md).
 
 ## RangeCall
 
