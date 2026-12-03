@@ -239,6 +239,16 @@ corresponding RangeCall field test is a funded bid with an explicit minimum deli
 
 ## Could the LP just keep more quote?
 
+A plain LP can also buy a put. Below the floor, its v4 range holds a maximum BASE quantity known
+at entry. A put on that exact quantity and strike, exercisable at the same exit, matches the
+gross downside protection. FloorRange's practical difference is the LP's ability to deliver its
+actual tokens into funded quote at that time. In the 28-term study, a European put held to
+midnight paid on one day and the modeled early FloorRange exercise paid on three. A nearby
+listed put still traded at 20.13 USD per ETH shortly after one early exit, and its smallest
+order was one ETH against an LP needing 0.582 WETH. The prints establish time value and a size
+mismatch. They leave the executable cost comparison open.
+[Same-position comparison and actual put trades](../research/floorrange-put/README.md).
+
 In the original same-liquidity comparison, the covered LP starts with 82.2564 quote of value and
 exits with 78.4836 in the 25% drawdown. A full plain LP exits with 64.6918. A second investor could
 start with the same 82.2564, own only **21.48%** of that plain position and keep **78.52%** in quote.
