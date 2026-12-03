@@ -186,3 +186,10 @@ could fill 345 assuming no other buyer. The same late policy lost 8.07 bp per of
 2026 fortnight. Execution timing, another buyer, gas, willingness to sell at the clearing price
 and the need to fund physical exercise remain real constraints.
 [Timing rules, late fills and distribution](../research/auction-timing/README.md).
+
+On the exact Ethereum pool and dates used for the underwriting comparison, all 14 terms passed the
+market-price screen. The modeled buyer netted −38.60 bp per offered term at the midpoint and
+−9.00 bp at the last full minute. Two physical exercises and zero cap latches account for those
+outcomes. An unattended buyer lost the entire premium on every term. This venue check strengthens
+the case for presenting a controllable inventory right with explicit costs. It weakens a claim that
+simply waiting to bid makes buying the right profitable. [Matched v4 replay](../research/rangecall-v4/README.md).
