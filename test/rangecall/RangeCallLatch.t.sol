@@ -203,7 +203,10 @@ abstract contract RangeCallLatchTest is RangeCallFixture {
         // Trade inside the range both ways on both pools so fees accrue in base and in quote.
         int24[3] memory path = [int24(450), int24(300), int24(800)];
         for (uint256 i; i < 3; ++i) {
+            uint256 beforeSwap = gasleft();
             _swapToPrice(key, _upLimit(path[i]));
+            uint256 swapGas = beforeSwap - gasleft();
+            if (i == 2) console2.log("two-fee cap, gas:", swapGas);
             _swapToPrice(twin, _upLimit(path[i]));
         }
         assertTrue(_filled(_tick(), lo, hi), "crossed");

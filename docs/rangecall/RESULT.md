@@ -47,7 +47,7 @@ The local [exercise lens tests](../../test/rangecall/RangeCallExerciseLens.t.sol
 bytes as the holder and check the token balance changes for cash-only, one-wei, partial and full
 purchases in both token orders. They also check a stale quote, expiry, knock-out and callback
 encoding, the original five-argument calldata, a stale base minimum, and settlement at the exact
-minimum. The separate lens has 3,941 bytes of runtime code. The hook uses 24,329 bytes.
+minimum. The separate lens has 3,941 bytes of runtime code. The hook uses 24,416 bytes.
 
 ## What the prototype proves
 
@@ -108,7 +108,7 @@ orders (base = `currency0` and base = `currency1`).
 - **Receipts and records are exact.** Against a shadow position with the same ticks and liquidity removed
   at the same state, `lpBase == shadowBase - baseBought` and `lpQuote == shadowQuote - claimFunded +
   strikePaid` for every outcome; the curator record equals the sums of the receipts (I18).
-- **The production contract fits.** `RangeCallHook` is 24,329 bytes of runtime code (247 below EIP-170) and
+- **The production contract fits.** `RangeCallHook` is 24,416 bytes of runtime code (160 below EIP-170) and
   is deployed with a real CREATE2 at a mined 0x2040 address in a test that runs a short life on it.
 
 ## What it does not prove
@@ -135,10 +135,9 @@ orders (base = `currency0` and base = `currency1`).
   a real sale is covered by the scenario, decimals, wide, expiry, exercise and V2 tests.
 - **Not tested:** `PaymentMismatch` (needs a fee-on-transfer token, out of scope), `UnexpectedDelta` in
   `withdraw`, and the defensive sign checks on removal amounts.
-- **The size margin is small.** The production runtime is 153 bytes under EIP-170; any addition to the
+- **The size margin is small.** The production runtime is 160 bytes under EIP-170; any addition to the
   hook will need the size measures of deviation 4 or a split.
-- **No gas optimisation.** The latch adds about 243k gas to a crossing swap, mostly first writes of the
-  closure fields; the numbers below are indicative.
+- **Routing cost.** A trader crossing a cap still pays for closing the position. See the paired measurements under Gas.
 - **No deployment, routing or front-end integration**, no CREATE2 salt mining beyond the test.
 
 ## Known limits (SPEC §1.4, in plain words)
@@ -222,6 +221,28 @@ Sharing the PoolManager unlock path and the currency-order conversion reduced th
 the exercise calls in the gas fixture cost 56 or 75 more gas and the latch cost 16 or 35 more gas. Redeeming
 cost 64 more gas. The exact-input swap measured above was unchanged in both orders.
 
+A trader whose swap reaches the cap pays to close the LP position. If that position has earned fees in
+both assets, its two fee amounts now share one storage slot. Each comes from a single signed 128-bit
+component of the PoolManager fee delta. Public receipts still return full-width integers. The other
+closure amounts, including the accumulated strike payments, retain their original widths.
+
+| Isolated router call | Before (base0 / base1) | After (base0 / base1) | Gas saved per call |
+| --- | ---: | ---: | ---: |
+| Cross the cap after earning both fee currencies | 530,484 / 531,167 | 508,449 / 509,132 | 22,035 |
+| Direct cap crossing, one fee currency | 433,766 / 440,575 | 431,631 / 438,440 | 2,135 |
+| Swap away from the thresholds | 163,899 / 157,150 | 163,899 / 157,150 | 0 |
+
+The before build was `103fc92`, with the same gas logging added to the conservation test on both builds.
+The two-fee path moves to ticks 450, 300 and 800. It checks both fees against a second position in a plain
+pool, plus exact ERC-6909 claims in both currencies. The change met the 10,000-gas target on that path
+and added 87 runtime bytes. On the direct crossing, the trader still spends 173,570 / 174,051 more gas
+than in the plain pool. Gas savings change the cost of routing through this pool. They do not determine
+which route will win an executable quote.
+
+```sh
+FOUNDRY_PROFILE=rangecall forge test --offline --isolate --match-path test/rangecall/RangeCallLatch.t.sol --match-test 'test_(I7_I9_latch_exactConservation_withFeesInBothCurrencies|gas_crossingSwap_withLatch_vsNoHook)' -vv
+```
+
 The following lifecycle and crossing costs were recorded for the original November 18 build.
 
 Logged by the tests (`-vv`); measured inside the test, indicative only.
@@ -240,7 +261,7 @@ Logged by the tests (`-vv`); measured inside the test, indicative only.
 | crossing swap, cold, without / with the latch (`test_I22_tooLittleGasForTheLatch_revertsAsAWhole`) | 220,296 / 462,700 | 226,888 / 469,754 |
 
 Contract size (`FOUNDRY_PROFILE=rangecall forge build --sizes --skip "test/**"`): `RangeCallHook` runtime
-24,329 B, initcode 26,018 B, runtime margin 247 B.
+24,416 B, initcode 26,105 B, runtime margin 160 B.
 
 ## Tests by invariant
 

@@ -20,7 +20,7 @@ mechanisms that failed, and what RangeCall does and does not claim.
 
 | Hook | Tests | Hook permissions | Runtime size |
 | --- | ---: | --- | ---: |
-| RangeCall | 291 passing | `beforeInitialize`, `afterSwap` (0x2040) | 24,329 B |
+| RangeCall | 291 passing | `beforeInitialize`, `afterSwap` (0x2040) | 24,416 B |
 | FloorRange | 214 passing | `beforeInitialize`, `afterSwap` (0x2040) | 22,824 B |
 
 Both run against the real `PoolManager`, in both token orders, with a static fee, no return-delta permission,

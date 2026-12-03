@@ -258,8 +258,8 @@ struct Series {
     uint256 strikePaid;     // quote the holder paid for baseBought
     uint256 lpBase;         // LP pot at closure, base, fees included
     uint256 lpQuote;        // LP pot at closure, quote, fees included, premium excluded
-    uint256 feeBase;        // fees inside lpBase
-    uint256 feeQuote;       // fees inside lpQuote
+    uint128 feeBase;        // fees inside lpBase, one component of v4 feesAccrued
+    uint128 feeQuote;       // fees inside lpQuote, packed with feeBase
     uint256 unpaidBase;     // base claims the hook still holds for this series
     uint256 unpaidQuote;    // quote claims the hook still holds for this series
     uint160 closeSqrtPriceX96; // pool price at closure

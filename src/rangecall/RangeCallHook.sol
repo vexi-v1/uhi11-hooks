@@ -116,8 +116,9 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         uint256 strikePaid;
         uint256 lpBase;
         uint256 lpQuote;
-        uint256 feeBase;
-        uint256 feeQuote;
+        // Each fee is one int128 component of the removal BalanceDelta.
+        uint128 feeBase;
+        uint128 feeQuote;
         uint256 unpaidBase;
         uint256 unpaidQuote;
         uint160 closeSqrtPriceX96;
@@ -927,7 +928,7 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
     ///      exactly the returned amounts as claims to the hook and sets the holder's claim aside.
     function _latch(uint256 id, uint160 sqrtPriceX96) internal {
         Series storage s = series[id];
-        (uint256 x, uint256 y, uint256 feeBase, uint256 feeQuote) = _removeAndMint(id, s);
+        (uint256 x, uint256 y, uint128 feeBase, uint128 feeQuote) = _removeAndMint(id, s);
         uint256 claimFunded = RangeCallMath.claim(y, s.notionalQuote, _capQuote(s.base0, s));
         s.claimFunded = claimFunded;
         _writeClosure(s, x + feeBase, y + feeQuote - claimFunded, feeBase, feeQuote, sqrtPriceX96);
@@ -945,8 +946,8 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         Series storage s,
         uint256 lpBase,
         uint256 lpQuote,
-        uint256 feeBase,
-        uint256 feeQuote,
+        uint128 feeBase,
+        uint128 feeQuote,
         uint160 sqrtPriceX96
     ) internal {
         s.lpBase = lpBase;
@@ -964,7 +965,7 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
     ///      the pool price and releases the watch entry. `close` has already burned a lapsed right.
     function _closeSeries(uint256 id) internal {
         Series storage s = series[id];
-        (uint256 x, uint256 y, uint256 feeBase, uint256 feeQuote) = _removeAndMint(id, s);
+        (uint256 x, uint256 y, uint128 feeBase, uint128 feeQuote) = _removeAndMint(id, s);
         (uint160 sqrtPriceX96,) = _slot0();
         _writeClosure(s, x + feeBase, y + feeQuote, feeBase, feeQuote, sqrtPriceX96);
         _release(id);
@@ -996,7 +997,7 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
     ///      the returned amounts as claims to the hook. Returns the principal and the fees by role.
     function _removeAndMint(uint256 id, Series storage s)
         internal
-        returns (uint256 x, uint256 y, uint256 feeBase, uint256 feeQuote)
+        returns (uint256 x, uint256 y, uint128 feeBase, uint128 feeQuote)
     {
         if (s.liquidity == 0) return (0, 0, 0, 0);
         (x, y, feeBase, feeQuote) = _remove(id, s);
@@ -1009,7 +1010,7 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
     ///      amounts are `callerDelta - feesAccrued` and `feesAccrued`, never recomputed.
     function _remove(uint256 id, Series storage s)
         internal
-        returns (uint256 x, uint256 y, uint256 feeBase, uint256 feeQuote)
+        returns (uint256 x, uint256 y, uint128 feeBase, uint128 feeQuote)
     {
         (BalanceDelta callerDelta, BalanceDelta feesAccrued) = _modify(id, s, -int256(uint256(s.liquidity)));
         if (callerDelta.amount0() < 0 || callerDelta.amount1() < 0) revert UnexpectedDelta();
@@ -1047,7 +1048,7 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         returns (uint256 claimAmount, uint256 baseBought, uint256 strikePaid)
     {
         Series storage s = series[a.id];
-        (uint256 x, uint256 y, uint256 feeBase, uint256 feeQuote) = _remove(a.id, s);
+        (uint256 x, uint256 y, uint128 feeBase, uint128 feeQuote) = _remove(a.id, s);
         (claimAmount, baseBought, strikePaid) = _exerciseTerms(s, x, y, a);
         _writeClosure(s, x - baseBought + feeBase, y - claimAmount + strikePaid + feeQuote, feeBase, feeQuote, sqrtPriceX96);
         _recordExercise(s);
@@ -1094,7 +1095,7 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
     function _byRole(BalanceDelta principal, BalanceDelta fees)
         internal
         view
-        returns (uint256 x, uint256 y, uint256 feeBase, uint256 feeQuote)
+        returns (uint256 x, uint256 y, uint128 feeBase, uint128 feeQuote)
     {
         x = uint128(principal.amount0());
         y = uint128(principal.amount1());
