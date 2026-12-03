@@ -57,6 +57,12 @@ deposit does not guarantee the same auction would open or sell on v4. Migrating 
 the LP to accept the v4 pool's order flow, option obligations and withdrawal cutoff. Those
 costs are material to its asking price. [Ordinary v4 stock and actual sizes](../rangecall-existing-ranges/README.md).
 
+Using the original auction terms on the first large addition gives a **33.244909 USDC** ask
+for the whole right. The finalist Safe's 10 USDC maximum rejected this order in a private
+fork. At the scheduled purchase time that day, ordinary v3/100 supplied 0.75 WETH for
+1,677.374982 USDC. An existing holder choosing to exercise would have paid 1,699.916273 USDC.
+[Signed bid rejection, spot purchase and price path](first-offer/README.md).
+
 ## Reproduce from historical Ethereum state
 
 Use Python 3.9+ and Foundry's `cast`. The cache stores public read responses. The first script

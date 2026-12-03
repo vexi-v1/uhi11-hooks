@@ -33,13 +33,13 @@ The later fortnight comes closest. Charging 50% leaves the writer only **0.03231
 - On November 5 the ordinary LP fully withdrew before modeled expiry. For the remaining hours the lower bound gives a committed lot zero further fees. The upper bound credits its undiluted existing-range fee-growth estimate under the same historical price path and fee flow. Combining high and low bounds on that day cannot create an overlap. All **26 other** selected lots retained at least the modeled units through matched close. The holder's actual ability to exit at will and the cost of a hook lock remain separate adoption questions. [November 5 withdrawal](https://etherscan.io/tx/0xc97550a7e12b009772b15f5fec50e1863b0bf216f03477c3d91f4c81074e0217)
 - Funding follows the funding block's swaps. LPs keep the earlier fees. Exercise requires a previously confirmed minute below the floor and a still-below closing mark under this strategy. On expiry the portfolios use the last pre-expiry mark, and the writer pays for closing in the first block at/after expiry. Writer costs use signed local gas units for approval, guarded funding and the relevant atomic close, priced at the actual action block's base fee, median tip and ETH/USDC. Carry is 5% on escrow from the funding block to exercise or expiry. LP migration, exercise gas, real execution ordering and realized conversion prices can differ. [Receipt gas units](../v4-term-replay/atomic-writer-gas.json) · [Standing-term rules](../../docs/floorrange/SPEC.md)
 
-### Reproduce
-
 At that late-window 50% share, a writer paying zero gas could afford a maximum simple
 annual capital charge of about **1.58%**, calculated as 5% × 0.032308548 / 0.102217427.
 With free capital it could spend at most **24.78% of the measured gas cost**. These are
 separate limits for the same observed lots and prices. A writer paying both costs must
 fit their sum within 0.032308548 USDC per scheduled day.
+
+### Reproduce
 
 The portfolio comparison runs offline. To refresh observations use Python 3.10+, Foundry's `cast` and a canonical Ethereum archive RPC supporting block-hash state calls, event logs and fee history. The capture verifies both published 14-day event digests and the complete standing-position digest. It checks each exact range fee-growth interval against the pool's global growth and records the funding, closing and gas block hashes. As a separate check, replaying swap-by-swap range membership and crossing-block fee bounds matched both token growth values exactly for the pre- and post-funding portions of November 8, 14, 20 and 21.
 
