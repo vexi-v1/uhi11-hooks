@@ -1,6 +1,6 @@
 # RangeCall in under four minutes
 
-**Can I reserve a 100-token purchase without making the LP pull its inventory out of Uniswap?**
+**I own a RangeCall and need 100 BASE. Should I take physical delivery or take cash and buy on spot?**
 
 Use the repository root with the pinned submodules, Foundry, solc 0.8.26 and Python installed.
 The command starts a disposable Anvil chain, deploys both v4 pools and waits for the presenter
@@ -12,7 +12,7 @@ python3 demo/rangecall/run.py --present
 
 | Elapsed | Screen | Suggested narration |
 | --- | --- | --- |
-| 0:00–0:25 | Buyer and LP | “I might need 100 base tokens later. I want to reserve the choice now. An LP is already offering base along a sell range. RangeCall lets the LP sell that choice while its inventory keeps serving swaps.” |
+| 0:00–0:25 | Buyer and LP | “I bought a right over the base an LP is selling on Uniswap. Its range kept serving traders, so some inventory is already gone. I need 100 base now. Should I exercise for those tokens or take the cash claim and buy them on spot?” |
 | 0:25–0:55 | Run the command. Show the right, premium and current quote. | “The LP puts 1,198.0161 base into the same range as our plain LP. The buyer pays 6.1111 quote for one transferable right. Both pools then trade to the same price. By now part of the inventory has sold. I set a minimum delivery of 100.” |
 | 0:55–1:40 | Press Enter. Highlight the buyer's signed transaction and wallet. | “One exercise delivers exactly 100 base. The strike costs 102.0200 quote. Inventory already sold earned a 4.8534 cash claim, so my wallet pays 97.1666 net. You can see base go from zero to 100 and quote from 243.8889 to 146.7223. A short fill would revert and leave me the right.” |
 | 1:40–2:15 | Show what the seller actually receives. | “The writer's wallet doesn't change at the buyer's signature. Its claim is fixed, and the later redemption pays 615.1075 base and 601.0435 quote including premium. The plain LP withdraws 715.1075 base and 497.7658 quote. The writer gave up 100 base for 103.2777 additional quote. At the closing mark it is 0.7623 quote behind the plain LP.” |
