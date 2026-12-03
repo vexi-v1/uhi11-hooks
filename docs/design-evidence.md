@@ -165,6 +165,13 @@ versus 99.257961 QUOTE in both token orders. On the WETH/USDC fork it returned 1
 148.804559 USDC. Those four prices matched the signed wallet debits. The spot leg still needs
 router authorization and execution at the quoted price. [Holder tool and repeatable check](../tools/rangecall-holder/README.md).
 
+When the right held just 36.308192 BASE of a 100 BASE order, buying the remainder in an ordinary
+pool saved the EOA holder 1.542739 QUOTE before gas, or **1.372120** at 1 gwei and 3,000 QUOTE
+per native token. With one BASE atom left, taking cash and buying the whole 100 was cheaper even
+before gas. In the full-size 2025 study this extra route was never needed. With a one-sixth lot
+it changed the late-bid procurement choice on 13 of 365 days. [Signed partial deliveries and ordinary fills](../research/rangecall-topup/README.md) ·
+[Fixed-quantity historical comparison](../research/requested-quantity/README.md#when-a-smaller-lot-needs-an-ordinary-spot-top-up).
+
 Would a higher minimum entry price help a FloorRange underwriter choose better terms? Requiring
 WETH to hold its opening price admitted 10 of 28 offers. At a fixed 1,000 USDC position size,
 those fills lost the writer an average **0.7871–0.8120 USDC each** after financing and its own gas.

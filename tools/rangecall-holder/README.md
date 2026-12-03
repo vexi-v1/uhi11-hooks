@@ -51,6 +51,10 @@ A cap-crossing swap closes the range and funds the holder's QUOTE payout. Physic
 
 In the cap-crossing local check, an existing holder collects **30.312600414292586395 QUOTE** and spends **108.236620270543036335 QUOTE** to buy 100 BASE on ordinary v4. The net wallet cost is **77.924019856250449940 QUOTE** before gas. The guarded physical purchase is unavailable. Both token orders reproduce the wallet changes.
 
+The [signed shortfall comparison](../../research/rangecall-topup/README.md) measures both separately
+submitted legs and a single wallet batch. It includes the costs of a failed second leg, an atomic
+revert and initializing a fresh wallet.
+
 ## Check the result
 
 From a checkout with the pinned submodules and Foundry installed:

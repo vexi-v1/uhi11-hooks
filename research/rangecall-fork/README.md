@@ -55,6 +55,12 @@ Cash-only exercise consumed the right and increased the buyer wallet to 1,000.64
 
 The lifecycle gas difference is **623,100 gas** against historical spot. Using the exogenous 1,834.265489 USDC/WETH mark, its before-gas difference falls to **2.107245 USDC at 1 gwei** and reaches zero at **2.843721 gwei**. Against twin spot it falls to **1.936187 USDC at 1 gwei**, reaching zero at **2.678989 gwei**. Each route assumes one existing approval. In this run either first-time buyer approval cost 55,906 gas. Spot gas comes from the signed standalone router call. The JSON also reports the Quoter's internal estimate for the historical pool. All modeled prices exclude cost of capital and commercial order flow.
 
+Using the actual base fee and gas-weighted median tip from each historical block, the existing
+holder's modeled all-in saving is **2.488111 USDC**. Including the bid, the buyer is **2.680443 USDC
+ahead** of matched spot and the writer **2.977433 USDC behind** its plain LP. At the 75th-percentile
+tip the physical transaction uses fewer units yet costs slightly more in gas, because the ordinary
+spot purchase uses a cheaper child block. [Four blocks, 754 Ethereum receipts and fee assumptions](fees/README.md).
+
 ## Writer and other roles
 
 | Same-path LP holding | WETH after withdrawal | USDC after withdrawal | Deposit + exit gas |

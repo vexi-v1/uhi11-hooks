@@ -65,6 +65,9 @@ On an Apple Silicon Mac with Foundry 1.3.5, Python 3.14 and the configured compi
 a fresh public checkout, all 19 nested dependencies, the first project build and the mined receipt took
 **81 seconds** with the presenter pressing Enter immediately. At the measured [finalist revision](https://github.com/vexi-v1/uhi11-hooks/tree/58cf22a3a39d5ad3da4a0a80e03dfc347655cb0f),
 cloning took 45.3 seconds, the first build 33.1 seconds and the demo 2.5 seconds. Network, compiler setup and presentation time vary.
+An [Ubuntu 24.04 GitHub Actions run](https://github.com/vexi-v1/uhi11-hooks/actions/runs/47058064940)
+also went from job setup to uploaded receipts in 114 seconds. That included checkout, Foundry setup,
+compilation, the full Foundry suite, both holder currency-order checks and both signed demos.
 
 The buyer receives 100 BASE for 97.1666 QUOTE in the highlighted transaction. With the 6.1111 QUOTE
 premium already paid, total cost is 103.2777. Buying the same 100 BASE in the control pool costs
