@@ -42,3 +42,5 @@ cmp "$study/results.json" /tmp/cow-results.json
 python3 "$study/capture.py" --page-blocks 97 --cache /tmp/cow-order-rpc > /tmp/cow-results-97.json
 cmp /tmp/cow-results.json /tmp/cow-results-97.json
 ```
+
+Across the full 28-date study, two selected fills came from price-limited orders already registered at the morning bid. Both order owners had approved USDC, and the November 20 fill was the final slice of a larger order. [Registration times, original signed limits and funding evidence](bid-window/README.md)
