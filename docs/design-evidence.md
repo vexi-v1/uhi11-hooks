@@ -70,6 +70,13 @@ keeps serving swaps. Neither the Stryke price nor the mint count establishes a R
 price or independent customers. [Selected Arbitrum transaction](https://arbiscan.io/tx/0x79da90779ee273ea54fc26efc569258d584772f3dd490398cf5093aa5a6ef00a) ·
 [Full-day events, method and receipt](../research/stryke-premium/README.md).
 
+Following the same 150 paid calls through seven days after the last expiry, the holders exercised
+zero. All settled after expiry. The 491 underlying option legs ended with zero remaining liquidity.
+The cohort paid 0.369746 WETH in premia plus 0.125714 WETH in protocol fees. The same market recorded
+806 exercise events for options outside this cohort during the window. The purchases support willingness
+to pay for Stryke's optionality. What a RangeCall buyer would pay for physical WETH remains open.
+[Cohort, settlement receipt and verifier](../research/stryke-premium/lifecycle/README.md).
+
 RangeCall's distinct behavior is visible **after the bid**. The same sell range stays deposited. It
 earns ordinary position fees when price trades inside it, and those swaps determine how much base
 remains deliverable. The holder can buy that base and collect the cash claim on inventory already sold.
