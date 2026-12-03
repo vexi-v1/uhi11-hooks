@@ -29,7 +29,9 @@ jobs:
         run: forge test --offline
 
       - name: Reconcile both holder routes against signed balances in both currency orders
-        run: python3 tools/rangecall-holder/check.py
+        run: |
+          python3 tools/rangecall-holder/check.py
+          python3 tools/rangecall-holder/check_safe.py
 
       - name: Recover the fork signers and reconcile WETH and USDC transfers
         run: |
@@ -37,6 +39,8 @@ jobs:
           python3 research/rangecall-fork/run.py --verify research/rangecall-fork/safe-example.json
           python3 research/rangecall-fork/run.py --verify research/rangecall-fork/safe-rollback.json
           python3 research/rangecall-fork/run.py --verify research/rangecall-fork/safe-entry-example.json
+          python3 research/rangecall-fork/safe_prepared.py --verify research/rangecall-fork/safe-prepared-example.json
+          python3 research/rangecall-fork/routing/replay.py --verify research/rangecall-fork/routing/example.json
           python3 research/rangecall-fork/joint/assess.py research/rangecall-fork/joint/original.json --verify
           python3 research/rangecall-fork/joint/assess.py research/rangecall-fork/joint/repriced.json --verify
 

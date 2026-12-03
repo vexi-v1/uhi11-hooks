@@ -144,6 +144,13 @@ decision makes the inventory constraint visible using WETH, USDC and standard de
 The 100 BASE demonstration remains reproducible with a local EVM and no archive endpoint.
 [Safe decision and signed controls](../research/rangecall-fork/SAFE.md) · [Offline 100 BASE demonstration](../demo/rangecall/README.md).
 
+A Safe owner can now generate both inner calls from a block-pinned quote. The CLI previously
+returned a guarded exercise and the price of the missing WETH. With the added Safe route it
+produced the entire unsigned batch, including the maximum spot payment. In the fork sample,
+executing exactly those bytes used 569,831 gas. Submitting the same two calls separately used
+648,791 gas and left the second fill dependent on its own inclusion. A hand-built atomic
+transaction had identical signed bytes and gas. [Unsigned wallet plans and actual Safe fills](../research/rangecall-fork/SAFE-PREPARED.md).
+
 **Would the Safe have bought the right in the first place?** With a confirmed order and 2,000 USDC
 available, buying the entire 0.75 WETH at auction time cost 1,305.171413 USDC, **50.829415 less**
 than buying the right and taking delivery later. The right kept 1,301.411328 USDC available for
@@ -294,6 +301,16 @@ its ordinary plan for that inventory. Timestamp both prices before revealing eit
 at a Dutch price that the buyer can actually take would support this pairing. Execution by both
 funded parties would establish a sale. The local signers in this repository represent neither
 party's market demand.
+
+## Would ordinary traders use the live RangeCall pool?
+
+At the same depth and fee, four signed spot orders paid the same token amounts in the live hook
+and plain v4 pools. The hook used an extra 8,656 gas on three orders and 185,929 gas on a 10 WETH
+order that crossed the cap. If the option actually induced the LP to add one WETH of opening
+inventory, the ordinary alternative would have had less depth. In that case the 0.75 WETH spot
+buyer saved **0.213732 USDC after gas** at 1 gwei. A 0.066365 WETH order still cost more through
+the hook. Public router selection and incremental liquidity remain open market questions.
+[Twelve spot executions and both liquidity controls](../research/rangecall-fork/routing/README.md).
 
 ## Could the LP just keep more quote?
 
