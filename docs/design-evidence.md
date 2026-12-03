@@ -8,6 +8,21 @@ distinctiveness, 20% to impact, 15% to functionality and 10% to the pitch. The c
 The comparisons below are our interpretation of those criteria. Atrium's directory identifies prize recipients
 and describes their projects. Individual judges' scores and reasons are unavailable.
 
+**We would enter RangeCall.** The Safe's purchase shows the LP's range serving swaps after the sale. On this ETH fork the writer
+retained the same 0.288071 USDC of swap fees as an ordinary LP, while giving up 19.777109 USDC of
+marked value. FloorRange also delivers real inventory, but neither of its two tested pools
+supported both the LP's downside target and the fully funded underwriter's costs.
+
+| Official criterion and weight | Team assessment and evidence |
+| --- | --- |
+| Original Idea · 30% | OpSwap already sold collateralized American options. RangeCall sells a right over a specific sell range that keeps trading. BackStop already insured LPs against loss. FloorRange's distinction is delivering actual inventory against prefunded quote. |
+| Unique Execution · 25% | In RangeCall the holder exercises against what remains after intervening swaps. Previously sold inventory generates a cash claim, and a cap-crossing swap funds the final claim. FloorRange measures the LP's delivered base, pays the escrowed floor and accounts for earned fees on exit. [RangeCall receipt and fee reconciliation](../research/rangecall-fork/SAFE.md) · [FloorRange signed exit](../demo/floorrange/README.md). |
+| Impact · 20% | Getting exactly 0.75 WETH saved an existing holder 22.030079 USDC before gas on the matched pool. The writer bore a measurable cost. Independent paired bids are outstanding. FloorRange's underwriter could not break even at a fee share the modeled LP would accept in both windows. [Buyer entry choices](../research/rangecall-fork/SAFE-ENTRY.md) · [Underwriting economics](../research/floorrange-share/README.md). |
+| Functionality · 15% | Both hooks settle against the official PoolManager in both token orders. One USDC atom of slippage beyond the Safe's signed limit reverts both legs and preserves the right. [Tests, bytecode and reproduction](../README.md) · [Successful and reverted transactions](../research/rangecall-fork/SAFE.md#if-the-top-up-exceeds-the-signed-maximum). |
+| Presentation Pitch · 10% | The live demo shows how a Safe can obtain 0.75 WETH when its range holds only 0.683635. Press Enter to authorize the Safe batch and mine the local transaction, then compare buyer and writer balances. A fresh clone through verification took 125.7 seconds on the measured Mac. [Presenter guide](finalist-demo.md) · [Timing and prerequisites](../README.md#finalist-demo). |
+
+### Closest prize recipients
+
 | Prior Uniswap Prize recipient | What the prior project did | What a reviewer can check here |
 | --- | --- | --- |
 | [OpSwap, UHI6](https://github.com/AtriumAcademy/UHI-Hook-Data/blob/9c2faeb267778f07de8430ea0ca98b29134df630/hook_directory.md#L20639-L20658) | Sells fully collateralized American options. Its v4 hook prices an option and mints ERC-20 option tokens as the buyer swaps cash. | RangeCall auctions a right over a particular deposited range. The same LP position continues trading and earning fees after the sale. Swaps determine how much base can still be delivered. |
@@ -307,14 +322,6 @@ bid timestamp with knowledge of the price path. The result shows a feasible auct
 path. It leaves the real participants' advance willingness to pay unmeasured.
 [Both transaction orders, signed scale test and thresholds](../research/rangecall-sizing/JOINT-PREMIUM.md).
 
-| Official criterion | How the team weighs the evidence |
-| --- | --- |
-| Originality · 30% | RangeCall has the stronger claim to an unusual right over a working sell range. FloorRange has the closer insurance precedent. Its distinct claim is physical delivery from a working LP position against fully reserved quote at an auctioned fee share. |
-| Implementation distinctiveness · 25% | Both use real v4 positions and preserve swap amounts. FloorRange integrates the exact inventory removed, prior fee accrual and escrow settlement in one LP action. RangeCall additionally demonstrates an atomic cap latch and guarded physical purchase. |
-| Impact · 20% | FloorRange addresses a measurable LP loss and shows who absorbs it. Both products still need evidence of a willing counterparty. The ETH replay makes the dependence of RangeCall's value on holder behavior especially clear. |
-| Functionality · 15% | Both have mined local transactions, exact withdrawal controls, conservation checks, tests for both token orders, official swap quote comparisons and deployable production bytecode. |
-| Pitch · 10% | FloorRange can demonstrate the LP's downside, its counterparty and the baseline in one side-by-side exit. RangeCall must also explain residual inventory, the cash claim and a right that can expire unused. |
-
 **When would each participant actually choose this?**
 
 - A FloorRange LP that needs quote on a drawdown can pay with a fraction of *earned* fees, keep the
@@ -332,7 +339,7 @@ path. It leaves the real participants' advance willingness to pay unmeasured.
   None of the 39 position changes used a width accepted by RangeCall. Those withdrawals show why
   flexibility can matter, but do not price the commitment of an eligible seller.
   [Pool events, eligibility and transaction links](../research/rangecall-lp-exits/README.md).
-  A buyer can reserve the right with a small upfront payment and fund the
+- A RangeCall buyer can reserve the right with a small upfront payment and fund the
   strike later. The inventory shrinks as the price rises. A buyer who needs guaranteed physical quantity
   by a fixed date has an incomplete hedge. The minimum-fill guard prevents an unwanted fill but cannot
   create inventory. On the two ETH samples a scheduled exercise policy failed to cover the example ask
