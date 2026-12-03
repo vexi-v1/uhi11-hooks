@@ -1,0 +1,644 @@
+{
+  "tool": {
+    "headCommit": "327616bb89b7297fa04c02ee583597c31ad88ba8",
+    "workingTreeDiffSha256": "75b460282975d04919d1a0d7213cd02b875eb805a020b11187135ed3986d4495"
+  },
+  "flag": "--max-close-net-quote-raw",
+  "definition": "maximum spot QUOTE input minus the guaranteed minimum cash claim, for an exact BASE cashPlusSpot Safe batch",
+  "cases": {
+    "2026-09-23": {
+      "case": "2026-09-23",
+      "date": "2026-09-23",
+      "lotPercent": null,
+      "headCommit": "327616bb89b7297fa04c02ee583597c31ad88ba8",
+      "publishedCapture": {
+        "path": "research/v4-september/budget-cap/receipts.json.gz",
+        "sha256": "8dcde24bcc3fefa91b047b4dd2fc708b19064ea9f175ce9901ab886a303cc535",
+        "closeTransaction": "0xdc2d2a2a6792e05df7094445906d1d2a0281cb8278446a3fe9293939266872d5"
+      },
+      "preSignatureBlock": {
+        "number": 26043638,
+        "hash": "0x7c968295f3b424a6d7d2477f51724cba357014b717daac130e3449b3660d2316"
+      },
+      "command": [
+        "--rpc",
+        "<read-only Anvil bridge>",
+        "--chain-id",
+        "31337",
+        "--block",
+        "0x7c968295f3b424a6d7d2477f51724cba357014b717daac130e3449b3660d2316",
+        "--hook",
+        "0xB1D412C5fd050e5Aec0169Bb317F59dd95DC2040",
+        "--lens",
+        "0x275c106ebd35eb5f6d2a46396d4c2f7455eccc4b",
+        "--holder",
+        "0xcff5b2935fc3840eaeb89012536c4973ab1b64b0",
+        "--series",
+        "1",
+        "--base-raw",
+        "750000000000000000",
+        "--quoter",
+        "0x99bd42B2B22e531f283b7F8a86dFf631EB16A9D1",
+        "--spot-pool-id",
+        "0x4f88f7c99022eace4740c6898f59ce6a2e798a1e64ce54589720b7153eb224a7",
+        "--spot-spacing",
+        "10",
+        "--spot-fee",
+        "500",
+        "--spot-venues",
+        "v3-and-v4",
+        "--safe-route",
+        "cashPlusSpot",
+        "--scoped-spot-approval"
+      ],
+      "remainingAllDayBudgetRaw": 1997075064,
+      "gasReserveEstimate": {
+        "rule": "sum exact rationals, then round up once to USDC atoms",
+        "legs": {
+          "bid": {
+            "transaction": "0x601fef4f54eec4f1bc13457c9e1e3f29e9b340774c745f00f0a3d2af6c0c4b3a",
+            "gasUsed": 324261,
+            "ethereumBlock": 26037056,
+            "baseFeeWei": 63046671,
+            "medianTipWei": 159827,
+            "quoteAtoms": "32162931254557695459549972167615160567026937628352240072745013657731072/570581161378691893245761598221439559730954283391381409527568022025",
+            "usdc": "0.056368722684",
+            "paidOnChain31337Wei": 324261000000000
+          },
+          "late": {
+            "transaction": "0xdc2d2a2a6792e05df7094445906d1d2a0281cb8278446a3fe9293939266872d5",
+            "gasUsed": 259079,
+            "ethereumBlock": 26043606,
+            "baseFeeWei": 51375134,
+            "medianTipWei": 7852788,
+            "quoteAtoms": "6020019425986141184587335510026388081514633199944181924841309683580928/146197160145140110745943948765923293416827530753001160114322614121",
+            "usdc": "0.041177403309",
+            "paidOnChain31337Wei": 259079000000000
+          }
+        },
+        "exactQuoteAtoms": "8137038886961162097346498666860153931001313097926222292379178325105007936707106081591322138675015539660610247977040077608004916621606912/83417345425880652259606185349101566352055414722305803628108458896897211247997078190693202629104126348605096912283780893543304015025",
+        "exactUSDC": "0.097546125994",
+        "reserveRaw": 97547,
+        "paidOnChain31337Wei": 583340000000000
+      },
+      "budgetLimitRaw": 1996977517,
+      "budgetSlackRaw": 52948045,
+      "checks": {
+        "unchangedWithoutFlagVersusHead": [
+          "json",
+          "human"
+        ],
+        "maximumSpotInputRaw": 2013725813,
+        "minimumClaimRaw": 69696341,
+        "maximumNetDebitRaw": 1944029472,
+        "safeNonce": "2",
+        "safeTransactionHash": "0x0621129a231a1ee188909def72d13a1cb0794287a5dedee9fcd39889fa4a0982",
+        "equalToMaximum": {
+          "status": "prepared",
+          "limitRaw": "1944029472",
+          "maximumNetDebitRaw": "1944029472",
+          "maximumSpotInputRaw": "2013725813",
+          "minimumClaimRaw": "69696341",
+          "shortfallRaw": "0",
+          "hasTransaction": true,
+          "byteIdenticalToNoFlag": true
+        },
+        "oneAtomBelow": {
+          "status": "unavailable",
+          "limitRaw": "1944029471",
+          "maximumNetDebitRaw": "1944029472",
+          "maximumSpotInputRaw": "2013725813",
+          "minimumClaimRaw": "69696341",
+          "shortfallRaw": "1",
+          "reason": "Maximum net closing debit is 1944029472 raw QUOTE, exceeding the 1944029471 limit by 1 raw QUOTE.",
+          "hasTransaction": false,
+          "human": [
+            "Unsigned Safe batch  unavailable  |  cashPlusSpot",
+            "Chain 31337  |  block 26043638  0x7c968295f3b424a6d7d2477f51724cba357014b717daac130e3449b3660d2316  |  timestamp 1790294322",
+            "Holder 0xcff5b2935fc3840eaeb89012536c4973ab1b64b0",
+            "Maximum net closing debit 1944029472 raw QUOTE (spot cap 2013725813 less guaranteed cash 69696341). Your limit is 1944029471 raw QUOTE.",
+            "Maximum net closing debit is 1944029472 raw QUOTE, exceeding the 1944029471 limit by 1 raw QUOTE."
+          ]
+        },
+        "budgetMinusGasReserve": {
+          "status": "prepared",
+          "limitRaw": "1996977517",
+          "maximumNetDebitRaw": "1944029472",
+          "maximumSpotInputRaw": "2013725813",
+          "minimumClaimRaw": "69696341",
+          "shortfallRaw": "0",
+          "hasTransaction": true,
+          "byteIdenticalToNoFlag": true
+        },
+        "uint256Max": {
+          "status": "prepared",
+          "limitRaw": "115792089237316195423570985008687907853269984665640564039457584007913129639935",
+          "maximumNetDebitRaw": "1944029472",
+          "maximumSpotInputRaw": "2013725813",
+          "minimumClaimRaw": "69696341",
+          "shortfallRaw": "0",
+          "hasTransaction": true,
+          "byteIdenticalToNoFlag": true
+        },
+        "netCredit": {
+          "baseRaw": "1000000000000000",
+          "status": "prepared",
+          "limitRaw": "0",
+          "maximumNetDebitRaw": "-67011466",
+          "maximumSpotInputRaw": "2684875",
+          "minimumClaimRaw": "69696341",
+          "shortfallRaw": "0",
+          "hasTransaction": true,
+          "byteIdenticalToNoFlag": true
+        }
+      },
+      "signedAfterChecks": {
+        "note": "This run's replay then signed the unlimited plan, as the published replay did. Fresh keys change gas slightly.",
+        "closeTransaction": "0x09271f4380d5e61066ba9119d6342518c583459b5d33920f100d7231087e579f",
+        "netQuoteDebitRaw": 1944029472,
+        "ownerPaidWei": {
+          "bid": 324261000000000,
+          "close": 259079000000000
+        },
+        "sameRuleReserveRaw": 97547,
+        "sameRuleExactUSDC": "0.097546125994"
+      }
+    },
+    "2026-09-27-24pct": {
+      "case": "2026-09-27-24pct",
+      "date": "2026-09-27",
+      "lotPercent": 24,
+      "headCommit": "327616bb89b7297fa04c02ee583597c31ad88ba8",
+      "publishedCapture": {
+        "path": "research/v4-september/budget-cap/smaller/receipts.json.gz",
+        "sha256": "3c1ef268cf720ebc25038d820cc5402f13fbb1b0b221cb084babab0250d96ef8",
+        "closeTransaction": "0xbd7f4790d10d168b4d316661e7e07c95ce66464049dd5db5f4645b22293d1ffb"
+      },
+      "preSignatureBlock": {
+        "number": 26072249,
+        "hash": "0xa0d52b71f3b5ca830471f459e04c20e491aea67c8b28b2198e53a3c89b7f8ff2"
+      },
+      "command": [
+        "--rpc",
+        "<read-only Anvil bridge>",
+        "--chain-id",
+        "31337",
+        "--block",
+        "0xa0d52b71f3b5ca830471f459e04c20e491aea67c8b28b2198e53a3c89b7f8ff2",
+        "--hook",
+        "0x217fBAe0c38565574a19d613F91c41155e462040",
+        "--lens",
+        "0x916e60ffd497931f6727458825ef21b6a99c2bfe",
+        "--holder",
+        "0x3bd6e3c599664535cf70cfab60fb54e85791b730",
+        "--series",
+        "1",
+        "--base-raw",
+        "750000000000000000",
+        "--quoter",
+        "0x99bd42B2B22e531f283b7F8a86dFf631EB16A9D1",
+        "--spot-pool-id",
+        "0x4f88f7c99022eace4740c6898f59ce6a2e798a1e64ce54589720b7153eb224a7",
+        "--spot-spacing",
+        "10",
+        "--spot-fee",
+        "500",
+        "--spot-venues",
+        "v3-and-v4",
+        "--safe-route",
+        "cashPlusSpot",
+        "--scoped-spot-approval"
+      ],
+      "remainingAllDayBudgetRaw": 1999313289,
+      "gasReserveEstimate": {
+        "rule": "sum exact rationals, then round up once to USDC atoms",
+        "legs": {
+          "bid": {
+            "transaction": "0xe5f18567b762c59ca739f18bd1d8d448913827e4ec8c7445502724243ef0286f",
+            "gasUsed": 323981,
+            "ethereumBlock": 26065663,
+            "baseFeeWei": 51795054,
+            "medianTipWei": 704946,
+            "quoteAtoms": "106767239109946391578784851888812756090651004010777374189934346240000000/2323874124638075928336654226971089368400654458918530242307108144961",
+            "usdc": "0.045943641257",
+            "paidOnChain31337Wei": 323981000000000
+          },
+          "late": {
+            "transaction": "0xbd7f4790d10d168b4d316661e7e07c95ce66464049dd5db5f4645b22293d1ffb",
+            "gasUsed": 259053,
+            "ethereumBlock": 26072217,
+            "baseFeeWei": 549307854,
+            "medianTipWei": 1428176902,
+            "quoteAtoms": "200974499225501980439622797597622924619522472434264795673344556094455808/145997739583076800092117266940382717419619857058488891732738687649",
+            "usdc": "1.376558978238",
+            "paidOnChain31337Wei": 259053000000000
+          }
+        },
+        "exactQuoteAtoms": "482627214033817129136308660952218573739270337169259160026982801617973644890063537734635219989374454470580999601745994886670243881432383488/339280369272760367258316951489271393809288804683439346579489197604182042026738329099301064366480840392258160948864528414041992286689",
+        "exactUSDC": "1.422502619495",
+        "reserveRaw": 1422503,
+        "paidOnChain31337Wei": 583034000000000
+      },
+      "budgetLimitRaw": 1997890786,
+      "budgetSlackRaw": -1420050,
+      "checks": {
+        "unchangedWithoutFlagVersusHead": [
+          "json",
+          "human"
+        ],
+        "maximumSpotInputRaw": 2015673997,
+        "minimumClaimRaw": 16363161,
+        "maximumNetDebitRaw": 1999310836,
+        "safeNonce": "2",
+        "safeTransactionHash": "0xe24fa3a3c516d7093da8b4b1a94ec7cec9e381a19e71633abef4627c3948a5b3",
+        "equalToMaximum": {
+          "status": "prepared",
+          "limitRaw": "1999310836",
+          "maximumNetDebitRaw": "1999310836",
+          "maximumSpotInputRaw": "2015673997",
+          "minimumClaimRaw": "16363161",
+          "shortfallRaw": "0",
+          "hasTransaction": true,
+          "byteIdenticalToNoFlag": true
+        },
+        "oneAtomBelow": {
+          "status": "unavailable",
+          "limitRaw": "1999310835",
+          "maximumNetDebitRaw": "1999310836",
+          "maximumSpotInputRaw": "2015673997",
+          "minimumClaimRaw": "16363161",
+          "shortfallRaw": "1",
+          "reason": "Maximum net closing debit is 1999310836 raw QUOTE, exceeding the 1999310835 limit by 1 raw QUOTE.",
+          "hasTransaction": false,
+          "human": [
+            "Unsigned Safe batch  unavailable  |  cashPlusSpot",
+            "Chain 31337  |  block 26072249  0xa0d52b71f3b5ca830471f459e04c20e491aea67c8b28b2198e53a3c89b7f8ff2  |  timestamp 1790639922",
+            "Holder 0x3bd6e3c599664535cf70cfab60fb54e85791b730",
+            "Maximum net closing debit 1999310836 raw QUOTE (spot cap 2015673997 less guaranteed cash 16363161). Your limit is 1999310835 raw QUOTE.",
+            "Maximum net closing debit is 1999310836 raw QUOTE, exceeding the 1999310835 limit by 1 raw QUOTE."
+          ]
+        },
+        "budgetMinusGasReserve": {
+          "status": "unavailable",
+          "limitRaw": "1997890786",
+          "maximumNetDebitRaw": "1999310836",
+          "maximumSpotInputRaw": "2015673997",
+          "minimumClaimRaw": "16363161",
+          "shortfallRaw": "1420050",
+          "reason": "Maximum net closing debit is 1999310836 raw QUOTE, exceeding the 1997890786 limit by 1420050 raw QUOTE.",
+          "hasTransaction": false,
+          "human": [
+            "Unsigned Safe batch  unavailable  |  cashPlusSpot",
+            "Chain 31337  |  block 26072249  0xa0d52b71f3b5ca830471f459e04c20e491aea67c8b28b2198e53a3c89b7f8ff2  |  timestamp 1790639922",
+            "Holder 0x3bd6e3c599664535cf70cfab60fb54e85791b730",
+            "Maximum net closing debit 1999310836 raw QUOTE (spot cap 2015673997 less guaranteed cash 16363161). Your limit is 1997890786 raw QUOTE.",
+            "Maximum net closing debit is 1999310836 raw QUOTE, exceeding the 1997890786 limit by 1420050 raw QUOTE."
+          ]
+        },
+        "uint256Max": {
+          "status": "prepared",
+          "limitRaw": "115792089237316195423570985008687907853269984665640564039457584007913129639935",
+          "maximumNetDebitRaw": "1999310836",
+          "maximumSpotInputRaw": "2015673997",
+          "minimumClaimRaw": "16363161",
+          "shortfallRaw": "0",
+          "hasTransaction": true,
+          "byteIdenticalToNoFlag": true
+        },
+        "netCredit": {
+          "baseRaw": "1000000000000000",
+          "status": "prepared",
+          "limitRaw": "0",
+          "maximumNetDebitRaw": "-13675696",
+          "maximumSpotInputRaw": "2687465",
+          "minimumClaimRaw": "16363161",
+          "shortfallRaw": "0",
+          "hasTransaction": true,
+          "byteIdenticalToNoFlag": true
+        }
+      },
+      "signedAfterChecks": {
+        "note": "This run's replay then signed the unlimited plan, as the published replay did. Fresh keys change gas slightly.",
+        "closeTransaction": "0x2a359d4968da114baca178b55e793ab189131e534af3779157ce08b22cb1431e",
+        "netQuoteDebitRaw": 1999310836,
+        "ownerPaidWei": {
+          "bid": 323981000000000,
+          "close": 259065000000000
+        },
+        "sameRuleReserveRaw": 1422567,
+        "sameRuleExactUSDC": "1.422566385241"
+      }
+    },
+    "2026-09-27-27pct": {
+      "case": "2026-09-27-27pct",
+      "date": "2026-09-27",
+      "lotPercent": 27,
+      "headCommit": "327616bb89b7297fa04c02ee583597c31ad88ba8",
+      "publishedCapture": {
+        "path": "research/v4-september/budget-cap/smaller/with-fees.json.gz",
+        "sha256": "1b9a6ff44609b7c522f944806a218580ca8dbc5bc09002ce9c983d0066bf5eec",
+        "closeTransaction": "0x1a3bd585e5f624e69fb06652d58478f70692adec4d977c3b5dd439ebcfe97f23"
+      },
+      "preSignatureBlock": {
+        "number": 26072249,
+        "hash": "0xb9fade75b9fa2a1b0dee152c16634671046462331fe2bf5d33f1069ca6333f4c"
+      },
+      "command": [
+        "--rpc",
+        "<read-only Anvil bridge>",
+        "--chain-id",
+        "31337",
+        "--block",
+        "0xb9fade75b9fa2a1b0dee152c16634671046462331fe2bf5d33f1069ca6333f4c",
+        "--hook",
+        "0x2687B235cE2ac4433c2215A7B2A0c3a142c02040",
+        "--lens",
+        "0x275bec18a204317d23252b727497bae4874ed354",
+        "--holder",
+        "0xa98e7970c0982551f4cc2325aed853e158773108",
+        "--series",
+        "1",
+        "--base-raw",
+        "750000000000000000",
+        "--quoter",
+        "0x99bd42B2B22e531f283b7F8a86dFf631EB16A9D1",
+        "--spot-pool-id",
+        "0x4f88f7c99022eace4740c6898f59ce6a2e798a1e64ce54589720b7153eb224a7",
+        "--spot-spacing",
+        "10",
+        "--spot-fee",
+        "500",
+        "--spot-venues",
+        "v3-and-v4",
+        "--safe-route",
+        "cashPlusSpot",
+        "--scoped-spot-approval"
+      ],
+      "remainingAllDayBudgetRaw": 1999227450,
+      "gasReserveEstimate": {
+        "rule": "sum exact rationals, then round up once to USDC atoms",
+        "legs": {
+          "bid": {
+            "transaction": "0x11db32e0f7b050922dc9ba808cd2adc978d8755510fec3043dfb0bb2a47a3007",
+            "gasUsed": 323981,
+            "ethereumBlock": 26065663,
+            "baseFeeWei": 51795054,
+            "medianTipWei": 704946,
+            "quoteAtoms": "106767239109946391578784851888812756090651004010777374189934346240000000/2323874124638075928336654226971089368400654458918530242307108144961",
+            "usdc": "0.045943641257",
+            "paidOnChain31337Wei": 323981000000000
+          },
+          "late": {
+            "transaction": "0x1a3bd585e5f624e69fb06652d58478f70692adec4d977c3b5dd439ebcfe97f23",
+            "gasUsed": 259065,
+            "ethereumBlock": 26072217,
+            "baseFeeWei": 549307854,
+            "medianTipWei": 1428176902,
+            "quoteAtoms": "200983808880247171669854740379876639014242604104885136597974188388515840/145997739583076800092117266940382717419619857058488891732738687649",
+            "usdc": "1.376622743984",
+            "paidOnChain31337Wei": 259065000000000
+          }
+        },
+        "exactQuoteAtoms": "482648848499588793116270430934535865657658472529670311130695416571897116983612221187996650379614705886785133019079025131958303168124682240/339280369272760367258316951489271393809288804683439346579489197604182042026738329099301064366480840392258160948864528414041992286689",
+        "exactUSDC": "1.422566385241",
+        "reserveRaw": 1422567,
+        "paidOnChain31337Wei": 583046000000000
+      },
+      "budgetLimitRaw": 1997804883,
+      "budgetSlackRaw": 539442,
+      "checks": {
+        "unchangedWithoutFlagVersusHead": [
+          "json",
+          "human"
+        ],
+        "maximumSpotInputRaw": 2015673997,
+        "minimumClaimRaw": 18408556,
+        "maximumNetDebitRaw": 1997265441,
+        "safeNonce": "2",
+        "safeTransactionHash": "0x3c19d1604e1b28314b196a7ccf68b80752147d36d8a8cc6365b2312fa38c1b12",
+        "equalToMaximum": {
+          "status": "prepared",
+          "limitRaw": "1997265441",
+          "maximumNetDebitRaw": "1997265441",
+          "maximumSpotInputRaw": "2015673997",
+          "minimumClaimRaw": "18408556",
+          "shortfallRaw": "0",
+          "hasTransaction": true,
+          "byteIdenticalToNoFlag": true
+        },
+        "oneAtomBelow": {
+          "status": "unavailable",
+          "limitRaw": "1997265440",
+          "maximumNetDebitRaw": "1997265441",
+          "maximumSpotInputRaw": "2015673997",
+          "minimumClaimRaw": "18408556",
+          "shortfallRaw": "1",
+          "reason": "Maximum net closing debit is 1997265441 raw QUOTE, exceeding the 1997265440 limit by 1 raw QUOTE.",
+          "hasTransaction": false,
+          "human": [
+            "Unsigned Safe batch  unavailable  |  cashPlusSpot",
+            "Chain 31337  |  block 26072249  0xb9fade75b9fa2a1b0dee152c16634671046462331fe2bf5d33f1069ca6333f4c  |  timestamp 1790639922",
+            "Holder 0xa98e7970c0982551f4cc2325aed853e158773108",
+            "Maximum net closing debit 1997265441 raw QUOTE (spot cap 2015673997 less guaranteed cash 18408556). Your limit is 1997265440 raw QUOTE.",
+            "Maximum net closing debit is 1997265441 raw QUOTE, exceeding the 1997265440 limit by 1 raw QUOTE."
+          ]
+        },
+        "budgetMinusGasReserve": {
+          "status": "prepared",
+          "limitRaw": "1997804883",
+          "maximumNetDebitRaw": "1997265441",
+          "maximumSpotInputRaw": "2015673997",
+          "minimumClaimRaw": "18408556",
+          "shortfallRaw": "0",
+          "hasTransaction": true,
+          "byteIdenticalToNoFlag": true
+        },
+        "uint256Max": {
+          "status": "prepared",
+          "limitRaw": "115792089237316195423570985008687907853269984665640564039457584007913129639935",
+          "maximumNetDebitRaw": "1997265441",
+          "maximumSpotInputRaw": "2015673997",
+          "minimumClaimRaw": "18408556",
+          "shortfallRaw": "0",
+          "hasTransaction": true,
+          "byteIdenticalToNoFlag": true
+        },
+        "netCredit": {
+          "baseRaw": "1000000000000000",
+          "status": "prepared",
+          "limitRaw": "0",
+          "maximumNetDebitRaw": "-15721091",
+          "maximumSpotInputRaw": "2687465",
+          "minimumClaimRaw": "18408556",
+          "shortfallRaw": "0",
+          "hasTransaction": true,
+          "byteIdenticalToNoFlag": true
+        }
+      },
+      "signedAfterChecks": {
+        "note": "This run's replay then signed the unlimited plan, as the published replay did. Fresh keys change gas slightly.",
+        "closeTransaction": "0xcf10cea5ef7f5da05e31f1ca8f6ee569f7f186acacfc03bfa1b6ac6572cc953e",
+        "netQuoteDebitRaw": 1997265441,
+        "ownerPaidWei": {
+          "bid": 323981000000000,
+          "close": 259053000000000
+        },
+        "sameRuleReserveRaw": 1422503,
+        "sameRuleExactUSDC": "1.422502619495"
+      }
+    },
+    "currency0": {
+      "case": "currency0",
+      "headCommit": "327616bb89b7297fa04c02ee583597c31ad88ba8",
+      "sourceBlock": 26423850,
+      "phase": "Live",
+      "baseIsCurrency0": true,
+      "preSignatureBlock": {
+        "number": 26423877,
+        "hash": "0x8cf977f3bd4733e1cedfac1d6c1898f0747cb637ce8dc185193e03d4058ca33f"
+      },
+      "command": [
+        "--rpc",
+        "<read-only Anvil bridge>",
+        "--chain-id",
+        "31337",
+        "--block",
+        "0x8cf977f3bd4733e1cedfac1d6c1898f0747cb637ce8dc185193e03d4058ca33f",
+        "--holder",
+        "0x0f7696519a3d97db1b5007a84b5e9ce69c90b2e4",
+        "--hook",
+        "0x55Aced14dcFc123774A8564bc2cCb867C5932040",
+        "--lens",
+        "0xe2f50e2bb6cf71faa0eba3e35b5b819e65e91339",
+        "--series",
+        "1",
+        "--base-raw",
+        "800000000000000000000",
+        "--quoter",
+        "0x99bd42B2B22e531f283b7F8a86dFf631EB16A9D1",
+        "--spot-spacing",
+        "10",
+        "--spot-fee",
+        "500",
+        "--safe-route",
+        "cashPlusSpot"
+      ],
+      "checks": {
+        "unchangedWithoutFlagVersusHead": [
+          "json",
+          "human"
+        ],
+        "maximumSpotInputRaw": 833973681864822400713,
+        "minimumClaimRaw": 4853393356173407050,
+        "maximumNetDebitRaw": 829120288508648993663,
+        "safeNonce": "2",
+        "safeTransactionHash": "0x7e5958c73ce6140b1b1314280780caaddfabdf2326b04931bebc6c1779c5a5a9",
+        "equalToMaximum": {
+          "status": "prepared",
+          "limitRaw": "829120288508648993663",
+          "maximumNetDebitRaw": "829120288508648993663",
+          "maximumSpotInputRaw": "833973681864822400713",
+          "minimumClaimRaw": "4853393356173407050",
+          "shortfallRaw": "0",
+          "hasTransaction": true,
+          "byteIdenticalToNoFlag": true
+        },
+        "oneAtomBelow": {
+          "status": "unavailable",
+          "limitRaw": "829120288508648993662",
+          "maximumNetDebitRaw": "829120288508648993663",
+          "maximumSpotInputRaw": "833973681864822400713",
+          "minimumClaimRaw": "4853393356173407050",
+          "shortfallRaw": "1",
+          "reason": "Maximum net closing debit is 829120288508648993663 raw QUOTE, exceeding the 829120288508648993662 limit by 1 raw QUOTE.",
+          "hasTransaction": false,
+          "human": [
+            "Unsigned Safe batch  unavailable  |  cashPlusSpot",
+            "Chain 31337  |  block 26423877  0x8cf977f3bd4733e1cedfac1d6c1898f0747cb637ce8dc185193e03d4058ca33f  |  timestamp 1800005423",
+            "Holder 0x0f7696519a3d97db1b5007a84b5e9ce69c90b2e4",
+            "Maximum net closing debit 829120288508648993663 raw QUOTE (spot cap 833973681864822400713 less guaranteed cash 4853393356173407050). Your limit is 829120288508648993662 raw QUOTE.",
+            "Maximum net closing debit is 829120288508648993663 raw QUOTE, exceeding the 829120288508648993662 limit by 1 raw QUOTE."
+          ]
+        },
+        "uint256Max": {
+          "status": "prepared",
+          "limitRaw": "115792089237316195423570985008687907853269984665640564039457584007913129639935",
+          "maximumNetDebitRaw": "829120288508648993663",
+          "maximumSpotInputRaw": "833973681864822400713",
+          "minimumClaimRaw": "4853393356173407050",
+          "shortfallRaw": "0",
+          "hasTransaction": true,
+          "byteIdenticalToNoFlag": true
+        },
+        "netCredit": {
+          "baseRaw": "1000000000000000",
+          "status": "prepared",
+          "limitRaw": "0",
+          "maximumNetDebitRaw": "-4852352435711246499",
+          "maximumSpotInputRaw": "1040920462160551",
+          "minimumClaimRaw": "4853393356173407050",
+          "shortfallRaw": "0",
+          "hasTransaction": true,
+          "byteIdenticalToNoFlag": true
+        }
+      },
+      "signedAfterChecks": {
+        "netQuoteDebitRaw": 829120288508648993663,
+        "gasUsed": 493008
+      }
+    }
+  },
+  "invalidModes": {
+    "noSafeRoute": {
+      "limitRaw": "0",
+      "exitCode": 2,
+      "error": "compare.py: error: --max-close-net-quote-raw requires an exact BASE cashPlusSpot Safe purchase at close"
+    },
+    "physical": {
+      "limitRaw": "0",
+      "exitCode": 2,
+      "error": "compare.py: error: --max-close-net-quote-raw requires an exact BASE cashPlusSpot Safe purchase at close"
+    },
+    "partialPlusSpot": {
+      "limitRaw": "0",
+      "exitCode": 2,
+      "error": "compare.py: error: --max-close-net-quote-raw requires an exact BASE cashPlusSpot Safe purchase at close"
+    },
+    "quoteBudget": {
+      "limitRaw": "0",
+      "exitCode": 2,
+      "error": "compare.py: error: --max-close-net-quote-raw requires an exact BASE cashPlusSpot Safe purchase at close"
+    },
+    "decimalQuoteBudget": {
+      "limitRaw": "0",
+      "exitCode": 2,
+      "error": "compare.py: error: --max-close-net-quote-raw requires an exact BASE cashPlusSpot Safe purchase at close"
+    },
+    "beforeBid": {
+      "limitRaw": "0",
+      "exitCode": 2,
+      "error": "compare.py: error: --max-close-net-quote-raw requires an exact BASE cashPlusSpot Safe purchase at close"
+    },
+    "liquidateCashOnly": {
+      "limitRaw": "0",
+      "exitCode": 2,
+      "error": "compare.py: error: --max-close-net-quote-raw requires an exact BASE cashPlusSpot Safe purchase at close"
+    },
+    "negative": {
+      "limitRaw": "-1",
+      "exitCode": 2,
+      "error": "compare.py: error: --max-close-net-quote-raw must be a nonnegative uint256 in QUOTE atoms"
+    },
+    "twoTo256": {
+      "limitRaw": "115792089237316195423570985008687907853269984665640564039457584007913129639936",
+      "exitCode": 2,
+      "error": "compare.py: error: --max-close-net-quote-raw must be a nonnegative uint256 in QUOTE atoms"
+    },
+    "notAnInteger": {
+      "limitRaw": "1.5",
+      "exitCode": 2,
+      "error": "compare.py: error: argument --max-close-net-quote-raw: invalid int value: '1.5'"
+    }
+  },
+  "seconds": 57
+}

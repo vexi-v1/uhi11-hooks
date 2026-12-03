@@ -872,11 +872,18 @@ def main():
                         help="prepare one unsigned standard Safe transaction from this comparison")
     parser.add_argument("--scoped-spot-approval", action="store_true",
                         help="replace insufficient ordinary grants for one funded cap claim and exact BASE purchase")
+    parser.add_argument("--max-close-net-quote-raw", type=int,
+                        help="maximum net QUOTE debit in atoms for an exact BASE cashPlusSpot Safe batch")
     parser.add_argument("--deadline-seconds", type=int, default=120,
                         help="router deadline in seconds from the pinned block (default 120)")
     parser.add_argument("--human", action="store_true", help="print a wallet summary instead of JSON")
     options = parser.parse_args()
     fixed_budget = options.quote_budget_raw is not None or options.quote_budget is not None
+    if options.max_close_net_quote_raw is not None:
+        if options.safe_route != "cashPlusSpot" or fixed_budget or options.before_bid or options.liquidate:
+            parser.error("--max-close-net-quote-raw requires an exact BASE cashPlusSpot Safe purchase at close")
+        if not 0 <= options.max_close_net_quote_raw < 2**256:
+            parser.error("--max-close-net-quote-raw must be a nonnegative uint256 in QUOTE atoms")
     if options.scoped_spot_approval and (options.safe_route != "cashPlusSpot" or fixed_budget):
         parser.error("--scoped-spot-approval requires --safe-route cashPlusSpot and an exact BASE target")
     if options.spot_venues == "v3-and-v4" and options.liquidate:
@@ -909,7 +916,8 @@ def main():
             from safe_prepare import prepare
             minimum_supplied = options.min_base_raw is not None or options.min_base is not None
             result["safeBatch"] = prepare(rpc, result, options.safe_route, options.deadline_seconds,
-                                          minimum_supplied=minimum_supplied, scoped_spot_approval=options.scoped_spot_approval)
+                                          minimum_supplied=minimum_supplied, scoped_spot_approval=options.scoped_spot_approval,
+                                          max_close_net_quote_raw=options.max_close_net_quote_raw)
         canonical = rpc("eth_getBlockByNumber", hex(result["block"]["number"]), False)
         if not canonical or canonical["hash"] != result["block"]["hash"]:
             raise ValueError("Observation block changed during comparison")

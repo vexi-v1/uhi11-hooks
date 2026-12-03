@@ -155,7 +155,8 @@ def scoped_spot_calls(quote, auth):
     return before, after
 
 
-def prepare(rpc, decision, route_name, ttl_seconds=120, *, minimum_supplied=None, scoped_spot_approval=False):
+def prepare(rpc, decision, route_name, ttl_seconds=120, *, minimum_supplied=None, scoped_spot_approval=False,
+            max_close_net_quote_raw=None):
     liquidate = decision.get("mode") == "liquidate"
     budgeted = decision.get("mode") == "quoteBudget"
     entry = decision.get("mode") == "beforeBid"
@@ -169,6 +170,11 @@ def prepare(rpc, decision, route_name, ttl_seconds=120, *, minimum_supplied=None
         allowed = ("cashOnly", "exerciseAndSell")
     if route_name not in allowed:
         raise ValueError("Expected one of these Safe routes: " + ", ".join(allowed))
+    if max_close_net_quote_raw is not None:
+        if route_name != "cashPlusSpot" or budgeted or entry or liquidate:
+            raise ValueError("A net QUOTE limit requires an exact BASE cashPlusSpot Safe purchase at close")
+        if not isinstance(max_close_net_quote_raw, int) or not 0 <= max_close_net_quote_raw < 2**256:
+            raise ValueError("The maximum closing net QUOTE debit must be a nonnegative uint256")
     if not 0 < ttl_seconds <= 2**48 - 1:
         raise ValueError("The deadline offset must be a positive uint48 in seconds")
     block = decision["block"]
@@ -364,6 +370,24 @@ def prepare(rpc, decision, route_name, ttl_seconds=120, *, minimum_supplied=None
             shortfall = route["spotBaseRaw"] if partial else decision["requestedBaseRaw"]
             base_from_hook = decision["requestedBaseRaw"] - shortfall
             maximum = route["spotInputRaw"]
+            if max_close_net_quote_raw is not None:
+                if funded_claim:
+                    if receipt[0] != 4 or receipt[9] != claim or receipt[10] != 0:
+                        return unavailable("The unpaid funded cap receipt does not match the cash leg.")
+                    guarded = calldata("claim(uint256)", decision["series"])
+                else:
+                    guarded = calldata("exerciseWithMinBase(uint256,uint128,uint128,uint256,uint256,bytes)",
+                                       decision["series"], 0, 0, claim, 0, "0x")
+                if first_data != guarded:
+                    return unavailable("The cash leg does not guarantee the stated minimum claim.")
+                net = maximum - claim
+                excess = max(0, net - max_close_net_quote_raw)
+                out["closeQuoteLimit"] = dict(limitRaw=str(max_close_net_quote_raw), maximumNetDebitRaw=str(net),
+                                             maximumSpotInputRaw=str(maximum), minimumClaimRaw=str(claim),
+                                             shortfallRaw=str(excess))
+                if excess:
+                    return unavailable(f"Maximum net closing debit is {net} raw QUOTE, exceeding the "
+                                       f"{max_close_net_quote_raw} limit by {excess} raw QUOTE.")
         if not entry:
             due = max(0, strike - claim)
             allowance = decision.get("holderHookAllowanceRaw")
@@ -438,6 +462,11 @@ def present_safe(plan):
     print(f"{heading}  {plan['status']}  |  {plan['route']}")
     print(f"Chain {plan['chainId']}  |  block {block['number']}  {block['hash']}  |  timestamp {block['timestamp']}")
     print(f"Holder {plan['safe']}")
+    if "closeQuoteLimit" in plan:
+        check = plan["closeQuoteLimit"]
+        print(f"Maximum net closing debit {check['maximumNetDebitRaw']} raw QUOTE "
+              f"(spot cap {check['maximumSpotInputRaw']} less guaranteed cash {check['minimumClaimRaw']}). "
+              f"Your limit is {check['limitRaw']} raw QUOTE.")
     if plan["status"] != "prepared":
         print(plan["reason"])
         return
