@@ -213,6 +213,8 @@ executing exactly those bytes used 569,831 gas. Submitting the same two calls se
 648,791 gas and left the second fill dependent on its own inclusion. A hand-built atomic
 transaction had identical signed bytes and gas. [Unsigned wallet plans and actual Safe fills](../research/rangecall-fork/SAFE-PREPARED.md).
 
+For the filmed path, the answer also changes with the buyer’s independent upfront spending limit. At 10 USDC its signed two-step spot route cost 22.079578 USDC more than buying the right, before gas. At 500 USDC the same ordinary strategy was 6.604500 cheaper. The first advantage of one USDC atom occurred at 385.119174 USDC, using the closing price known in hindsight. [Signed budget comparisons and exact boundary](../research/rangecall-fork/entry-budget/README.md)
+
 **Would the Safe have bought the right in the first place?** With a confirmed order and 2,000 USDC
 available, buying the entire 0.75 WETH at auction time cost 1,305.171413 USDC, **50.829415 less**
 than buying the right and taking delivery later. The right kept 1,301.411328 USDC available for
