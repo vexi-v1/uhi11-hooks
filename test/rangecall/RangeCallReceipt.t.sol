@@ -71,6 +71,36 @@ abstract contract RangeCallReceiptTest is RangeCallSoldFixture {
         }
     }
 
+    /// A large v4 fee distribution exercises the upper bits of the packed pots in both token orders.
+    function test_I24_I25_largeBaseFeesRemainPayableAcrossBothRedemptions() public {
+        _toInside(450);
+        uint256 donation = uint128(type(int128).max);
+        MockERC20 token = MockERC20(Currency.unwrap(base));
+        token.mint(address(this), donation);
+        token.approve(address(donateRouter), donation);
+        donateRouter.donate(key, b0 ? donation : 0, b0 ? 0 : donation, "");
+
+        (uint256 basePot,) = _removeShadow(lo, hi, liq, SHADOW);
+        assertGt(basePot, type(uint120).max, "upper base bits exercised");
+        _exerciseAs(holder, 0);
+        assertEq(hook.receipt(id).lpBase, basePot, "shadow equals immutable pot");
+        assertEq(hook.harnessSeries(id).unpaidBase, basePot, "initial per-series base ledger");
+
+        uint256 outstanding = basePot;
+        address[2] memory writers = [lpA, lpB];
+        uint128[2] memory shares = [liqA, liqB];
+        for (uint256 i; i < writers.length; ++i) {
+            uint256 beforeBalance = token.balanceOf(writers[i]);
+            vm.prank(writers[i]);
+            hook.redeem(id);
+            uint256 received = token.balanceOf(writers[i]) - beforeBalance;
+            assertEq(received, FullMath.mulDiv(basePot, shares[i], liq), "proportional payment");
+            outstanding -= received;
+            assertEq(hook.harnessSeries(id).unpaidBase, outstanding, "balance after actual transfer");
+            assertEq(hook.receipt(id).lpBase, basePot, "redeeming preserves closure pot");
+        }
+    }
+
     /// R1 (I18): knock-out; the shadow is removed right after the crossing swap.
     function test_I18_shadow_knockOut() public {
         _swapToDocTick(750);

@@ -6,7 +6,7 @@ The range keeps serving swaps and earning fees until the holder exercises, a swa
 (knock-out, latched inside that swap), or the right expires and lapses. Specification: `SPEC.md`
 (revision 2); build notes and deviations: `PROGRESS.md`.
 
-Run: `FOUNDRY_PROFILE=rangecall forge test` (291 tests in 39 suites, all passing, including the exercise lens; add
+Run: `FOUNDRY_PROFILE=rangecall forge test` (300 tests in 40 suites, all passing, including the exercise lens; add
 `-vv` for the table, the gas logs and the U9 measurement). Not audited. No real funds.
 
 Independent check (2026-11-18, forge 1.3.5, v4-core `59d3ecf5`, v4-periphery `c6e4754d`, forge-std
@@ -47,7 +47,7 @@ The local [exercise lens tests](../../test/rangecall/RangeCallExerciseLens.t.sol
 bytes as the holder and check the token balance changes for cash-only, one-wei, partial and full
 purchases in both token orders. They also check a stale quote, expiry, knock-out and callback
 encoding, the original five-argument calldata, a stale base minimum, and settlement at the exact
-minimum. The separate lens has 3,941 bytes of runtime code. The hook uses 24,416 bytes.
+minimum. The separate lens has 3,941 bytes of runtime code. The hook uses 24,495 bytes.
 
 ## What the prototype proves
 
@@ -108,7 +108,7 @@ orders (base = `currency0` and base = `currency1`).
 - **Receipts and records are exact.** Against a shadow position with the same ticks and liquidity removed
   at the same state, `lpBase == shadowBase - baseBought` and `lpQuote == shadowQuote - claimFunded +
   strikePaid` for every outcome; the curator record equals the sums of the receipts (I18).
-- **The production contract fits.** `RangeCallHook` is 24,416 bytes of runtime code (160 below EIP-170) and
+- **The production contract fits.** `RangeCallHook` is 24,495 bytes of runtime code (81 below EIP-170) and
   is deployed with a real CREATE2 at a mined 0x2040 address in a test that runs a short life on it.
 
 ## What it does not prove
@@ -135,7 +135,7 @@ orders (base = `currency0` and base = `currency1`).
   a real sale is covered by the scenario, decimals, wide, expiry, exercise and V2 tests.
 - **Not tested:** `PaymentMismatch` (needs a fee-on-transfer token, out of scope), `UnexpectedDelta` in
   `withdraw`, and the defensive sign checks on removal amounts.
-- **The size margin is small.** The production runtime is 160 bytes under EIP-170; any addition to the
+- **The size margin is small.** The production runtime is 81 bytes under EIP-170; any addition to the
   hook will need the size measures of deviation 4 or a split.
 - **Routing cost.** A trader crossing a cap still pays for closing the position. See the paired measurements under Gas.
 - The [signed Anvil demo](../../demo/rangecall/README.md) mines a CREATE2 address and exercises the deployed hook through a wallet. Routing by a public interface and live network deployment remain unverified.
@@ -208,6 +208,40 @@ range's larger cap.
 
 ## Gas
 
+### Settlement gas with the packed base ledger
+
+Each series initializes the fixed LP base pot and the remaining unpaid base balance at its only closure.
+Both values fit in a single word. The signed contract comparison used the same Foundry build settings and
+pool state as `b046f0f`. The current [buyer demo and receipts](../../demo/rangecall/README.md) reproduce
+the 100 BASE physical and cash-only exercises, spot alternative, bid and two LP withdrawals. The saved
+quote amounts, wallet deltas and full-width closure receipts agree before and after the change.
+
+| Anvil transaction, BASE is currency0 | Separate base slots | Packed base slots | Change |
+| --- | ---: | ---: | ---: |
+| Bid | 275,390 | 275,390 | 0 |
+| Guarded exercise buying 100 BASE | 493,530 | 471,408 | −22,122 |
+| Cash-only exercise from the same state | 373,074 | 350,952 | −22,122 |
+| Final redemption by the sole writer | 108,749 | 111,799 | +3,050 |
+| Ordinary swap toward the cap, ending inside the range | 182,857 | 182,857 | 0 |
+| Ordinary reverse swap inside the range | 142,969 | 142,969 | 0 |
+| Cap crossing, with quote fees only | 361,520 | 359,271 | −2,249 |
+| Cap crossing, with fees in both tokens | 448,938 | 426,789 | −22,149 |
+
+The cap transactions start at the demo's pre-exercise state with `sqrtPriceX96 = floor(1.02 × 2^96)`.
+Both buy BASE up to `floor(1.06 × 2^96)`, crossing the +690 upper tick. The two-fee case first sells
+BASE down to `floor(1.015 × 2^96)`; the reverse trade leaves the LP with earned BASE fees even after its
+principal is fully sold. The isolated measurements use the same signers, official v4 router, pool fee,
+liquidity and input budget as the demo. The signed final redemption costs more because the word still
+contains the immutable receipt amount after the unpaid balance falls to zero.
+
+At 3,000 QUOTE per native token, the buyer's lifecycle break-even against the same exact-output spot trade
+moves from 0.440497 to 0.456506 gwei. At 1 gwei, spot remains cheaper by 0.992482 QUOTE on this path.
+The runtime grows by 79 bytes. The new large-fee test distributes assets through the real v4 donation
+router and compares both LP redemptions to an independent position and wallet transfers. It exercises
+balances above `2^120` in both token orders. The I24 stateful ghost ledger continues to run independently.
+
+### Earlier build measurements
+
 On December 3, the same isolated exact-input swap away from the strike and cap with one pending and one sold
 series consumed **163,899** gas with base as currency0 and **157,150** with base as currency1. At commit
 `50c3967` the same fixture and call consumed **167,270** and **160,545**, respectively. These are router
@@ -221,10 +255,9 @@ Sharing the PoolManager unlock path and the currency-order conversion reduced th
 the exercise calls in the gas fixture cost 56 or 75 more gas and the latch cost 16 or 35 more gas. Redeeming
 cost 64 more gas. The exact-input swap measured above was unchanged in both orders.
 
-A trader whose swap reaches the cap pays to close the LP position. If that position has earned fees in
-both assets, its two fee amounts now share one storage slot. Each comes from a single signed 128-bit
-component of the PoolManager fee delta. Public receipts still return full-width integers. The other
-closure amounts, including the accumulated strike payments, retain their original widths.
+A trader whose swap reaches the cap pays to close the LP position. The preceding optimization at
+`b046f0f` packed the two accrued fee amounts into one storage slot. Each comes from a single signed 128-bit
+component of the PoolManager fee delta. Public receipts still return full-width integers. Public amounts and the accumulated strike payments retain their original widths.
 
 | Isolated router call | Before (base0 / base1) | After (base0 / base1) | Gas saved per call |
 | --- | ---: | ---: | ---: |
@@ -261,7 +294,7 @@ Logged by the tests (`-vv`); measured inside the test, indicative only.
 | crossing swap, cold, without / with the latch (`test_I22_tooLittleGasForTheLatch_revertsAsAWhole`) | 220,296 / 462,700 | 226,888 / 469,754 |
 
 Contract size (`FOUNDRY_PROFILE=rangecall forge build --sizes --skip "test/**"`): `RangeCallHook` runtime
-24,416 B, initcode 26,105 B, runtime margin 160 B.
+24,495 B, initcode 26,184 B, runtime margin 81 B.
 
 ## Tests by invariant
 
@@ -323,7 +356,7 @@ Full text with reasons in `PROGRESS.md` ("Deviations"). In short:
 7. `redeem` zeroes the shares instead of setting `premiumClaimed`.
 8. The exercise's unlock payload has its own encoding (internal only).
 9. `forge build --sizes` without `--skip "test/**"` exits non-zero because the test-only harness is above
-   EIP-170; the production hook is 247 B under it and is deployed with a real CREATE2 in a test.
+   EIP-170; the production hook is 81 B under it and is deployed with a real CREATE2 in a test.
 10. A series without a watch entry makes the entry lookup panic (`0x01`) instead of falling back to the
     other entry; unreachable while the invariants hold.
 11. The V1 handler shapes its inputs (lead, auction length, deposit size, warp and swap steps) so that

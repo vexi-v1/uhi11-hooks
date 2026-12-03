@@ -256,11 +256,11 @@ struct Series {
     uint256 claimFunded;    // paid to the holder at exercise, or set aside at knock-out
     uint256 baseBought;     // base the holder bought at K1
     uint256 strikePaid;     // quote the holder paid for baseBought
-    uint256 lpBase;         // LP pot at closure, base, fees included
+    uint128 lpBase;         // immutable LP base pot at closure, fees included
+    uint128 unpaidBase;     // unredeemed base in this series, packed with lpBase
     uint256 lpQuote;        // LP pot at closure, quote, fees included, premium excluded
     uint128 feeBase;        // fees inside lpBase, one component of v4 feesAccrued
     uint128 feeQuote;       // fees inside lpQuote, packed with feeBase
-    uint256 unpaidBase;     // base claims the hook still holds for this series
     uint256 unpaidQuote;    // quote claims the hook still holds for this series
     uint160 closeSqrtPriceX96; // pool price at closure
     uint40  closedAt;
@@ -291,6 +291,16 @@ After closure the only values that change are `claimPaid`, `unpaidBase`, `unpaid
 only when that series receives claims (`bid`, its closure) and decrease only by a payout to one of that
 series' LPs or to its holder. A step that acts on one series (a payout, a closure, one latch of the two
 that a swap may trigger) never reads or writes the `unpaid` fields of another series.
+
+The v4 PoolManager adds the removal principal and accrued fees as a checked, signed 128-bit delta per currency.
+The hook rejects a negative removal delta. In either token order, a successful removal therefore returns at
+most `type(int128).max` total base. A void or lapsed close and a cap crossing allocate that total to LPs.
+Exercise allocates the same total minus the base it delivers directly to the holder. An empty close allocates
+zero. Each series closes once, with zero unpaid base beforehand, so both base fields start at the same amount.
+Only LP redemption debits unpaid base. It subtracts the actual payout with checked arithmetic and the remainder
+fits its original 128 bits. The fixed pot and the remaining unpaid balance share one storage word. The public
+receipt still exposes the fixed pot as a `uint256`. The quote ledger also receives the premium and may receive
+strike payments, and retains its 256-bit width.
 
 ### 3.3 The watch slot (the only storage `afterSwap` reads on an ordinary swap)
 

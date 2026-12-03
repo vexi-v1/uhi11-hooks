@@ -29,14 +29,14 @@ The spot purchase moves the pool price as it fills the order. The pretrade midpr
 | Buyer gas measured from receipts | RangeCall | Spot |
 | --- | ---: | ---: |
 | Prior bid | 275,390 | 0 |
-| Buy 100 BASE | 493,530 | 138,093 |
-| Total with existing allowances | 768,920 | 138,093 |
+| Buy 100 BASE | 471,408 | 138,093 |
+| Total with existing allowances | 746,798 | 138,093 |
 | One first-use QUOTE approval | 46,487 | 46,487 |
-| Total with first-use approval | 815,407 | 184,580 |
+| Total with first-use approval | 793,285 | 184,580 |
 
 The buyer approves the hook once for both bid and exercise, or approves the official v4 test router once for spot. The fixture uses unlimited ERC-20 allowances and the measured router implementation. Each route is charged only its own approval. Pool deployments, the trader's common price move and subsequent LP withdrawals are outside the buyer's cost. Gas usage comes from local receipts. Gas price and the quote/native exchange rate below are illustrative inputs.
 
-The lifecycle difference is **630,827 additional gas**. The 0.833633 QUOTE advantage before gas covers up to **0.440497 gwei at 3,000 QUOTE per native token**, or **1,321.49 QUOTE per native token at 1 gwei**. At 1 gwei and 3,000 QUOTE per native token, **spot costs 1.058847897515784262 QUOTE less** including gas. The formula subtracts `630,827 × gas price in native tokens per gas × QUOTE per native token` from the pre-gas difference. Additional chain-specific data charges and funding costs are outside this calculation.
+The lifecycle difference is **608,705 additional gas**. The 0.833633 QUOTE advantage before gas covers up to **0.456506 gwei at 3,000 QUOTE per native token**, or **1,369.52 QUOTE per native token at 1 gwei**. At 1 gwei and 3,000 QUOTE per native token, **spot costs 0.992481897515784262 QUOTE less** including gas. The formula subtracts `608,705 × gas price in native tokens per gas × QUOTE per native token` from the pre-gas difference. Additional chain-specific data charges and funding costs are outside this calculation.
 
 ### If the customer already owns the right
 
@@ -44,8 +44,8 @@ The holder can exercise for cash alone and then buy 100 BASE on spot. The runner
 
 | Existing holder's route | Net QUOTE paid from the decision point | Gas |
 | --- | ---: | ---: |
-| Exercise for 100 BASE, net of cash claim | 97.166638633220006748 | 493,530 |
-| Exercise cash only, then buy 100 BASE on spot | 99.257960590660966169 | 373,074 + 138,093 = 511,167 |
+| Exercise for 100 BASE, net of cash claim | 97.166638633220006748 | 471,408 |
+| Exercise cash only, then buy 100 BASE on spot | 99.257960590660966169 | 350,952 + 138,093 = 489,045 |
 | Advantage for physical exercise | **2.091321957440959421** | **17,637 less** |
 
 This comparison treats the earlier premium and bid gas as sunk on both paths. Buying spot at opening would carry BASE exposure for the intervening period. A path that leaves too little inventory for the 100 BASE minimum would revert the guarded exercise.
@@ -68,4 +68,4 @@ The exercise settles the original range in one transaction and makes the writer'
 
 At the closing pool price, the writer finishes **0.762279 QUOTE below the plain LP** before gas. The writer comparison uses the price at withdrawal. The buyer's spot comparison includes the fee and price impact of actually buying 100 BASE.
 
-The [example receipt](example-receipt.json) contains both signed local transaction inputs, the full receipts and the common parent block hash. The guarded exercise mined in block **32** with status **1** and hash `0x2bd3a057df6a11b5c4ca716ce94f6b2a044a31aff8a713c49f8cd7e3c41c021d`. The spot transaction on the alternative branch mined with hash `0xd028aab7daf25c3273a17c6dae5b2903615cc5839e21c39488101484192e74d3`. Fresh Anvil instances generate their own randomness for block headers. The transaction hashes, token amounts and gas usage reproduced across two independent runs.
+The [example receipt](example-receipt.json) contains both signed local transaction inputs, the full receipts and the common parent block hash. The guarded exercise mined in block **32** with status **1** and hash `0x3bec9e959520b294795bc69a0fc53c1777cca3689ec23d9f862bd08ad1cef4d2`. The spot transaction on the alternative branch mined with hash `0xd028aab7daf25c3273a17c6dae5b2903615cc5839e21c39488101484192e74d3`. Fresh Anvil instances generate their own randomness for block headers. The transaction hashes, token amounts and gas usage reproduced across two independent runs.

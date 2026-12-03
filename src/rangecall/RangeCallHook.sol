@@ -114,12 +114,13 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         uint256 claimFunded;
         uint256 baseBought;
         uint256 strikePaid;
-        uint256 lpBase;
+        // One removal funds both base amounts; only the unpaid balance falls on redemption.
+        uint128 lpBase;
+        uint128 unpaidBase;
         uint256 lpQuote;
         // Each fee is one int128 component of the removal BalanceDelta.
         uint128 feeBase;
         uint128 feeQuote;
-        uint256 unpaidBase;
         uint256 unpaidQuote;
         uint160 closeSqrtPriceX96;
         uint40 closedAt;
@@ -483,7 +484,8 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         quoteOut = FullMath.mulDiv(s.lpQuote, shares, liquidity);
         if (!lp.premiumClaimed) quoteOut += FullMath.mulDiv(s.premium, shares, liquidity);
         lp.shares = 0;
-        s.unpaidBase -= baseOut;
+        // Checked subtraction guarantees the remainder is at most the original uint128.
+        s.unpaidBase = uint128(uint256(s.unpaidBase) - baseOut);
         s.unpaidQuote -= quoteOut;
         _payOut(msg.sender, baseOut, quoteOut);
         emit Redeemed(id, msg.sender, baseOut, quoteOut);
@@ -950,11 +952,12 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         uint128 feeQuote,
         uint160 sqrtPriceX96
     ) internal {
-        s.lpBase = lpBase;
+        if (lpBase > type(uint128).max) revert UnexpectedDelta();
+        s.lpBase = uint128(lpBase);
+        s.unpaidBase = uint128(lpBase);
         s.lpQuote = lpQuote;
         s.feeBase = feeBase;
         s.feeQuote = feeQuote;
-        s.unpaidBase += lpBase;
         s.unpaidQuote += lpQuote;
         s.closeSqrtPriceX96 = sqrtPriceX96;
         s.closedAt = uint40(block.timestamp);
