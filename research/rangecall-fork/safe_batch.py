@@ -31,12 +31,12 @@ SAFE_FIELDS = [
 
 
 class SafeHolder:
-    def __init__(self, context, node, owner, read):
+    def __init__(self, context, node, owner, read, *, reference_block=26_423_850):
         self.f, self.n, self.owner, self.read = context, node, owner, read
         d = self.f.demo
         self.code = {}
         for addr, expected in EXPECTED.items():
-            code = self.n.rpc("eth_getCode", addr, hex(26_423_850))
+            code = self.n.rpc("eth_getCode", addr, hex(reference_block))
             assert code != "0x" and d.cast("keccak", code) == expected
             self.code[addr] = dict(codeBytes=(len(code) - 2) // 2, keccak=expected)
         assert self.read(ROUTER, "poolManager()")[0] == int(self.f.MANAGER, 16)
@@ -124,9 +124,8 @@ class SafeHolder:
             label, MULTI, self.f.demo.calldata("multiSend(bytes)", "0x" + payload), 1, reject=reject
         )
 
-    def approve(self, hook, cap):
+    def approve(self, hook, cap, amount=2000 * 10**6):
         d = self.f.demo
-        amount = 2000 * 10**6
         self.batch(
             "safe.approvals",
             [

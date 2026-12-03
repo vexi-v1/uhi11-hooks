@@ -30,7 +30,7 @@ def read(n, to, signature, *args):
     return f.demo.words(n.call(n.actors[0], to, signature, *args))
 
 
-def census(n):
+def census(n, outputs=OUTS):
     assert int(n.rpc("eth_chainId"), 16) == 31337
     assert read(n, QUOTER, "factory()") == [int(FACTORY, 16)]
     assert read(n, QUOTER, "WETH9()") == [int(f.WETH, 16)]
@@ -49,7 +49,7 @@ def census(n):
         slot = read(n, address, "slot0()")
         liquidity = read(n, address, "liquidity()")[0]
         quotes = {}
-        for name, q in OUTS.items():
+        for name, q in outputs.items():
             # QuoterV2 may revert for an impossible fill. Keep that in the census.
             try:
                 amount, end, crossed, gas = read(
@@ -72,7 +72,7 @@ def census(n):
             markUSDCperWETH=str(D(10) ** 12 * (D(f.demo.Q96) / slot[0]) ** 2),
         )
     winner = {}
-    for name in OUTS:
+    for name in outputs:
         candidates = [
             (r["quotes"][name]["usdc"], int(fee))
             for fee, r in tiers.items()
@@ -137,13 +137,13 @@ class VenueStudy:
         # No separate first-use approval measurement; use the already approved fully funded Safe on each path.
         pass
 
-    def router(self, name, safe, deadline):
+    def router(self, name, safe, deadline, outputs=OUTS):
         # V3_SWAP_EXACT_OUT takes its path in reverse order (WETH output to USDC input).
         fee = self.pristine["winner"][name]
         amount = self.pristine["tiers"][str(fee)]["quotes"][name]["usdc"]
         path = f.WETH.lower() + f"{fee:06x}" + f.USDC[2:].lower()
         payload = f.demo.cast(
-            "abi-encode", "x(address,uint256,uint256,bytes,bool)", safe, OUTS[name], amount, path, "true"
+            "abi-encode", "x(address,uint256,uint256,bytes,bool)", safe, outputs[name], amount, path, "true"
         )
         return f.demo.calldata("execute(bytes,bytes[],uint256)", "0x01", f"[{payload}]", deadline)
 

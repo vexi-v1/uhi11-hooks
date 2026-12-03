@@ -305,6 +305,17 @@ a **0.183204 USDC shortfall** however the parties split that bill. At historical
 and the buyer's maximum was 24.376971. The actual 24.484533 USDC premium exceeded that ceiling.
 [Opening transaction and fee assumptions](../research/rangecall-fork/v3/README.md).
 
+Increasing the LP's deposit from 1 to 10 WETH while keeping the background liquidity fixed made
+the fitted reserve viable against a buyer who deferred the entire purchase. At 1 gwei the writer
+gained 9.302001 USDC after opening costs, and buying 7.5 WETH through the right saved 2.706466
+USDC against the best tested direct spot fill at close. But a buyer who spent the same
+244.845314 USDC on spot at entry and purchased the rest later saved **11.591779 USDC more**.
+Buying the whole order at entry saved 764.231149 USDC versus the right. Even at the writer's
+minimum premium, two ordinary purchases still beat the right. The finalist therefore keeps
+the 0.75 WETH holder decision. The larger order demonstrates when liquidity and user timing
+can support the terms on this one historical path.
+[Signed transactions and the cost of first use](../research/rangecall-fork/scale/README.md).
+
 We kept the 134 bp reserve as an experiment. Excluding the date used to fit it, a 0.75 WETH
 buyer accepting all offers lost **22.958104 USDC per offer** at 134 bps versus **1.044422 USDC**
 at 20 bps. Twenty-four of the 27 rights lapsed. With the fitted Safe's 24.484533 USDC bid limit,

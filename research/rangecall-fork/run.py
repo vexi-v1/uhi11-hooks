@@ -183,7 +183,7 @@ def sqrt_even_tick(tick):
     return (demo.Q96 * 10_001 ** (tick // 2) + denominator - 1) // denominator
 
 
-def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid=None, fund_setup=None, safe_funding=2_000 * 10**6):
+def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid=None, fund_setup=None, safe_funding=2_000 * 10**6, lot_weth=1):
     admin, writer, buyer, plain_lp = n.actors
     head = n.rpc("eth_getBlockByNumber", "latest", False)
     close_block = row["closeBlock"]
@@ -226,7 +226,9 @@ def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid
 
     lo, hi = row["far"], row["near"]
     span = sqrt_even_tick(hi) - sqrt_even_tick(lo)
-    lot_liquidity = 10**18 * demo.Q96 // span
+    assert isinstance(lot_weth, int) and lot_weth >= 1
+    background_liquidity = 10 * (10**18 * demo.Q96 // span)
+    lot_liquidity = lot_weth * 10**18 * demo.Q96 // span
     opening_base = (lot_liquidity * span + demo.Q96 - 1) // demo.Q96
     request = 100 * 10**18 * opening_base // RECEIPT_BASE_WEI
     initial_quote = quote(original, request)
@@ -241,7 +243,7 @@ def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid
     def approve(label, owner, token, spender):
         n.invoke("approval." + label, owner, token, "approve(address,uint256)", spender, demo.MAX)
 
-    for label, owner, amt in [("admin", admin, 200), ("writer", writer, 2), ("plainLP", plain_lp, 2)]:
+    for label, owner, amt in [("admin", admin, 200), ("writer", writer, lot_weth + 1), ("plainLP", plain_lp, lot_weth + 1)]:
         n.mine("wrap." + label, owner, WETH, demo.calldata("deposit()"), amt * 10**18)
     if fund_setup:
         fund_setup(n, admin, approve)
@@ -282,20 +284,20 @@ def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid
     if safe_batch:
         if study:
             study.measure_spot_approval(safe, n.timestamp + 2 * 86400)
-        safe.approve(hook, n.timestamp + 2 * 86400)
+        safe.approve(hook, n.timestamp + 2 * 86400, 2_000 * 10**6 * lot_weth)
 
     def position(label, owner, k, low, high, liquidity):
         return n.invoke(label, owner, modify, demo.MODIFY, k, f"({low},{high},{liquidity},{demo.ZERO_WORD})", "0x")
 
     before = wallet(admin)
-    position("seed.hook", admin, managed, 200000, 202000, 10 * lot_liquidity)
+    position("seed.hook", admin, managed, 200000, 202000, background_liquidity)
     after = wallet(admin)
-    position("seed.plain", admin, plain, 200000, 202000, 10 * lot_liquidity)
+    position("seed.plain", admin, plain, 200000, 202000, background_liquidity)
     background = [a - b for a, b in zip(before, after)]
     demo.check(background == [a - b for a, b in zip(after, wallet(admin))], "Background deposits diverged")
     epoch = n.timestamp
     n.invoke("series.open", admin, hook, "openSeries(int24,int24,uint40,uint40,uint40,uint16,uint128)",
-             lo, hi, epoch + 3600, epoch + 7200, epoch + 86400, study.reserve_bps if study else 20, 2 * 10**18)
+             lo, hi, epoch + 3600, epoch + 7200, epoch + 86400, study.reserve_bps if study else 20, 2 * lot_weth * 10**18)
     before = wallet(writer)
     n.invoke("writer.deposit", writer, hook, "deposit(uint256,uint128,uint256)", 1, lot_liquidity, demo.MAX)
     deposited = [a - b for a, b in zip(before, wallet(writer))]
