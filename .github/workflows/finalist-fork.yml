@@ -1,0 +1,75 @@
+name: Replay the finalist Safe transaction
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/finalist-fork.yml'
+      - 'research/rangecall-fork/run.py'
+      - 'research/rangecall-fork/safe_*.py'
+      - 'tools/rangecall-holder/*.py'
+      - 'src/rangecall/**'
+      - 'foundry.toml'
+      - 'lib/v4-periphery'
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Start the rehearsal clock
+        run: echo "REHEARSAL_START=$(date +%s)" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
+        with:
+          version: v1.3.5
+          cache: false
+
+      - name: Compile the hook and sign on a disposable local Ethereum fork
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/finalist"
+          forge build --quiet
+          python3 research/rangecall-fork/run.py --safe --present \
+            --evidence "$RUNNER_TEMP/finalist/receipt.json" <<< '' | tee "$RUNNER_TEMP/finalist/rehearsal.txt"
+
+      - name: Verify both signatures, balances and the rollback offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 research/rangecall-fork/run.py --verify "$RUNNER_TEMP/finalist/receipt.json" \
+            | tee "$RUNNER_TEMP/finalist/verification.txt"
+          python3 - <<'PY'
+          import json, os, time
+          from pathlib import Path
+
+          folder = Path(os.environ['RUNNER_TEMP']) / 'finalist'
+          sample = json.loads((folder / 'receipt.json').read_text())
+          tx = sample['receipts']['safe.twin.split']
+          local_time = int(time.time()) - int(os.environ['REHEARSAL_START'])
+          assert tx['chainId'] == 31337 and tx['status'] == 1 and sample['rejection']['signed']['status'] == 0
+          report = (f"A fresh Ubuntu runner spent {local_time} seconds on checkout, toolchain installation, build, "
+                    f"a locally signed fork replay and offline verification.\n\n"
+                    f"Source commit `{os.environ['GITHUB_SHA']}`. Historical Ethereum block {sample['reference']['close']['block']:,}.\n\n"
+                    f"Focal transaction `{tx['hash']}` on private Anvil chain 31337, {tx['gasUsed']:,} gas. "
+                    "The runner supplied Enter at the decision prompt. The receipt and transcript are attached to this run.\n")
+          (folder / 'summary.md').write_text(report)
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              summary.write(report)
+          PY
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: finalist-safe-rehearsal
+          path: ${{ runner.temp }}/finalist/
+          if-no-files-found: error
+          retention-days: 30
