@@ -104,9 +104,11 @@ def exercise_demo(chain, present=False):
     mined = tool('cast', 'create2', '--init-code-hash', tool('cast', 'keccak', code), '--deployer', FACTORY, '--ends-with', '2040', '--threads', '2')
     hook = re.search(r'Address:\s*(0x[0-9a-fA-F]{40})', mined)[1]
     salt = re.search(r'Salt:\s*(0x[0-9a-fA-F]{64})', mined)[1]
-    chain.send(deployer, FACTORY, salt + code[2:])
-    if chain.rpc('eth_getCode', hook, 'latest') == '0x':
-        raise RuntimeError('Missing deployed hook')
+    deployment = chain.send(deployer, FACTORY, salt + code[2:])
+    runtime_bytes = len(bytes.fromhex(chain.rpc('eth_getCode', hook, 'latest')[2:]))
+    initcode_bytes = len(bytes.fromhex(code[2:]))
+    if not (0 < runtime_bytes <= 24_576 and initcode_bytes <= 49_152):
+        raise RuntimeError('Invalid deployed hook size')
     lens = chain.create(deployer, 'FloorRangeLens')
     check = chain.create(deployer, 'FloorRangeComparison', 'f(address,address,address,address,address,address,address)', hook, swaps, liquidity, lens, lp, plain_lp, writer)
     print(f'1. Deployed Uniswap v4 PoolManager {manager} and FloorRange {hook}', flush=True)
@@ -202,6 +204,7 @@ def exercise_demo(chain, present=False):
     print(f'   Verified {len(chain.receipts)} mined transaction receipts on this local chain.')
     return {
         'network': 'disposable Anvil', 'chainId': 31337, 'poolManager': manager, 'hook': hook,
+        'deployTx': deployment['transactionHash'], 'runtimeBytes': runtime_bytes, 'initcodeBytes': initcode_bytes,
         'tokens': {'base': {'address': base, 'decimals': 18}, 'quote': {'address': quote, 'decimals': 18}},
         'exitBlock': int(covered_receipt['blockNumber'], 16), 'exitBlockHash': covered_receipt['blockHash'],
         'walletsBeforeExitBlock': before, 'walletsAfterExitBlock': after,

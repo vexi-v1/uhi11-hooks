@@ -46,6 +46,11 @@ mechanisms that failed, and what RangeCall does and does not claim.
 Both run against the real `PoolManager`, in both token orders, with a static fee, no return-delta permission,
 no owner and no price oracle.
 
+The local CREATE2 deployments used 26,472 bytes of initcode for RangeCall and 25,271 for
+FloorRange, including their constructor arguments. Their deployed runtimes leave 81 and 1,107
+bytes of headroom under the 24,576-byte limit. Each local demo records its deployment transaction
+and both byte counts. [Runtime limit](https://eips.ethereum.org/EIPS/eip-170) · [Initcode limit](https://eips.ethereum.org/EIPS/eip-3860).
+
 The full suite has 583 tests, including three shared fixture tests and six V4Quoter integration tests.
 The latter compare exact-input and exact-output quotes to executed swaps in both directions and token
 orders. They also exercise the swap that closes a RangeCall series at its cap.

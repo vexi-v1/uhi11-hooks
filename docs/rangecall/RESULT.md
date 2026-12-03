@@ -294,7 +294,8 @@ Logged by the tests (`-vv`); measured inside the test, indicative only.
 | crossing swap, cold, without / with the latch (`test_I22_tooLittleGasForTheLatch_revertsAsAWhole`) | 220,296 / 462,700 | 226,888 / 469,754 |
 
 Contract size (`FOUNDRY_PROFILE=rangecall forge build --sizes --skip "test/**"`): `RangeCallHook` runtime
-24,495 B, initcode 26,184 B, runtime margin 81 B.
+24,495 B, compiled creation bytecode 26,184 B, runtime margin 81 B. The CREATE2 deployment
+appends nine 32-byte constructor arguments, bringing the actual initcode to 26,472 B.
 
 ## Tests by invariant
 

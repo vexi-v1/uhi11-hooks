@@ -360,9 +360,6 @@ bid timestamp with knowledge of the price path. The result shows a feasible auct
 path. It leaves the real participants' advance willingness to pay unmeasured.
 [Both transaction orders, signed scale test and thresholds](../research/rangecall-sizing/JOINT-PREMIUM.md).
 
-The prospective market check records the buyer's maximum and the writer's minimum before either
-sees the price path, along with the ordinary trade each would actually choose. [Questions and matching rule](market-questions.md).
-
 **When would each participant actually choose this?**
 
 - A FloorRange LP that needs quote on a drawdown can pay with a fraction of *earned* fees, keep the
@@ -404,7 +401,7 @@ would buy any missing WETH. Ask the LP for its minimum premium to keep the range
 its ordinary plan for that inventory. Timestamp both prices before revealing either. An overlap
 at a Dutch price that the buyer can actually take would support this pairing. Execution by both
 funded parties would establish a sale. The local signers in this repository represent neither
-party's market demand.
+party's market demand. [Prospective questions and matching rule](market-questions.md).
 
 ## Would ordinary traders use the live RangeCall pool?
 

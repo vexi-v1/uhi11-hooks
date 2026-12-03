@@ -148,7 +148,9 @@ def exercise_demo(n, present=False):
     check(n.rpc("eth_getCode", FACTORY, "latest") != "0x", "Local CREATE2 factory is missing")
     hook_deploy = n.tx(admin, salt + code[2:], FACTORY)
     runtime = n.rpc("eth_getCode", hook, "latest")
-    check(0 < (len(runtime) - 2) // 2 <= 24_576, "Invalid deployed hook")
+    runtime_bytes = len(bytes.fromhex(runtime[2:]))
+    initcode_bytes = len(bytes.fromhex(code[2:]))
+    check(0 < runtime_bytes <= 24_576 and initcode_bytes <= 49_152, "Invalid deployed hook size")
     key = f"({base},{quote},500,10,{hook})"
     twin = f"({base},{quote},500,10,{ZERO})"
     n.send(admin, manager, f"initialize({KEY},uint160)", twin, Q96)
@@ -534,6 +536,7 @@ def exercise_demo(n, present=False):
                       spotMinusRangeQuoteAt1GweiAnd3000QuotePerNative=illustrative_difference)
     return dict(chainId=31337, buyerComparison=comparison, staleFillControl=stale_control, tokenDecimals=18, baseToken=base, quoteToken=quote,
                 hook=hook, deployTx=hook_deploy["transactionHash"], poolManager=manager, quoteLens=lens,
+                runtimeBytes=runtime_bytes, initcodeBytes=initcode_bytes,
                 roles=dict(holder=holder, lp=writer, plainLP=control),
                 range=dict(lowerTick=200, upperTick=690, liquidity=liquidity, baseDeposited=deposit),
                 workingRange=working_range,
