@@ -27,3 +27,12 @@ python3 research/rangecall-fork/run.py --verify /tmp/safe-receipts.json
 ```
 
 The fork checks all five deployed runtime hashes. Three come from the [Safe 1.4.1 Ethereum manifests](https://github.com/safe-global/safe-deployments/tree/9884ff9a5d533f8676d032a6cc34100cfa80deb9/src/assets/v1.4.1). The verified [Universal Router runtime and source](https://repo.sourcify.dev/1/0x66a9893cC07D91D95644AEDD05D03f95e1dBA8Af) and [Permit2 runtime and source](https://repo.sourcify.dev/1/0x000000000022D473030F116dDEE9F6B43aC78BA3) match the published [Uniswap Ethereum deployments](https://developers.uniswap.org/docs/protocols/v4/deployments). The Safe calls the standard MultiSendCallOnly by delegatecall, with two regular calls, first to the hook and then to Universal Router. No custom wallet, swap router or settlement middleware handles the buyer decision.
+
+
+## If the top-up exceeds the signed maximum
+
+A fresh run used 121.810222 USDC as the spending limit when the ordinary twin quoted **121.810223 USDC** for the shortfall. The owner signed it from the same parent as a successful 0.75 WETH batch. The spending limit occurs twice in the transaction, in the swap and the settlement, and both were reduced by one USDC atom. Every other inner call byte matched.
+
+The mined local trace shows the hook exercise finished, the router rejected the maximum and the outer Safe reverted with `GS013`. The receipt has status zero and no logs, including no Safe success or failure event. The Safe kept its one right, 0 WETH and 1,996.239915 USDC. Its nonce stayed 2; the outer signer’s transaction nonce went from 3 to 4. The owner spent **563,887 gas** (0.000563887 ETH at 1 gwei, about 1.034318 USDC). The deployed Safe was configured with zero reimbursement gas price and zero inner gas limit. These settings matter for the outer revert behavior. [Signed success and rejection from the same parent](safe-rollback.json)
+
+`python3 research/rangecall-fork/run.py --verify research/rangecall-fork/safe-rollback.json` checks both signed envelopes, owner signatures, the successful spot payment, the one-atom change and the rejected receipt offline. A fresh `--safe` also verifies the mined local call trace and queries each wallet, pool, nonce and right before and after the rejected batch.

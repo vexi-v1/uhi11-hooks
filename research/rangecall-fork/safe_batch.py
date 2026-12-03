@@ -68,7 +68,7 @@ class SafeHolder:
     def nonce(self):
         return self.read(self.address, "nonce()")[0]
 
-    def execute(self, label, to, data, operation=0):
+    def execute(self, label, to, data, operation=0, reject=False):
         d, n = self.f.demo, self.n
         nonce = self.nonce()
         values = (to, 0, data, operation, 0, 0, 0, d.ZERO, d.ZERO, nonce)
@@ -95,6 +95,10 @@ class SafeHolder:
             "getTransactionHash(address,uint256,bytes,uint8,uint256,uint256,uint256,address,address,uint256)",
             *values,
         )
+        if reject:
+            from safe_rollback import rejected_envelope
+
+            return rejected_envelope(self, d.calldata(SAFE_TX, *values[:-1], sig), txhash, sig, nonce)
         receipt = n.invoke(label, self.owner, self.address, SAFE_TX, *values[:-1], sig)
         topic = d.cast("keccak", "ExecutionSuccess(bytes32,uint256)")
         assert any(
@@ -110,13 +114,15 @@ class SafeHolder:
         self.envelopes[label] = dict(nonce=nonce, innerHash=txhash, signature=sig)
         return receipt
 
-    def batch(self, label, calls):
+    def batch(self, label, calls, reject=False):
         # Safe MultiSend packed records are (uint8 call,address,uint256 value,uint256 length,bytes).
         payload = ""
         for to, data in calls:
             body = data[2:]
             payload += "00" + to[2:].lower() + "00" * 32 + f"{len(body) // 2:064x}" + body
-        return self.execute(label, MULTI, self.f.demo.calldata("multiSend(bytes)", "0x" + payload), 1)
+        return self.execute(
+            label, MULTI, self.f.demo.calldata("multiSend(bytes)", "0x" + payload), 1, reject=reject
+        )
 
     def approve(self, hook, cap):
         d = self.f.demo
@@ -304,7 +310,11 @@ class SafeHolder:
                 gasSaving=gas_saving,
                 savingsAt1GweiUSDC=str(Decimal(token_saving) / 10**6 + Decimal(gas_saving) * mark / 10**9),
             )
+        from safe_rollback import measure
+
+        rejection = measure(self, hook, markets["twin"], quantity, result["safe.twin.split"], initial, start)
         return dict(
+            rejection=rejection,
             chainId=31337,
             reference=anchors,
             contracts=self.code,
@@ -367,21 +377,28 @@ def verify(f, sample):
         return "0x" + body[offset + 32 : offset + 32 + size].hex()
 
     with d.fresh_node() as verifier:  # EVM's built-in ecrecover only; no fork or external calls.
-        for label, item in sample["receipts"].items():
+        items = dict(sample["receipts"])
+        signatures = dict(sample["safeSignatures"])
+        tight = "safe.twin.tightLimit"
+        if "rejection" in sample:
+            items[tight] = sample["rejection"]["signed"]
+            signatures[tight] = items[tight]["safeSignature"]
+        for label, item in items.items():
             if "rawSigned" not in item:
                 continue
             decoded = f.verify_envelope(item)
             receipt = item["receipt"]
             assert receipt["transactionHash"] == item["hash"] and receipt["blockHash"] == item["blockHash"]
-            assert receipt["status"] == "0x1" and int(receipt["gasUsed"], 16) == item["gasUsed"]
+            assert receipt["status"] == ("0x0" if label == tight else "0x1")
+            assert int(receipt["gasUsed"], 16) == item["gasUsed"]
             assert (
                 receipt["from"].lower() == decoded["signer"].lower()
                 and receipt["to"].lower() == decoded["to"].lower()
             )
-            if label not in sample["safeSignatures"]:
+            if label not in signatures:
                 continue
             assert decoded["signer"].lower() == owner and decoded["to"].lower() == safe
-            signed = sample["safeSignatures"][label]
+            signed = signatures[label]
             call_data = decoded["input"]
             assert call_data[:10] == d.cast("sig", SAFE_TX)
             body = bytes.fromhex(call_data[10:])
@@ -413,6 +430,14 @@ def verify(f, sample):
                 "eth_call", dict(to="0x" + "00" * 19 + "01", data=ecrecover_data), "latest"
             )
             assert int(recovered, 16) == int(owner, 16)
+            if label == "safe.twin.split":
+                successful_batch = data
+            if label == tight:
+                from safe_rollback import verify_rejection
+
+                assert words[3] == 1 and to.lower() == MULTI.lower()
+                verify_rejection(f, sample, data, successful_batch)
+                continue
             assert any(
                 l["address"].lower() == safe and l["topics"][:2] == [success, digest] for l in receipt["logs"]
             )
@@ -485,6 +510,9 @@ def verify(f, sample):
                 result["netUSDC"],
                 "raw USDC; owner and Safe signatures verified",
             )
+    if sample.get("kind") == "safe-spend-limit-control":
+        assert set(sample["receipts"]) == {"safe.twin.split"} and "rejection" in sample
+        return
     for venue in ("twin", "historical"):
         name = "writer.redeem." + venue
         tx = sample["receipts"][name]
