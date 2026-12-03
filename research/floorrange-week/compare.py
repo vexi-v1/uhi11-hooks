@@ -29,7 +29,7 @@ def cost(rate, units):
     return mark([0, units * (rate["base"] + rate["tip"])], rate["sqrt"])
 
 
-def term(w, side, held, dilute, delay=False):
+def term(w, side, held, dilute, delay=False, *, opening_capital=1000):
     lot = int(w["lot"])
     root = (w["close"] if held else w["exit"])["sqrt"]
     ordinary_exit = w["close"] if held is True else w["exit"]
@@ -44,7 +44,7 @@ def term(w, side, held, dilute, delay=False):
     settlement = cost(gas_rate, units)
     approval = cost(w["approvalGas"], METER["approval"]["gas_used"]) if w["approvalGas"] else D(0)
     flat = D(w["escrow"]) / U * (release["timestamp"] - w["funding"]["timestamp"]) * D(".05") / (365 * 86400)
-    spare = 1000 - mark(w["openPaid"], w["openSqrt"])
+    spare = opening_capital - mark(w["openPaid"], w["openSqrt"])
     assert 0 <= spare < D(".000002")
 
     def fee(growth):
@@ -78,7 +78,7 @@ def term(w, side, held, dilute, delay=False):
         share=w["share"],
         exercise=triggered,
         plain=plain,
-        cash=CASH * 1000 + (1 - CASH) * plain,
+        cash=CASH * opening_capital + (1 - CASH) * plain,
         portfolio=portfolio,
         gas=costs,
         gasParts=[fund, settlement, approval],
