@@ -26,16 +26,17 @@ RESELL = "right.sell"
 EXERCISE = "exerciseWithMinBase(uint256,uint128,uint128,uint256,uint256,bytes)"
 
 
-def sell_calls(key, amount, minimum, deadline):
+def sell_calls(key, amount, minimum, deadline, *, base=f.WETH, quote=f.USDC):
     def encode(types, *values):
         return d.cast("abi-encode", "x(" + types + ")", *values)
 
-    swap = encode(f"({d.KEY},bool,uint128,uint128,bytes)", f"({key},false,{amount},{minimum},0x)")
-    settle = encode("address,uint256,bool", f.WETH, amount, "false")
-    take = encode("address,uint256", f.USDC, minimum)
+    direction = str(int(base, 16) < int(quote, 16)).lower()
+    swap = encode(f"({d.KEY},bool,uint128,uint128,bytes)", f"({key},{direction},{amount},{minimum},0x)")
+    settle = encode("address,uint256,bool", base, amount, "false")
+    take = encode("address,uint256", quote, minimum)
     plan = encode("bytes,bytes[]", "0x060b0f", f"[{swap},{settle},{take}]")
     return [
-        (f.WETH, d.calldata("transfer(address,uint256)", ROUTER, amount)),
+        (base, d.calldata("transfer(address,uint256)", ROUTER, amount)),
         (ROUTER, d.calldata("execute(bytes,bytes[],uint256)", "0x10", f"[{plan}]", deadline)),
     ]
 

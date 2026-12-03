@@ -191,6 +191,12 @@ choosing each day's order outcome to favor the right left the 20 bp buyer at lea
 behind waiting per offer, before gas. This test used the fixed late decision and five quoted
 venues. [Signed cancellations and the 27-date comparison](../research/rangecall-fork/order/README.md).
 
+The holder CLI can now prepare both cancellation choices at one block. An existing funded Safe
+earned **16.352557 USDC more after gas** by exercising and selling than with the directly signed
+cash-only exercise. The ordinary pool paid exactly the quoted 1,251.444900 USDC for the delivered
+WETH. A sale minimum one atom above the fill reverted the exercise too. This three-call route
+requires enough QUOTE to pay the hook before selling the BASE. [Both currency orders, pre-existing balances and signed limits](../research/rangecall-fork/order/PLANNED.md).
+
 A buyer may care more about its largest procurement overruns than average savings. We priced a
 known 0.75 WETH order at five venues at the bid block each day and used that cost as its budget.
 In the second fortnight the original right lowered the average of the buyer's three worst overruns

@@ -10,7 +10,7 @@ from safe_batch import PERMIT2, ROUTER, SafeHolder
 from safe_prepared import CLI, fork, read_endpoint
 
 
-def measure(n):
+def setup(n):
     d = fork.demo
     admin, writer, owner, trader = n.actors
 
@@ -69,6 +69,14 @@ def measure(n):
     for label, pool in [("plain", plain), ("hook", managed)]:
         n.invoke("move." + label, trader, swaps, d.SWAP, pool,
                  f"(false,{-1000000 * d.UNIT},{d.Q96 * 102 // 100})", "(false,false)", "0x")
+
+    return safe, hook, lens, plain, base, quote
+
+
+def measure(n):
+    d = fork.demo
+    safe, hook, lens, plain, base, quote = setup(n)
+    read = safe.read
 
     def wallet():
         return [read(token, "balanceOf(address)", safe.address)[0] for token in (base, quote)]

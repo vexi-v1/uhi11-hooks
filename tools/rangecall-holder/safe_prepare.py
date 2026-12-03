@@ -1,4 +1,4 @@
-"""Prepare an unsigned, exact-output, two-call batch for a standard Ethereum Safe 1.4.1."""
+"""Prepare an unsigned holder transaction for a standard Ethereum Safe 1.4.1."""
 import json
 import re
 
@@ -23,9 +23,21 @@ RUNTIMES = {
 HASH_TX = "getTransactionHash(address,uint256,bytes,uint8,uint256,uint256,uint256,address,address,uint256)"
 
 
+def abi(types, *args):
+    return cast("abi-encode", "x(" + types + ")", *args)
+
+
+def sale_call(pool_key, zero_for_one, base, quote, quantity, minimum, deadline):
+    params = abi(f"({KEY},bool,uint128,uint128,bytes)",
+                 f"({pool_key},{str(zero_for_one).lower()},{quantity},{minimum},0x)")
+    # The preceding exact transfer funds SETTLE on the router. TAKE_ALL pays the Safe.
+    settle = abi("address,uint256,bool", base, quantity, "false")
+    take = abi("address,uint256", quote, minimum)
+    plan = abi("bytes,bytes[]", "0x060b0f", f"[{params},{settle},{take}]")
+    return calldata("execute(bytes,bytes[],uint256)", "0x10", f"[{plan}]", deadline)
+
+
 def router_call(pool_key, zero_for_one, base, quote, quantity, maximum, deadline):
-    def abi(types, *args):
-        return cast("abi-encode", "x(" + types + ")", *args)
 
     params = abi(f"({KEY},bool,uint128,uint128,bytes)",
                  f"({pool_key},{str(zero_for_one).lower()},{quantity},{maximum},0x)")
@@ -53,11 +65,11 @@ def simulate(rpc, holder, data, pin):
     except RuntimeError as exc:
         raw = getattr(exc, "data", None)
         if raw == "0x" + f"{1:064x}" + "00" * 32:
-            return dict(status="succeeded", scope="Both inner calls in Safe context at the pinned block. Owner signatures, guards, relayer and future inclusion are outside this simulation.")
+            return dict(status="succeeded", scope="All inner calls in Safe context at the pinned block. Owner signatures, guards, relayer and future inclusion are outside this simulation.")
         if isinstance(raw, str) and re.fullmatch(r"0x(?:[0-9a-fA-F]{2}){64,}", raw):
             result = bytes.fromhex(raw[2:])
             if int.from_bytes(result[:32], "big") == 0 and int.from_bytes(result[32:64], "big") == len(result) - 64:
-                return dict(status="reverted", reason="The two-call Safe delegatecall reverted at the pinned block.")
+                return dict(status="reverted", reason="The Safe delegatecall reverted at the pinned block.")
     return dict(status="unknown", reason="The RPC did not return the expected Safe simulation envelope.")
 
 
@@ -80,8 +92,10 @@ def authorizations(read, holder, quote, hook_allowance, hook_due, maximum, expir
 
 
 def prepare(rpc, decision, route_name, ttl_seconds=120):
-    if route_name not in ("partialPlusSpot", "cashPlusSpot"):
-        raise ValueError("Choose partialPlusSpot or cashPlusSpot")
+    liquidate = decision.get("mode") == "liquidate"
+    allowed = ("cashOnly", "exerciseAndSell") if liquidate else ("partialPlusSpot", "cashPlusSpot")
+    if route_name not in allowed:
+        raise ValueError("Expected one of these Safe routes: " + ", ".join(allowed))
     if not 0 < ttl_seconds <= 2**48 - 1:
         raise ValueError("The deadline offset must be a positive uint48 in seconds")
     block = decision["block"]
@@ -109,12 +123,14 @@ def prepare(rpc, decision, route_name, ttl_seconds=120):
 
     if decision["chainId"] not in (1, 31337) or decision["poolManager"] != MANAGER or decision["spot"]["quoter"] != QUOTER:
         return unavailable("Requires the supported Ethereum deployments on Ethereum or a chain-31337 fork.")
-    if decision["phase"] != "Live" or decision["holderRight"] != 1:
-        return unavailable("The Safe must own one right in a live series.")
+    funded_claim = route_name == "cashOnly" and decision["phase"] == "KnockedOut"
+    if (decision["phase"] != "Live" and not funded_claim) or decision["holderRight"] != 1:
+        return unavailable("The Safe must own a right exercisable by the selected route.")
     route = decision.get(route_name, {})
-    if route.get("status") != "conditional":
-        return unavailable(route.get("reason", "This two-leg route was unavailable in the pinned comparison."))
-    if route["spotInputRaw"] >= 2**128:
+    expected = "simulated" if route_name == "cashOnly" else "conditional"
+    if route.get("status") != expected:
+        return unavailable(route.get("reason", "This route was unavailable in the pinned comparison."))
+    if not liquidate and route["spotInputRaw"] >= 2**128:
         return unavailable("The ordinary spot quote exceeds the router's uint128 input limit.")
     for addr, expected in [(holder, PROXY_HASH), *RUNTIMES.items()]:
         code = rpc("eth_getCode", addr, pin)
@@ -134,29 +150,65 @@ def prepare(rpc, decision, route_name, ttl_seconds=120):
     expiry = receipt[4]
     out.update(singleton=SAFE, threshold=threshold, safeNonce=str(nonce), seriesExpiry=expiry,
                ordinaryPool=decision["spot"], router=ROUTER, permit2=PERMIT2, multiSendCallOnly=MULTISEND)
-    partial = route_name == "partialPlusSpot"
-    first = route["exerciseTransaction" if partial else "cashTransaction"]
-    strike = route["grossStrikeRaw"] if partial else 0
-    claim = route["cashClaimRaw"]
-    shortfall = route["spotBaseRaw"] if partial else decision["requestedBaseRaw"]
-    base_from_hook = decision["requestedBaseRaw"] - shortfall
-    maximum = route["spotInputRaw"]
-    auth, reason = authorizations(read, holder, quote, decision["holderHookAllowanceRaw"],
-                                  max(0, strike - claim), maximum, expiry, deadline, now)
-    out["authorizations"] = auth
-    if reason:
-        return unavailable(reason)
-    out["lastValidTimestamp"] = min(deadline, auth["permit2Expiry"], expiry - 1)
     out["holderQuoteBalanceRaw"] = str(decision["holderQuoteBalanceRaw"])
-    spot_data = router_call(decision["spot"]["poolKey"], decision["spot"]["zeroForOne"], base, quote,
-                            shortfall, maximum, deadline)
-    calls = [
-        dict(to=hook, value="0", operation=0, data=first["data"], action="guarded exercise",
-             baseRecipient=holder, minimumBaseRaw=str(base_from_hook), minimumClaimRaw=str(claim),
-             maximumGrossStrikeRaw=str(strike)),
-        dict(to=ROUTER, value="0", operation=0, data=spot_data, action="ordinary v4 exact output",
-             baseRecipient=holder, quotePayer=holder, exactBaseRaw=str(shortfall), maximumQuoteRaw=str(maximum)),
-    ]
+    if liquidate:
+        first = route["cashTransaction" if route_name == "cashOnly" else "exerciseTransaction"]
+        quantity = route.get("exerciseBaseRaw", 0)
+        strike = route["grossStrikeRaw"]
+        claim = route["cashClaimRaw"]
+        due = max(0, strike - claim)
+        allowance = decision.get("holderHookAllowanceRaw")
+        out["authorizations"] = dict(hookDueRaw=str(due), hookAllowanceRaw=None if allowance is None else str(allowance),
+                                     newApprovals=[], basePrefundedToRouterRaw=str(quantity))
+        if due and (allowance is None or due > min(allowance, decision["holderQuoteBalanceRaw"])):
+            return unavailable("The Safe cannot fund the hook payment before receiving the sale proceeds.")
+        if funded_claim:
+            out["lastValidTimestamp"] = None
+        elif route_name == "cashOnly":
+            out["lastValidTimestamp"] = expiry - 1
+        else:
+            out["lastValidTimestamp"] = min(expiry - 1, deadline)
+        if out["lastValidTimestamp"] is not None and out["lastValidTimestamp"] <= now:
+            return unavailable("No later admissible timestamp remains for this route.")
+        calls = [dict(to=hook, value="0", operation=0, data=first["data"],
+                      action="funded cap claim" if funded_claim else "guarded exercise", baseRecipient=holder,
+                      minimumBaseRaw=str(quantity), minimumClaimRaw=str(claim), maximumGrossStrikeRaw=str(strike))]
+        if quantity:
+            minimum = route["minimumQuoteOutRaw"]
+            calls.extend([
+                dict(to=base, value="0", operation=0, action="transfer exact BASE to router", recipient=ROUTER,
+                     exactBaseRaw=str(quantity), data=calldata("transfer(address,uint256)", ROUTER, quantity)),
+                dict(to=ROUTER, value="0", operation=0, action="ordinary v4 exact input", quoteRecipient=holder,
+                     exactBaseRaw=str(quantity), minimumQuoteRaw=str(minimum),
+                     data=sale_call(decision["spot"]["poolKey"], decision["spot"]["zeroForOne"], base, quote,
+                                    quantity, minimum, deadline)),
+            ])
+        else:
+            out["deadline"] = None  # A cash claim has no router step and imposes no router deadline.
+        out["netQuoteReceivedRaw"] = str(-route["netQuoteRaw"])
+    else:
+        partial = route_name == "partialPlusSpot"
+        first = route["exerciseTransaction" if partial else "cashTransaction"]
+        strike = route["grossStrikeRaw"] if partial else 0
+        claim = route["cashClaimRaw"]
+        shortfall = route["spotBaseRaw"] if partial else decision["requestedBaseRaw"]
+        base_from_hook = decision["requestedBaseRaw"] - shortfall
+        maximum = route["spotInputRaw"]
+        auth, reason = authorizations(read, holder, quote, decision["holderHookAllowanceRaw"],
+                                      max(0, strike - claim), maximum, expiry, deadline, now)
+        out["authorizations"] = auth
+        if reason:
+            return unavailable(reason)
+        out["lastValidTimestamp"] = min(deadline, auth["permit2Expiry"], expiry - 1)
+        spot_data = router_call(decision["spot"]["poolKey"], decision["spot"]["zeroForOne"], base, quote,
+                                shortfall, maximum, deadline)
+        calls = [
+            dict(to=hook, value="0", operation=0, data=first["data"], action="guarded exercise",
+                 baseRecipient=holder, minimumBaseRaw=str(base_from_hook), minimumClaimRaw=str(claim),
+                 maximumGrossStrikeRaw=str(strike)),
+            dict(to=ROUTER, value="0", operation=0, data=spot_data, action="ordinary v4 exact output",
+                 baseRecipient=holder, quotePayer=holder, exactBaseRaw=str(shortfall), maximumQuoteRaw=str(maximum)),
+        ]
     data = multisend(calls)
     simulation = simulate(rpc, holder, data, pin)
     out["simulation"] = simulation
@@ -178,14 +230,32 @@ def present_safe(plan):
         print(plan["reason"])
         return
     print(f"BASE {plan['baseToken']}  |  QUOTE {plan['quoteToken']}")
-    print(f"Series expiry {plan['seriesExpiry']}  |  router deadline {plan['deadline']}  |  last valid second {plan['lastValidTimestamp']}")
+    print(f"Original series expiry {plan['seriesExpiry']}")
+    if plan["deadline"] is not None:
+        print(f"Router deadline {plan['deadline']}")
+    if plan["lastValidTimestamp"] is not None:
+        print(f"Last valid second {plan['lastValidTimestamp']}")
+    else:
+        print("The funded cap claim remains collectible after the original expiry.")
     auth = plan["authorizations"]
-    print(f"QUOTE allowances in raw units  |  hook {auth['hookAllowanceRaw']}  |  ERC-20 to Permit2 {auth['erc20ToPermit2Raw']}")
-    print(f"Permit2 to router {auth['permit2ToRouterRaw']} raw QUOTE  |  expires {auth['permit2Expiry']}")
-    exercise, spot = plan["innerCalls"]
-    print(f"1. CALL {exercise['to']}  |  minimum {exercise['minimumBaseRaw']} raw BASE to Safe")
-    print(f"   Minimum claim {exercise['minimumClaimRaw']}  |  maximum gross strike {exercise['maximumGrossStrikeRaw']} raw QUOTE")
-    print(f"2. CALL {spot['to']}  |  exact {spot['exactBaseRaw']} raw BASE to Safe  |  at most {spot['maximumQuoteRaw']} raw QUOTE")
+    if plan["route"] in ("cashOnly", "exerciseAndSell"):
+        print(f"Hook payment due {auth['hookDueRaw']} raw QUOTE. Additional approvals: none.")
+        for call in plan["innerCalls"]:
+            print(f"CALL {call['to']}  |  {call['action']}")
+            if "minimumBaseRaw" in call:
+                print(f"  Physical BASE {call['minimumBaseRaw']}, minimum cash {call['minimumClaimRaw']}, maximum strike {call['maximumGrossStrikeRaw']}")
+            if "recipient" in call:
+                print(f"  Transfer {call['exactBaseRaw']} raw BASE to {call['recipient']} inside the batch")
+            if "quoteRecipient" in call:
+                print(f"  Minimum {call['minimumQuoteRaw']} raw QUOTE paid to {call['quoteRecipient']}")
+        print(f"Net QUOTE received {plan['netQuoteReceivedRaw']} raw units before gas")
+    else:
+        print(f"QUOTE allowances in raw units  |  hook {auth['hookAllowanceRaw']}  |  ERC-20 to Permit2 {auth['erc20ToPermit2Raw']}")
+        print(f"Permit2 to router {auth['permit2ToRouterRaw']} raw QUOTE  |  expires {auth['permit2Expiry']}")
+        exercise, spot = plan["innerCalls"]
+        print(f"1. CALL {exercise['to']}  |  minimum {exercise['minimumBaseRaw']} raw BASE to Safe")
+        print(f"   Minimum claim {exercise['minimumClaimRaw']}  |  maximum gross strike {exercise['maximumGrossStrikeRaw']} raw QUOTE")
+        print(f"2. CALL {spot['to']}  |  exact {spot['exactBaseRaw']} raw BASE to Safe  |  at most {spot['maximumQuoteRaw']} raw QUOTE")
     sim = plan["simulation"]
     print(f"Safe-context simulation {sim['status']}  |  {sim.get('scope', sim.get('reason'))}")
     print(f"Review and authorize any execution in your Safe. Threshold {plan['threshold']}  |  SafeTx hash {plan['safeTransactionHash']}")

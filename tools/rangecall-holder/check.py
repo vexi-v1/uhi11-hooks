@@ -207,7 +207,7 @@ def check_order(n, url, base0):
     def wallet():
         return [read(token, "balanceOf(address)", holder)[0] for token in (base, quote)]
 
-    def compare(amount=request, who=holder, block=None, spacing=10, expected_pool=None):
+    def compare(amount=request, who=holder, block=None, spacing=10, expected_pool=None, liquidate=False):
         head = n.rpc("eth_getBlockByNumber", "latest", False)
         pinned = block or head
         # Historical comparisons revisit an exact hash. Fresh comparisons exercise numeric input.
@@ -227,8 +227,6 @@ def check_order(n, url, base0):
             who,
             "--series",
             "1",
-            "--base-raw",
-            str(amount),
             "--quoter",
             quoter,
             "--spot-spacing",
@@ -236,6 +234,7 @@ def check_order(n, url, base0):
             "--spot-fee",
             "500",
         ]
+        args.extend(["--liquidate"] if liquidate else ["--base-raw", str(amount)])
         if expected_pool is not None:
             args.extend(["--spot-pool-id", expected_pool])
             mismatch = subprocess.run(args, capture_output=True, text=True)
@@ -248,8 +247,10 @@ def check_order(n, url, base0):
         demo.check(result["series"] == "1", "Series id must survive JSON decoding without precision loss")
         for group in (
             result,
-            result["physical"],
-            result["cashPlusSpot"],
+            result.get("physical", {}),
+            result.get("cashPlusSpot", {}),
+            result.get("cashOnly", {}),
+            result.get("exerciseAndSell", {}),
             result.get("partialPlusSpot", {}),
             result["comparison"],
         ):
@@ -274,6 +275,10 @@ def check_order(n, url, base0):
         "A zero claim must disable cash-only exercise",
     )
 
+    exit_at_bid = compare(liquidate=True)
+    assert exit_at_bid["cashOnly"]["status"] == "unavailable"
+    assert exit_at_bid["exerciseAndSell"]["status"] == "conditional"
+    assert exit_at_bid["exerciseAndSell"]["netQuoteRaw"] > 0  # Closing now would consume QUOTE.
     zero_claim = compare(1_200 * demo.UNIT)
     demo.check(
         zero_claim["cashClaimRaw"] == 0
@@ -425,6 +430,8 @@ def check_order(n, url, base0):
         "Enough cash for the first leg was incorrectly counted again for the spot purchase",
     )
     n.send(holder, quote, "transfer(address,uint256)", admin, 1)
+    liquidation = compare(liquidate=True)
+    assert liquidation["cashOnly"]["status"] == "simulated" and "balance" in liquidation["exerciseAndSell"]["reason"]
     no_first_cash = compare(requested)["partialPlusSpot"]
     demo.check(
         no_first_cash["status"] == "unavailable"
@@ -467,6 +474,8 @@ def check_order(n, url, base0):
     )
     move_both_pools(last_atom)
     dust = compare(request)
+    tiny_sale = compare(liquidate=True)
+    assert tiny_sale["cashOnly"]["status"] == "simulated" and tiny_sale["exerciseAndSell"]["status"] == "unavailable"
     dust_saving = dust["comparison"]["partialPlusSpotSavingRaw"]
     demo.check(
         dust["remainingBaseRaw"] == 1
@@ -583,6 +592,9 @@ def check_order(n, url, base0):
     demo.check(
         compare()["cashPlusSpot"] == cap_route, "A funded cap payout changed when its original term ended"
     )
+    cap_exit = compare(liquidate=True, spacing=11)  # No ordinary market or remaining term is required.
+    assert cap_exit["cashOnly"]["netQuoteRaw"] == -cap_amount and cap_exit["exerciseAndSell"]["status"] == "unavailable"
+    assert cap_exit["cashOnly"]["cashTransaction"] == cap_route["cashTransaction"]
     before_cap = wallet()
     claim_receipt = n.tx(holder, cap_route["cashTransaction"]["data"], hook)
     demo.check(
@@ -590,6 +602,8 @@ def check_order(n, url, base0):
         and read(hook, "receipt(uint256)", 1)[10] == 1,
         "Funded claim and signed wallet payout differ",
     )
+    spent_exit = compare(liquidate=True)
+    assert all(spent_exit[key]["status"] == "unavailable" for key in ("cashOnly", "exerciseAndSell"))
     paid = compare()
     demo.check(
         paid["phase"] == "KnockedOut"

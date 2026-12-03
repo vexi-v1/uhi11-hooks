@@ -43,6 +43,20 @@ class BuilderChecks(unittest.TestCase):
             self.assertEqual([word(settle, i) for i in range(2)], [int(quote, 16), 321])
             self.assertEqual([word(take, i) for i in range(2)], [int(base, 16), 175])
 
+    def test_sale_spends_exact_prefunded_base_and_requires_minimum_quote(self):
+        key = f"({TOKEN0},{TOKEN1},500,5,{compare.ZERO})"
+        for base, quote in [(TOKEN0, TOKEN1), (TOKEN1, TOKEN0)]:
+            data = builder.sale_call(key, base == TOKEN0, base, quote, 175, 321, 1599)
+            body = bytes.fromhex(data[10:])
+            self.assertEqual((dynamic(body, word(body, 0)), word(body, 2)), (b"\x10", 1599))
+            (plan,) = array(body[word(body, 1):])
+            self.assertEqual(dynamic(plan, word(plan, 0)), bytes.fromhex("060b0f"))
+            swap, settle, take = array(plan[word(plan, 1):])
+            params = swap[word(swap, 0):]
+            self.assertEqual([word(params, i) for i in (5, 6, 7)], [int(base == TOKEN0), 175, 321])
+            self.assertEqual([word(settle, i) for i in range(3)], [int(base, 16), 175, 0])
+            self.assertEqual([word(take, i) for i in range(2)], [int(quote, 16), 321])
+
     def test_three_allowances_and_expiry(self):
         def check(hook=15, token=20, permit=20, expiry=99, series_expiry=101, fail=False):
             def read(addr, method, *args):

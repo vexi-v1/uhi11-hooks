@@ -129,6 +129,9 @@ RangeCall holders can [preview exercise and prepare a transaction](docs/rangecal
 If their order exceeds the remaining inventory, the [holder comparison](tools/rangecall-holder/README.md)
 shows how much the right can deliver, what an ordinary pool would charge for the rest, and whether
 taking cash and buying the whole amount would cost less.
+If a customer cancels, a funded Safe can also compare collecting cash with exercising and selling
+the delivered BASE. The second route credited 21.014380 USDC to the demo Safe, versus 4.408968
+for cash alone. Both left its WETH balance unchanged. [Cancellation comparison and signed sale](research/rangecall-fork/order/PLANNED.md).
 FloorRange LPs can [preview wallet proceeds](src/floorrange/FloorRangeLens.sol), including fees earned on the
 account before a partial exit. The underwriter can [settle and collect its entire remaining claim in one transaction](research/v4-term-replay/README.md). Both previews use current pool state.
 

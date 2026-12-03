@@ -16,6 +16,23 @@ Drop `--human` for JSON. The series ID and fields ending in `Raw` are decimal st
 
 On Ethereum the tool uses the canonical PoolManager and V4Quoter. Elsewhere, pass the trusted official `--quoter` deployment for that network. It must report the same immutable PoolManager as the hook. The ordinary PoolKey always uses the hook's two sorted currencies and a zero hook address. Fee and spacing default to the series pool's values. Specify the fee and spacing of the independent ordinary pool you want to compare. Pass its expected bytes32 ID with `--spot-pool-id` to reject a mismatched pair, fee or spacing. The cash-only exercise can remove liquidity from the hooked pool, so its pre-exercise depth cannot price this second route. [Ethereum deployments](https://developers.uniswap.org/docs/protocols/v4/deployments)
 
+## Exit when an order is cancelled
+
+Use `--liquidate` when the holder wants **zero additional BASE**. It compares the cash claim with exercising for every available BASE and selling that exact quantity in the specified ordinary pool. The sale uses the official exact-input quote at the same block. The JSON reports each consumed right's net QUOTE cost in `netQuoteRaw`. A negative cost is a payment to the holder. Holding the right takes no action and pays nothing immediately. Either exit can cost more than waiting.
+
+```sh
+python3 tools/rangecall-holder/compare.py --chain-id 1 --block "$BLOCK_HASH" \
+  --holder "$SAFE" --hook "$RANGECALL_HOOK" --lens "$EXERCISE_LENS" --series "$SERIES_ID" \
+  --liquidate --spot-fee "$FEE" --spot-spacing "$SPACING" --spot-pool-id "$ORDINARY_POOL_ID" \
+  --safe-route exerciseAndSell --human
+```
+
+For a standard Ethereum Safe, `--safe-route exerciseAndSell` prepares three calls in one unsigned batch. The hook delivers at least the quoted BASE for a capped gross strike and a minimum cash claim. The Safe transfers exactly that BASE to the verified Universal Router. The router sells the exact input, settles from its own prefunded balance and pays the Safe at least the quoted QUOTE. The transfer and swap execute together. This route works with zero BASE spending approvals and creates none. The exact funding and settlement amounts preserve previously held BASE in the Safe and both starting balances in the router. The Safe needs the net strike in QUOTE and sufficient QUOTE allowance to the hook before any resale proceeds arrive. A stronger sale price can yield additional QUOTE. The router deadline, series expiry and Safe nonce limit execution.
+
+To inspect cash alone, select `--safe-route cashOnly`. The liquidation comparison also returns the underlying `cashOnly.cashTransaction`, which the Safe can call directly. A live cash-only exercise with no claim is unavailable. Once the cap is funded, that cash claim remains collectible after the original expiry. A cash-only exit does not route a swap or include a router deadline.
+
+On the finalist fork the Safe started with 1,996.239915 USDC, zero WETH and one right. The cash-only batch paid 4.408968 USDC and used 401,554 gas. The sale batch paid 21.014380 USDC and used 534,841 gas while retaining zero WETH. Calling the hook directly for cash used 396,990 gas. Against that direct cash control the executable sale earned **16.352557 USDC more** after gas at 1 gwei and the common 1,834.265489 USDC/WETH mark. A minimum sale price one USDC atom higher reverted the full transaction. These amounts cover the existing holder's closing decision. [Signed ETH and opposite-order controls](../../research/rangecall-fork/order/PLANNED.md).
+
 ## Prepare a two-call Safe transaction
 
 A Safe that owns a live right can prepare the entire acquisition in one unsigned transaction. Supply its address as `--holder`. Use the actual live hook, lens, series, desired BASE amount, ordinary pool fee and tick spacing. Specify `--safe-route partialPlusSpot` to take the remaining deliverable BASE and buy the shortfall, or `--safe-route cashPlusSpot` to take the claim and buy the full amount.

@@ -27,6 +27,28 @@ def event(logs, emitter, *topics):
     return match
 
 
+def recover_signed_call(evm, safe, owner, auth, to, data, operation, outer_input):
+    """Verify a local Safe 1.4.1 owner's signed request with no gas reimbursement."""
+    domain_type = d.cast("keccak", "EIP712Domain(uint256 chainId,address verifyingContract)")
+    domain = d.cast(
+        "keccak", d.cast("abi-encode", "d(bytes32,uint256,address)", domain_type, 31337, safe)
+    )
+    safe_type = d.cast("keccak", "SafeTx(" + ",".join(f"{t} {k}" for k, t in SAFE_FIELDS) + ")")
+
+    values = [to, 0, data, operation, 0, 0, 0, d.ZERO, d.ZERO, auth["nonce"]]
+    sig = auth["signature"]
+    assert len(sig) == 132 and int(sig[-2:], 16) in (27, 28)
+    assert outer_input == d.calldata(SAFE_TX, *values[:-1], sig)
+    values[2] = d.cast("keccak", data)
+    struct = d.cast("abi-encode", "s(bytes32,address,uint256,bytes32,uint8,uint256,uint256,uint256,address,address,uint256)", safe_type, *values)
+    digest = d.cast("keccak", "0x1901" + domain[2:] + d.cast("keccak", struct)[2:])
+    assert digest == auth["innerHash"]
+    preimage = digest + f"{int(sig[-2:], 16):064x}" + sig[2:130]
+    recovered = evm.rpc("eth_call", {"to": "0x" + "00" * 19 + "01", "data": preimage}, "latest")
+    assert int(recovered, 16) == int(owner, 16)
+    return digest
+
+
 def verify(sample):
     safe, owner, base, quote, hook = (
         sample[k].lower() for k in ("safe", "owner", "base", "quote", "hook")
@@ -41,12 +63,6 @@ def verify(sample):
     exercised = d.cast("keccak", "Exercised(uint256,address,uint256,uint256,uint256,uint160)")
     swap = d.cast("keccak", "Swap(bytes32,address,int128,int128,uint160,uint128,int24,uint24)")
     success = d.cast("keccak", "ExecutionSuccess(bytes32,uint256)")
-    domain_type = d.cast("keccak", "EIP712Domain(uint256 chainId,address verifyingContract)")
-    domain = d.cast(
-        "keccak", d.cast("abi-encode", "d(bytes32,uint256,address)", domain_type, 31337, safe)
-    )
-    safe_type = d.cast("keccak", "SafeTx(" + ",".join(f"{t} {k}" for k, t in SAFE_FIELDS) + ")")
-
     def wallet_delta(logs, token):
         return sum(
             int(log["data"], 16) * ((log["topics"][2] == topic(safe)) - (log["topics"][1] == topic(safe)))
@@ -128,25 +144,8 @@ def verify(sample):
             assert tx["gasToken"] == tx["refundReceiver"] == d.ZERO and tx["data"] == multisend(
                 [first, spot]
             )
-            values = [tx[k] for k, _ in SAFE_FIELDS]
-            sig = auth["signature"]
-            assert outer["input"] == d.calldata(SAFE_TX, *values[:-1], sig)
-            values[2] = d.cast("keccak", tx["data"])
-            struct = d.cast(
-                "abi-encode",
-                "s(bytes32,address,uint256,bytes32,uint8,uint256,uint256,uint256,address,address,uint256)",
-                safe_type,
-                *values,
-            )
-            digest = d.cast("keccak", "0x1901" + domain[2:] + d.cast("keccak", struct)[2:])
-            assert (
-                digest == auth["innerHash"] == p["safeTransactionHash"]
-                and len(sig) == 132
-                and int(sig[-2:], 16) in (27, 28)
-            )
-            preimage = digest + f"{int(sig[-2:], 16):064x}" + sig[2:130]
-            recovered = evm.rpc("eth_call", {"to": "0x" + "00" * 19 + "01", "data": preimage}, "latest")
-            assert int(recovered, 16) == int(owner, 16)
+            digest = recover_signed_call(evm, safe, owner, auth, MULTI, tx["data"], 1, outer["input"])
+            assert digest == p["safeTransactionHash"]
 
             logs = r["logs"]
             assert [int(log["logIndex"], 16) for log in logs] == list(range(len(logs)))

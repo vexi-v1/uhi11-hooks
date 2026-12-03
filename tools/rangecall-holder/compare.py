@@ -153,7 +153,8 @@ def decision(rpc, options):
         raise ValueError(
             "Expected spot pool ID does not match the ordinary key for this pair, fee and spacing"
         )
-    zero_for_one = base == currency1
+    liquidate = getattr(options, "liquidate", False)
+    zero_for_one = (base == currency0) if liquidate else (base == currency1)
 
     def token_decimals(token):
         try:
@@ -163,11 +164,11 @@ def decision(rpc, options):
         return result if result <= 255 else None
 
     base_decimals, quote_decimals = map(token_decimals, (base, quote))
-    requested = (
-        options.base_raw if options.base_raw is not None else fixed_amount(options.base, base_decimals)
-    )
-    if not 0 < requested < 2**128:
-        raise ValueError("Base request must be a positive uint128 in raw units")
+    requested = 0
+    if not liquidate:
+        requested = options.base_raw if options.base_raw is not None else fixed_amount(options.base, base_decimals)
+        if not 0 < requested < 2**128:
+            raise ValueError("Base request must be a positive uint128 in raw units")
     phase_index = uint(hook, "phase(uint256)", options.series)
     if phase_index >= len(PHASES):
         raise ValueError("Unknown RangeCall phase")
@@ -192,12 +193,17 @@ def decision(rpc, options):
         comparison={"status": "unavailable"},
         gasBasis="before buyer transaction gas",
     )
+    if liquidate:
+        out["mode"] = "liquidate"
+        out["hold"] = "Taking no action retains any existing right and makes no immediate token or gas payment."
     if rpc("eth_getCode", holder, pin) != "0x":
         out["walletExecution"] = (
             "Holder has code. Simulation uses its address as caller. Verify the wallet's signing and execution path separately."
         )
     if right != 1 or phase not in ("Live", "KnockedOut"):
         reason = "Wallet does not own this series right" if right != 1 else f"Series phase is {phase}"
+        if liquidate:
+            return dict(out, cashOnly=unavailable(reason), exerciseAndSell=unavailable(reason))
         return dict(out, physical=unavailable(reason), cashPlusSpot=unavailable(reason))
 
     capped = phase == "KnockedOut"
@@ -287,6 +293,53 @@ def decision(rpc, options):
         route["spotInputRaw"] = amount_in
         return route
 
+    def cash_only():
+        if not capped and not claim:
+            return unavailable("Zero cash claim makes cash-only exercise revert")
+        cash_action = "claim(uint256)" if capped else EXERCISE
+        try:
+            if capped:
+                cash_tx = {
+                    "from": holder,
+                    "to": hook,
+                    "data": calldata(cash_action, options.series),
+                    "value": "0x0",
+                }
+                if words(rpc("eth_call", cash_tx, pin)) != [claim]:
+                    raise ValueError("Simulated knock-out claim differs from the funded receipt")
+            else:
+                cash_tx, cash_strike = simulate(0)
+                if cash_strike:
+                    raise ValueError("Cash-only exercise has a nonzero strike")
+        except Reverted:
+            return unavailable(f"{cash_action} reverted from the holder at this block")
+        else:
+            return dict(status="simulated", cashTransaction=cash_tx, cashAction=cash_action,
+                        cashClaimRaw=claim, grossStrikeRaw=0, netQuoteRaw=-claim)
+
+    cash = cash_only()
+    if liquidate:
+        out["cashOnly"] = cash
+        sale = unavailable("No live physical inventory to sell")
+        if not capped and 0 < inventory < 2**128:
+            try:
+                tx, strike = simulate(inventory)
+                proceeds, _ = read(quoter, f"quoteExactInputSingle(({KEY},bool,uint128,bytes))",
+                                   f"({spot_key},{str(zero_for_one).lower()},{inventory},0x)")
+                if not 0 < proceeds < 2**128:
+                    raise Reverted("No positive spot output within the v4 router's uint128 guard")
+            except (RuntimeError, ValueError) as exc:
+                sale = unavailable(str(exc))
+            else:
+                sale = dict(status="conditional", exerciseTransaction=tx, exerciseBaseRaw=inventory,
+                            spotBaseRaw=inventory, minimumQuoteOutRaw=proceeds, grossStrikeRaw=strike,
+                            cashClaimRaw=claim, netQuoteRaw=strike - claim - proceeds)
+        out["exerciseAndSell"] = sale
+        if cash["status"] == "simulated" and sale["status"] == "conditional":
+            out["comparison"] = dict(status="conditional_before_gas",
+                                     extraQuoteReceivedRaw=cash["netQuoteRaw"] - sale["netQuoteRaw"])
+        return out
+
     physical = unavailable(
         "The cap closed the range; physical inventory is no longer available"
         if capped
@@ -308,34 +361,16 @@ def decision(rpc, options):
             )
     out["physical"] = physical
 
-    alt = unavailable("Zero cash claim makes cash-only exercise revert")
-    if not capped and not claim:
+    alt = cash
+    if cash["status"] == "simulated":
+        alt = with_spot(requested, -claim)
+        if "spotInputRaw" in alt:
+            alt.update(baseRaw=requested, postCashQuoteBalanceRaw=quote_balance + claim)
+        alt.update(cashClaimRaw=claim, cashTransaction=cash["cashTransaction"], cashAction=cash["cashAction"])
+    elif not capped and not claim:
         alt["standaloneSpot"] = (
             "A standalone spot purchase leaves the right in the wallet, so it has a different terminal payoff."
         )
-    else:
-        cash_action = "claim(uint256)" if capped else EXERCISE
-        try:
-            if capped:
-                cash_tx = {
-                    "from": holder,
-                    "to": hook,
-                    "data": calldata(cash_action, options.series),
-                    "value": "0x0",
-                }
-                if words(rpc("eth_call", cash_tx, pin)) != [claim]:
-                    raise ValueError("Simulated knock-out claim differs from the funded receipt")
-            else:
-                cash_tx, cash_strike = simulate(0)
-                if cash_strike:
-                    raise ValueError("Cash-only exercise has a nonzero strike")
-        except Reverted:
-            alt = unavailable(f"{cash_action} reverted from the holder at this block")
-        else:
-            alt = with_spot(requested, -claim)
-            if "spotInputRaw" in alt:
-                alt.update(baseRaw=requested, postCashQuoteBalanceRaw=quote_balance + claim)
-            alt.update(cashClaimRaw=claim, cashTransaction=cash_tx, cashAction=cash_action)
     out["cashPlusSpot"] = alt
     if physical["status"] == "simulated" and alt["status"] == "conditional":
         out["comparison"] = dict(
@@ -377,6 +412,19 @@ def present(result):
     print(f"QUOTE  {result['quoteToken']}")
     if "walletExecution" in result:
         print(result["walletExecution"])
+    if result.get("mode") == "liquidate":
+        print(result["hold"])
+        for key, label in (("cashOnly", "Claim cash"), ("exerciseAndSell", "Exercise and sell all delivered BASE")):
+            route = result[key]
+            if "netQuoteRaw" in route:
+                proceeds = human_amount(-route["netQuoteRaw"], result["quoteDecimals"], "QUOTE")
+                print(f"{label}  |  {proceeds} net proceeds before gas")
+            else:
+                print(f"{label}  |  {route['reason']}")
+        if "extraQuoteReceivedRaw" in result["comparison"]:
+            difference = human_amount(result["comparison"]["extraQuoteReceivedRaw"], result["quoteDecimals"], "QUOTE")
+            print(f"Additional proceeds from selling inventory before gas  |  {difference}")
+        return
     for name, label in (
         ("physical", "Physical exercise"),
         ("cashPlusSpot", "Cash-only plus spot"),
@@ -435,6 +483,7 @@ def main():
     parser.add_argument("--series", type=int, required=True)
     amt = parser.add_mutually_exclusive_group(required=True)
     amt.add_argument("--base-raw", type=int, help="exact amount in smallest token units")
+    amt.add_argument("--liquidate", action="store_true", help="compare exits retaining zero new BASE")
     amt.add_argument("--base", help="exact decimal BASE amount")
     parser.add_argument(
         "--quoter", help="trusted official v4 Quoter, defaults to the canonical Ethereum mainnet deployment"
@@ -446,12 +495,14 @@ def main():
     parser.add_argument(
         "--spot-spacing", type=int, help="ordinary pool tick spacing; default to the series pool spacing"
     )
-    parser.add_argument("--safe-route", choices=("partialPlusSpot", "cashPlusSpot"),
+    parser.add_argument("--safe-route", choices=("partialPlusSpot", "cashPlusSpot", "cashOnly", "exerciseAndSell"),
                         help="prepare one unsigned standard Safe batch from this comparison")
     parser.add_argument("--deadline-seconds", type=int, default=120,
                         help="router deadline in seconds from the pinned block (default 120)")
     parser.add_argument("--human", action="store_true", help="print a wallet summary instead of JSON")
     options = parser.parse_args()
+    if options.safe_route and options.liquidate != (options.safe_route in ("cashOnly", "exerciseAndSell")):
+        parser.error("Use --liquidate for cashOnly or exerciseAndSell, and a BASE target for purchase routes")
     if not options.rpc or not options.rpc.startswith(("https://", "http://")):
         parser.error("An HTTP(S) endpoint is required through UHI_READ_RPC or --rpc")
     try:
@@ -475,8 +526,10 @@ def main():
         result["series"] = str(result["series"])
         for group in (
             result,
-            result["physical"],
-            result["cashPlusSpot"],
+            result.get("physical", {}),
+            result.get("cashPlusSpot", {}),
+            result.get("cashOnly", {}),
+            result.get("exerciseAndSell", {}),
             result.get("partialPlusSpot", {}),
             result["comparison"],
         ):
