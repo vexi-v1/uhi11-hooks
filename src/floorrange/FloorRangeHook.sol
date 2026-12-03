@@ -360,10 +360,32 @@ contract FloorRangeHook is BaseHook, IFloorRangeHook, IUnlockCallback {
         nonReentrant
         returns (uint256 amount, uint24 sharePips)
     {
+        return _underwrite(termId, deadline, 0);
+    }
+
+    /// @inheritdoc IFloorRangeHook
+    function underwriteWithMinPrice(uint256 termId, uint256 deadline, uint256 minBasePriceX96)
+        external
+        nonReentrant
+        returns (uint256 amount, uint24 sharePips)
+    {
+        return _underwrite(termId, deadline, minBasePriceX96);
+    }
+
+    function _underwrite(uint256 termId, uint256 deadline, uint256 minBasePriceX96)
+        private
+        returns (uint256 amount, uint24 sharePips)
+    {
         Term storage t = _terms[termId];
         Phase ph = _phaseOf(termId, t);
         if (ph != Phase.Auction) revert WrongPhase(ph);
         if (block.timestamp > deadline) revert DeadlinePassed();
+
+        uint160 entrySqrtPriceX96;
+        if (minBasePriceX96 != 0) {
+            (entrySqrtPriceX96,,,) = poolManager.getSlot0(poolId);
+            _requireMinBasePrice(entrySqrtPriceX96, minBasePriceX96);
+        }
 
         uint128 shares = t.totalShares;
         amount = _escrowRequired(t, shares);
@@ -377,10 +399,18 @@ contract FloorRangeHook is BaseHook, IFloorRangeHook, IUnlockCallback {
         (, BalanceDelta fees) = _modifyPosition(termId, t, 0, address(0), 0, 0);
         _collectFees(termId, t, fees, shares);
 
-        (, int24 tick,,) = poolManager.getSlot0(poolId);
+        (uint160 sqrtPriceX96, int24 tick,,) = poolManager.getSlot0(poolId);
+        // An unchanged price already passed the entry check. Recheck a move during funding.
+        if (entrySqrtPriceX96 != 0 && entrySqrtPriceX96 != sqrtPriceX96) {
+            _requireMinBasePrice(sqrtPriceX96, minBasePriceX96);
+        }
         t.activatedAt = uint40(block.timestamp);
         t.extremeTick = tick;
         emit TermActivated(termId, msg.sender, amount, sharePips, shares, tick);
+    }
+
+    function _requireMinBasePrice(uint160 sqrtPriceX96, uint256 minimum) private view {
+        if (FloorMath.floorPriceX96(sqrtPriceX96, sqrtPriceX96, baseIsCurrency0) < minimum) revert SlippageExceeded();
     }
 
     /// @inheritdoc IFloorRangeHook

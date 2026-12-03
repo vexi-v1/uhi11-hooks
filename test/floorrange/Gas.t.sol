@@ -61,6 +61,28 @@ abstract contract GasTest is FloorRangeFixture {
         assertEq(hook.getTerm(termId).sharesExercised, 700e18);
     }
 
+    function test_gas_underwritingAtQuotedSpot() public {
+        uint256 id = _open();
+        _deposit(lpA, id, 1000e18);
+        vm.warp(depositEnd + 1980);
+        _moveBase(300);
+        uint256 spot = _floorPriceX96(_poolTick(300), _poolTick(300));
+        uint256 snapshot = vm.snapshotState();
+        _underwrite(uw1, id);
+        _gas("unguarded underwriting");
+        assertTrue(vm.revertToState(snapshot));
+        vm.prank(uw1);
+        (bool filled, bytes memory reason) = address(hook).call(
+            abi.encodeCall(IFloorRangeHook.underwriteWithMinPrice, (id, block.timestamp, spot + 1))
+        );
+        _gas("guarded underwriting, spot below minimum");
+        assertFalse(filled);
+        assertEq(reason, abi.encodeWithSelector(IFloorRangeHook.SlippageExceeded.selector));
+        vm.prank(uw1);
+        hook.underwriteWithMinPrice(id, block.timestamp, spot);
+        _gas("guarded underwriting, exact minimum");
+    }
+
     function test_gas_optionalPurchasedBase() public {
         uint256 id = _liveTermChecked(1000e18, 600e18);
         uint256 openingBase = _bal(base, uw1);

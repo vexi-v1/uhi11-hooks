@@ -7,6 +7,7 @@ import {IFloorRangeHook} from "../../src/floorrange/interfaces/IFloorRangeHook.s
 import {Vm} from "forge-std/Vm.sol";
 import {IPoolManager} from "v4-core/src/interfaces/IPoolManager.sol";
 import {FullMath} from "v4-core/src/libraries/FullMath.sol";
+import {ModifyLiquidityParams} from "v4-core/src/types/PoolOperation.sol";
 import {PoolId} from "v4-core/src/types/PoolId.sol";
 
 /// @notice The escrow target, the fee-share auction, activation and the void path.
@@ -134,6 +135,64 @@ abstract contract EscrowTest is FloorRangeFixture {
         vm.prank(uw2);
         vm.expectRevert(abi.encodeWithSelector(IFloorRangeHook.WrongPhase.selector, IFloorRangeHook.Phase.Live));
         hook.underwrite(termId, block.timestamp);
+    }
+
+    function test_underwriteWithMinPrice_staleSpotPreservesAuctionAndFunds() public {
+        uint256 id = _open();
+        uint128 shares = 1000e18;
+        _deposit(lpA, id, shares);
+        // Keep both the comparison range and the stressed market price tradeable.
+        modifyLiquidityRouter.modifyLiquidity(key, ModifyLiquidityParams(-6000, 6000, 10_000e18, 0), "");
+        vm.warp(depositEnd + 1980);
+        uint256 minimum = hook.getTerm(id).floorPriceX96;
+        _moveBase(-2877);
+        {
+            bytes32 termBefore = keccak256(abi.encode(hook.getTerm(id)));
+            uint256 walletBefore = _bal(quote, uw1);
+            uint256 hookBefore = _bal(quote, address(hook));
+            vm.expectRevert(IFloorRangeHook.SlippageExceeded.selector);
+            vm.prank(uw1);
+            hook.underwriteWithMinPrice(id, block.timestamp, minimum);
+            assertEq(_bal(quote, uw1), walletBefore, "underwriter retains quote");
+            assertEq(_bal(quote, address(hook)), hookBefore, "no escrow received");
+            assertEq(keccak256(abi.encode(hook.getTerm(id))), termBefore, "term and accrued fee ledger unchanged");
+            _assertPhase(id, IFloorRangeHook.Phase.Auction);
+        }
+
+        uint256 snapshot = vm.snapshotState();
+        {
+            _underwrite(uw1, id);
+            vm.prank(lpA);
+            (uint256 purchased, uint256 quotePaid) = hook.exercise(id, shares, 0);
+            uint256 spot = _floorPriceX96(_poolTick(-2877), _poolTick(-2877));
+            uint256 transfer = quotePaid - FullMath.mulDiv(purchased, spot, Q96);
+            assertGt(transfer, 14e18, "immediate principal transfer on unguarded fill");
+            emit log_named_uint("unguarded fill: immediate excess quote paid over spot, raw units", transfer);
+        }
+
+        assertTrue(vm.revertToState(snapshot));
+        _moveBase(-600);
+        vm.prank(uw1);
+        (uint256 paid, uint24 sharePips) = hook.underwriteWithMinPrice(id, block.timestamp, minimum);
+        assertEq(paid, hook.escrowTarget(id));
+        assertEq(sharePips, 265_000);
+        assertEq(hook.getTerm(id).feesPaid0, 0, "pre-activation fees stay with LP");
+        assertEq(hook.getTerm(id).feesPaid1, 0, "pre-activation fees stay with LP");
+        _assertPhase(id, IFloorRangeHook.Phase.Live);
+    }
+
+    function test_underwriteWithMinPrice_acceptsExactSpotRejectsOneUnitMore() public {
+        uint256 id = _open();
+        _deposit(lpA, id, 1000e18);
+        vm.warp(depositEnd + 1980);
+        _moveBase(321);
+        uint256 spot = _floorPriceX96(_poolTick(321), _poolTick(321));
+        vm.expectRevert(IFloorRangeHook.SlippageExceeded.selector);
+        vm.prank(uw1);
+        hook.underwriteWithMinPrice(id, block.timestamp, spot + 1);
+        vm.prank(uw1);
+        hook.underwriteWithMinPrice(id, block.timestamp, spot);
+        _assertPhase(id, IFloorRangeHook.Phase.Live);
     }
 
     /// @dev Several candidate underwriters: the specification allows no partial fill (non-goal 14), so a

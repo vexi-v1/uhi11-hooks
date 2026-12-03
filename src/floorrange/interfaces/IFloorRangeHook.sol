@@ -331,6 +331,13 @@ interface IFloorRangeHook {
     /// @return sharePips Fee share recorded for the term.
     function underwrite(uint256 termId, uint256 deadline) external returns (uint256 amount, uint24 sharePips);
 
+    /// @notice Fills the auction only if the pool price of base at activation is at least the caller's minimum.
+    /// @param minBasePriceX96 Minimum quote atoms per base atom times 2^96, in either currency order.
+    ///        The current ratio is rounded down. Zero accepts any pool price.
+    function underwriteWithMinPrice(uint256 termId, uint256 deadline, uint256 minBasePriceX96)
+        external
+        returns (uint256 amount, uint24 sharePips);
+
     /// @notice Pays the underwriter the escrow that no remaining share can use.
     /// @param termId The term, which must be Live.
     /// @return released Quote tokens paid to the underwriter.

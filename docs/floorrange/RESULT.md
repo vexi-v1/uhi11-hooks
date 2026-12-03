@@ -18,9 +18,37 @@ clean`, `forge build` (103 files, compiler run successful, no compiler warnings;
 0 failed, 0 skipped.** The December 3 run reproduced the scenario table. The lifecycle gas table records
 the original build, while the swap overhead table reflects the current callback.
 
-The December 3 FloorRange profile passes 214 tests. Hook runtime is 22,824 bytes and the
+The FloorRange profile passes 230 tests. Hook runtime is 23,772 bytes and the
 account-aware lens is 4,249 bytes (Solidity 0.8.26, Cancun, optimizer 800). The swap overhead
 table below was remeasured after the directional callback change.
+
+## Underwriting with an entry price limit
+
+An underwriter can now decline to lock its quote if the price of base has already fallen below its
+signed minimum. In a paired v4 test, a 1,000-liquidity term is quoted before a trade moves base from
+1 to roughly 0.75. At the lower price, an unguarded writer is filled and an immediate LP exercise
+transfers **14.236246 quote** of principal value to the LP at that spot. With the floor price as the
+signed minimum, the writer keeps its entire quote balance, no escrow arrives, and the auction stays
+open. When spot recovers sufficiently the same guarded call fills at a 26.5% fee share. Both currency
+orders give the same measured transfer. The test compares an LP and a writer who would choose different
+actions. It does not estimate the frequency or the probability of this price move.
+
+| Underwriter call in the isolated fee-bearing fixture | Base = currency0 | Base = currency1 |
+| --- | ---: | ---: |
+| Existing fill without a price limit | 223,940 | 223,411 |
+| Guarded fill at the exact minimum | 225,783 | 225,607 |
+| Guarded attempt below the minimum | 42,461 | 42,814 |
+| Rejected implementation checking only at final activation, failed attempt | 221,257 | 221,081 |
+
+The checks before funding and at activation cut the gas of a stale attempt by over 178,000 relative to
+the final-check-only candidate. A successful guarded fill adds 1,843 or 2,196 gas versus an unguarded
+fill in this fixture. Ordinary traders do not run this code. The observed price comes from the
+pool's current state at the instant checked; available market depth and future price moves determine
+what the underwriter can ultimately receive.
+
+```sh
+FOUNDRY_PROFILE=floorrange forge test --offline --isolate --match-test 'test_(underwriteWithMinPrice|gas_underwritingAtQuotedSpot)' -vv
+```
 
 ## Underwriter inventory after a partial exercise
 

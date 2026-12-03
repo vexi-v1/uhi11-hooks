@@ -135,7 +135,8 @@ def exercise_demo(chain, present=False):
     pre = [chain.balance(token, lp) for token in (base, quote)]
     print(f'2. Each LP deposited {units(FUNDS - pre[0])} BASE + {units(FUNDS - pre[1])} QUOTE for 1,000 liquidity units.')
     chain.rpc('evm_setNextBlockTimestamp', deposit_end + 1980)
-    chain.write(writer, hook, 'underwrite(uint256,uint256)', 1, auction_end)
+    # Decline the fill if base is worth less than its opening 1:1 price at activation.
+    chain.write(writer, hook, 'underwriteWithMinPrice(uint256,uint256,uint256)', 1, auction_end, 2**96)
     locked = FUNDS - chain.balance(quote, writer)
     print(f'3. The winning underwriter locked {units(locked)} QUOTE at a 26.50% share of both swap fees.')
     chain.write(deployer, check, 'tradeAndSnapshot()')

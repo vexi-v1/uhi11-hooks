@@ -327,7 +327,7 @@ Only the current term can be in Deposit, Auction, Live or Expired. Earlier terms
 | T4 | Deposit | Auction | time | none | `block.timestamp >= depositEnd`, `totalShares > 0` and `totalShares >= minLiquidity` | LP set frozen. The escrow target is fixed because `totalShares` can no longer change. |
 | T5 | Deposit | Void | time | none | `block.timestamp >= depositEnd` and (`totalShares == 0` or `totalShares < minLiquidity`) | |
 | T6 | (removed) | | | | | Partial fills no longer exist (abuse-1). |
-| T7 | Auction | Live | `underwrite` | anyone | `block.timestamp <= deadline`. No price condition. | The whole target is pulled from the caller, who becomes the underwriter at the share offered now. Fees accrued so far collected for LPs only, `activatedAt` set, `extremeTick` set to the current tick, `TermActivated`. |
+| T7 | Auction | Live | `underwrite` or `underwriteWithMinPrice` | anyone | Deadline met. The optional minimum must hold at funding and activation. | The whole target is pulled from the caller, who becomes the underwriter at the share offered now. Fees accrued so far collected for LPs only, `activatedAt` set, `extremeTick` set to the current tick, `TermActivated`. |
 | T8 | Auction | Void | time | none | `block.timestamp >= auctionEnd`, not activated | |
 | T9 | Live | Live | `exercise` | an LP with shares | `minQuoteOut` met. No price condition. | Liquidity removed. Base, if any, moves to the underwriter's side. The LP is paid from the escrow for it. Fees collected and split. |
 | T9a | Live | Live | `releaseEscrow` | anyone | Remaining escrow exceeds `escrowRequired` (section 6.2). | The excess is paid to the underwriter. |
@@ -536,6 +536,8 @@ Events: `FeesCollected` (Deposit or Void only, if any), `Withdrawn(termId, lp, l
 ```solidity
 function underwrite(uint256 termId, uint256 deadline)
     external returns (uint256 amount, uint24 sharePips);
+function underwriteWithMinPrice(uint256 termId, uint256 deadline, uint256 minBasePriceX96)
+    external returns (uint256 amount, uint24 sharePips);
 ```
 
 The caller escrows the whole target of the term in one call and becomes its one underwriter; the term
@@ -548,7 +550,14 @@ call takes no amount. The escrow cannot be withdrawn except through `releaseEscr
 | 1 | `WrongPhase(phase)` | Phase is not Auction. |
 | 2 | `DeadlinePassed()` | `block.timestamp > deadline`. |
 
-There is no price check. The underwriter decides with its own view of the market price (section 4.3).
+The original entry accepts any current price. The optional entry lets the underwriter sign a minimum
+pool price for the base token, expressed in quote atoms per base atom times 2^96. Use the same units
+as `getTerm(termId).floorPriceX96`. For a human price first multiply by 10^(quote decimals − base
+decimals), then by 2^96 and round a required minimum upward. A zero minimum skips the check. An
+inclusive minimum uses the current square-root price in either token order, rounded down to the
+integer Q96 ratio. Read the price before pulling funds and verify a change again before activation.
+A miss reverts with `SlippageExceeded()`, including all changes to fees, allowances and escrow.
+A writer still has to assess the executable size at that pool price, external prices and future risk.
 
 Effects, in order:
 
