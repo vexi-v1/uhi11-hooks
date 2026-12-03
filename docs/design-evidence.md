@@ -30,10 +30,13 @@ charged an upfront premium and supported partial exercise with a caller-selected
 the handler withdraws the allocated v3 liquidity. Exercise supplies the opposite asset to restore
 that liquidity and releases the surplus. Panoptic V1 shorts add range liquidity and longs remove it.
 Longs pay streaming premia related to forgone fees and utilization. Its positions are perpetual and
-can be force-exercised in specified conditions.
+can be force-exercised in specified conditions. Panoptic V2 also implements options on Uniswap v4.
+Its v4 position manager adds liquidity for a short leg and removes it for a long leg.
 [Stryke option mint and exercise](https://github.com/stryke-xyz/clamm/blob/5c270f88cfc94e8ab126eaba80464053921873cc/src/DopexV2OptionMarketV2.sol#L260-L473) ·
 [Stryke liquidity handler](https://github.com/stryke-xyz/clamm/blob/5c270f88cfc94e8ab126eaba80464053921873cc/src/handlers/UniswapV3SingleTickLiquidityHandlerV2.sol#L697-L835) ·
-[Panoptic V1 roles and settlement](https://github.com/panoptic-labs/panoptic-v1-core/blob/df4dc38dee4fe29fd889cffaa8097dccc561e572/README.md#L61-L88).
+[Panoptic V1 roles and settlement](https://github.com/panoptic-labs/panoptic-v1-core/blob/df4dc38dee4fe29fd889cffaa8097dccc561e572/README.md#L61-L88) ·
+[Panoptic V2 v4 liquidity changes](https://github.com/panoptic-labs/panoptic-v2-core/blob/7db40a3ce3a4f7b2099ed5c9474c3eec3c8388bd/contracts/SemiFungiblePositionManagerV4.sol#L1067-L1075) ·
+[V2 deployment manifest](https://github.com/panoptic-labs/panoptic-v2-core/blob/7db40a3ce3a4f7b2099ed5c9474c3eec3c8388bd/deployment-info-v4.json).
 
 RangeCall's distinct behavior is visible **after the bid**. The same sell range stays deposited. It
 earns ordinary position fees when price trades inside it, and those swaps determine how much base
@@ -198,7 +201,7 @@ clearing fee share. [Pool, blocks and fee reconstruction](../research/v4-fees/RE
 
 ## What the RangeCall buyer pays for timing
 
-The full-year buyer averaged −14.30 bp per offered day at the hypothetical halfway fill. Waiting
+The full-year buyer exercising for all remaining inventory averaged −14.30 bp per offered day at the hypothetical halfway fill. Waiting
 until the last full minute of the same one-hour Dutch auction reduced premium paid by 28.80 bp per
 offered day and reduced gross payoff by 1.04 bp. Net became +13.46 bp per offered day before costs,
 with the matched sellers correspondingly behind plain LPs. Of 365 offered terms, the late policy
@@ -206,6 +209,16 @@ could fill 345 assuming no other buyer. The same late policy lost 8.07 bp per of
 2026 fortnight. Execution timing, another buyer, gas, willingness to sell at the clearing price
 and the need to fund physical exercise remain real constraints.
 [Timing rules, late fills and distribution](../research/auction-timing/README.md).
+
+The demo buyer needs only **100 of the initial 1,198.0161 BASE**. Fixing that request across the
+same 365 days and buying any missing units on the market changes the late-bid mean from +13.46 to
+**+3.46 bp of opening position value per offered day**, before expenses. Of 345 purchased rights, 50
+beat their premium. Only 55 of the 365 procurement orders received physical delivery from the hook.
+The large majority of gross value was cash (21.85 bp, including the cap), with only 1.87 bp from
+physical delivery and 20.25 bp paid in premiums. The midpoint bid lost 24.87 bp per offered day.
+The 2026 late-bid sample also lost 16.33 bp. The demo proves a specific existing holder's execution
+choice. An ex-ante buyer also needs an affordable ask for the quantity it expects to use.
+[Fixed-quantity procurement and plain LP reconciliation](../research/requested-quantity/README.md).
 
 On the exact Ethereum pool and dates used for the underwriting comparison, all 14 terms passed the
 market-price screen. The modeled buyer netted −38.60 bp per offered term at the midpoint and
