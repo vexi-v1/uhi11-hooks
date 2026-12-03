@@ -16,6 +16,8 @@ The directly attributable buyer on Nov 15 paid **1,384.316094 USDC** for **0.779
 
 All 17 other exact payer/recipient addresses in those transactions had contract code. The transaction's sender directly called the matching address in 12 of those cases. Token movements do not tell us whether the contract traded for a customer, for itself or as one part of a larger strategy. We counted none of their balances as users' budgets. Another 37 transactions lacked a unique address whose net changes equaled both pool amounts. Receipts include WETH wrapping, unwrapping and forwarding. A routed order can be sized differently from any individual pool leg. This two-day, single-venue screen cannot estimate the prevalence of constrained customers.
 
+A separate CoW order-level study identified a buyer whose wallet had zero USDC and WETH at the bid, plus 0.093905 ETH. Nine hours later its signed order spent 1,400 USDC for 0.765171 WETH. The order appeared in the CoW book 15 seconds before settlement. [Order signature, receiver and funding timeline](../cow-buyers/README.md)
+
 ## Reproduce
 
 Run the capture from the repository root with Python 3 and Foundry's `cast`. The source validates the factory's pool mapping, reads canonical block hashes, hashes the ordered pool swaps, checks each matching receipt and queries token balances at the relevant blocks. Supply a populated cache to repeat without network access.

@@ -3,7 +3,7 @@
 The missing observation for RangeCall is a buyer and a writer willing to take opposite sides
 of the **same future auction**. Both see the same terms and ordinary spot prices. Each gives
 its answer before seeing the other side's response or the subsequent price path. No participant
-quotes have been collected. In two historical spot windows, one of 55 order-sized pool legs traced directly to its payer and WETH recipient. That wallet already held enough USDC to buy outright. Asking the buyer when funds become available remains important. [Ordinary buyers and observed funds](../research/call-demand/ordinary-buyers/README.md).
+quotes have been collected. In two historical spot windows, one of 55 order-sized pool legs traced directly to its payer and WETH recipient. That wallet already held enough USDC to buy outright. In a separate CoW settlement a buyer acquired 0.765171 WETH for 1,400 USDC. It held zero USDC at the earlier bid, but had ETH available to convert. The first observed order record appeared nine hours later. Ask when the order becomes known and which assets may actually be spent before that point. [Ordinary buyers and observed funds](../research/call-demand/ordinary-buyers/README.md) · [CoW order, signature and funding](../research/call-demand/cow-buyers/README.md).
 
 ## RangeCall
 
