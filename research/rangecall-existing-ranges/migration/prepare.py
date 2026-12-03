@@ -5,13 +5,13 @@ import json
 import runpy
 import sys
 
-from study import PM, STUDIES, d, deposit_legs, f, remove
+from study import PM, STUDIES, d, f, remove
 
 sys.path.insert(0, str(f.ROOT / "tools/rangecall-holder"))
 from compare import address, rpc_transport
 from safe_prepare import MULTISEND, PROXY_HASH, RUNTIMES, SAFE, multisend, simulate
 
-bounds = runpy.run_path(str(STUDIES / "rangecall-reserve/replay.py"))["bounds"]
+sqrt_tick = runpy.run_path(str(STUDIES / "rangecall-existing-ranges/replay.py"))["sqrt_tick"]
 
 
 def preview(rpc, holder, nft, hook, series, deadline=None):
@@ -45,9 +45,7 @@ def preview(rpc, holder, nft, hook, series, deadline=None):
         ),
         "Expected the standard Ethereum Safe and MultiSendCallOnly deployment.",
     )
-    check(
-        read(PM, "ownerOf(uint256)", nft) == [int(holder, 16)], "The Safe does not own this ordinary NFT."
-    )
+    check(read(PM, "ownerOf(uint256)", nft) == [int(holder, 16)], "The Safe does not own this ordinary NFT.")
     info = read(PM, "getPoolAndPositionInfo(uint256)", nft)
     key = [int(f.USDC, 16), int(f.WETH, 16), 500, 10]
     check(
@@ -63,30 +61,30 @@ def preview(rpc, holder, nft, hook, series, deadline=None):
     lo, hi = [signed24(info[5] >> offset & (2**24 - 1)) for offset in (8, 32)]
     receipt = read(hook, "receipt(uint256)", series)
     check(
-        receipt[2:4] == [lo, hi] and read(hook, "phase(uint256)", series) == [1],
+        receipt[2:4] == [t % 2**256 for t in (lo, hi)] and read(hook, "phase(uint256)", series) == [1],
         "NFT range and open series must match.",
     )
-    check(lo > 0 and lo % 2 == 0 and hi % 2 == 0, "Expected positive even USDC/WETH ticks.")
     liq = read(PM, "getPositionLiquidity(uint256)", nft)[0]
     check(liq > 0, "The ordinary NFT has no liquidity.")
     src = f.HISTORICAL_POOL_ID
     dest = f.pool_id(f.key(10, hook))
-    hi_sqrt = bounds(hi)[1]
+    hi_sqrt = sqrt_tick(hi)
     for pid in (src, dest):
         check(
             read(f.STATE, "getSlot0(bytes32)", pid)[0] >= hi_sqrt,
             "Position must be entirely WETH in both pools.",
         )
-    num = liq * (hi_sqrt - bounds(lo)[1])
+    num = liq * (hi_sqrt - sqrt_tick(lo))
     principal = num // d.Q96
     cap = (num + d.Q96 - 1) // d.Q96
     stamp = int(block["timestamp"], 16)
     deadline = stamp + 120 if deadline is None else deadline
     check(deadline > stamp, "Deadline must be later than the pinned block.")
-    legs = [
-        (PM, remove(nft, liq, principal, holder, deadline)),
-        *deposit_legs(hook, liq, cap, cap, series=series),
-    ]
+    allowance = read(f.WETH, "allowance(address,address)", holder, hook)[0]
+    legs = [(PM, remove(nft, liq, principal, holder, deadline))]
+    if allowance < cap:
+        legs.append((f.WETH, d.calldata("approve(address,uint256)", hook, cap)))
+    legs.append((hook, d.calldata("deposit(uint256,uint128,uint256)", series, liq, cap)))
     data = multisend([{"to": to, "data": data} for to, data in legs])
     outcome = simulate(rpc, holder, data, pin)
     result = {
@@ -101,7 +99,9 @@ def preview(rpc, holder, nft, hook, series, deadline=None):
         "principalWETH": principal,
         "maxDepositWETH": cap,
         "baseRoundingWei": cap - principal,
-        "hookAllowanceBefore": read(f.WETH, "allowance(address,address)", holder, hook)[0],
+        "hookAllowanceBefore": allowance,
+        "newWethApproval": cap if allowance < cap else None,
+        "expectedHookAllowanceAfter": allowance if allowance == 2**256 - 1 else max(0, allowance - cap),
         "safeWETH": read(f.WETH, "balanceOf(address)", holder)[0],
         "deadline": deadline,
         "simulation": outcome,

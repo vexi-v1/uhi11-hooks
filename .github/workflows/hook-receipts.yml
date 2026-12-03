@@ -60,6 +60,7 @@ jobs:
           python3 research/rangecall-fork/routing/observed/market.py
           python3 research/rangecall-fork/routing/observed/proof.py
           python3 research/rangecall-existing-ranges/migration/verify.py
+          python3 research/rangecall-existing-ranges/migration/verify.py --require-standing research/rangecall-existing-ranges/migration/standing-grants.json.gz
           python3 research/stryke-premium/lifecycle/verify.py > "$RUNNER_TEMP/stryke-lifecycle.json"
           cmp research/stryke-premium/lifecycle/results.json "$RUNNER_TEMP/stryke-lifecycle.json"
           python3 research/rangecall-fork/joint/assess.py research/rangecall-fork/joint/original.json --verify

@@ -184,9 +184,7 @@ def mine():
                     (f.WETH, d.calldata("approve(address,uint256)", PERMIT2, maximum)),
                     (
                         PERMIT2,
-                        d.calldata(
-                            "approve(address,address,uint160,uint48)", f.WETH, PM, maximum, deadline
-                        ),
+                        d.calldata("approve(address,address,uint160,uint48)", f.WETH, PM, maximum, deadline),
                     ),
                 ],
             ),
@@ -280,16 +278,20 @@ def mine():
                 ],
             }
 
-        def branch(label, atomic, cap, success, topup=False):
+        def branch(label, atomic, cap, success, topup=False, prior_allowance=0, reset_grant=False):
             snap = n.rpc("evm_snapshot")
             stamp = n.timestamp
             if topup:
                 n.invoke("dust.transfer", admin, f.WETH, "transfer(address,uint256)", who, 1)
+            grant = None
+            if prior_allowance:
+                grant_data = d.calldata("approve(address,uint256)", hook, prior_allowance)
+                grant = executed(label + ".grant", lambda: safe.execute(label + ".grant", f.WETH, grant_data))
             start = state()
             txs = []
             intermediate = None
             plan = None
-            if label in ("atomic", "dry.empty", "dry.dust"):
+            if label in ("atomic", "dry.empty", "dry.dust") or (prior_allowance and not reset_grant):
                 from prepare import preview, rpc_transport
                 from safe_plans import read_endpoint
 
@@ -303,6 +305,8 @@ def mine():
                 )
                 intermediate = state()
             calls = ([withdrawal] if atomic else []) + deposit_legs(hook, liq, cap, maximum)
+            if prior_allowance >= maximum and not reset_grant:
+                calls = [withdrawal, calls[-1]]
             txs.append(attempt(label + ".deposit", calls, bad=not success))
             end = state()
             if not success:
@@ -313,10 +317,28 @@ def mine():
                     and end["ordinaryCore"][0] == 0
                     and end["shares"] == end["hookCore"][0] == liq
                 )
-                assert start["marks"] == end["marks"] == [mark, mark] and end["allowances"] == [0, 0, 0]
+                residual = (
+                    prior_allowance if prior_allowance == 2**256 - 1 else max(0, prior_allowance - maximum)
+                )
+                if reset_grant:
+                    residual = 0
+                assert start["marks"] == end["marks"] == [mark, mark] and end["allowances"] == [
+                    residual,
+                    0,
+                    0,
+                ]
             out = {"start": start, "intermediate": intermediate, "end": end, "transactions": txs}
             if plan:
                 out["preview"] = plan
+                if prior_allowance:
+                    from safe_prepare import multisend
+
+                    assert success and plan["safeTransaction"]["data"] == multisend(
+                        [{"to": to, "data": data} for to, data in calls]
+                    )
+                    assert plan["expectedHookAllowanceAfter"] == end["allowances"][0]
+            if grant:
+                out["initialGrant"] = grant
             if label == "atomic" and success:
                 # A funded local buyer at the prior finalist bid offset; this only prices the illustrative premium.
                 bidder = n.actors[3]
@@ -365,6 +387,14 @@ def mine():
         for atomic, name in ((True, "atomic"), (False, "split")):
             results[name] = branch(name, atomic, maximum, True)
             results[name + ".tight"] = branch(name + ".tight", atomic, maximum - 1, False)
+        standing = {
+            label: branch(label, True, maximum, True, prior_allowance=grant)
+            for label, grant in (("finite", maximum + 123), ("short", maximum - 1), ("unlimited", 2**256 - 1))
+        }
+        standing["finite.reset"] = branch(
+            "finite.reset", True, maximum, True, prior_allowance=maximum + 123, reset_grant=True
+        )
+        assert standing["finite.reset"]["start"] == standing["finite"]["start"]
         original_still = read(f.STATE, "getPositionLiquidity(bytes32,bytes32)", f.HISTORICAL_POOL_ID, ID)[0]
         assert (
             original_still == liq
@@ -390,14 +420,13 @@ def mine():
             "mint": mint_tx,
             "openingTx": artifact("series.open"),
             "setupGas": {
-                k: v["gasUsed"]
-                for k, v in n.receipts.items()
-                if k.startswith("setup.") or k == "safe.create"
+                k: v["gasUsed"] for k, v in n.receipts.items() if k.startswith("setup.") or k == "safe.create"
             },
             "dustlessFailure": zero_failed,
             "oneWeiFunded": zero_success,
             "feeGeneration": path,
             "results": results,
+            "standingGrants": standing,
         }
 
 

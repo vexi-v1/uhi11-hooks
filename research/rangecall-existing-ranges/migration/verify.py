@@ -1,6 +1,7 @@
 """Verify the fork transaction, Safe signatures and LP inventory from the saved experiment."""
 
 import argparse
+import gzip
 import json
 from pathlib import Path
 
@@ -98,9 +99,19 @@ def verify(s):
                 evm, who, s["owner"], record["authorization"], target, data, operation, outer["input"]
             )
 
-        for label, case in [*br.items(), ("empty", s["dustlessFailure"]), ("dust", s["oneWeiFunded"])]:
+        standing = s.get("standingGrants", {})
+        if standing:
+            assert set(standing) == {"finite", "short", "unlimited", "finite.reset"}
+            assert standing["finite"]["start"] == standing["finite.reset"]["start"]
+            assert standing["finite"]["end"]["balances"] == standing["finite.reset"]["end"]["balances"]
+        for label, case in [
+            *br.items(),
+            *standing.items(),
+            ("empty", s["dustlessFailure"]),
+            ("dust", s["oneWeiFunded"]),
+        ]:
             atomic = not label.startswith("split")
-            good = label in ("atomic", "split", "dust")
+            good = label in ("atomic", "split", "dust") or label in standing
             rows = case["transactions"]
             last = rows[-1]
             start, end = case["start"], case["end"]
@@ -108,9 +119,21 @@ def verify(s):
                 start["nftLiquidity"] == start["ordinaryCore"][0] == L
                 and start["hookCore"][0] == start["shares"] == 0
             )
-            assert start["nftOwner"] == end["nftOwner"] == who and end["allowances"] == start[
-                "allowances"
-            ] == [0, 0, 0]
+            grant = {
+                "finite": need + 123,
+                "short": need - 1,
+                "unlimited": 2**256 - 1,
+                "finite.reset": need + 123,
+            }.get(label, 0)
+            if grant:
+                safe_auth(
+                    case["initialGrant"], f.WETH, d.calldata("approve(address,uint256)", hook, grant), 0, 1
+                )
+            residual = grant if grant == 2**256 - 1 else max(0, grant - need)
+            if label == "finite.reset":
+                residual = 0
+            assert start["nftOwner"] == end["nftOwner"] == who and start["allowances"] == [grant, 0, 0]
+            assert end["allowances"] == [residual, 0, 0]
             assert start["marks"] == end["marks"] == [int(anchor["sqrt"])] * 2
             assert start["balances"] == ([1, 0] if label == "dust" else [0, 0])
             assert len(rows) == (1 if atomic else 2)
@@ -120,10 +143,12 @@ def verify(s):
                 assert middle["balances"] == withdrawn and middle["nftLiquidity"] == middle["shares"] == 0
             cap = principal if label.endswith("tight") else need
             calls = ([extract] if atomic else []) + deposit_legs(hook, L, cap, need)
+            if grant >= need and label != "finite.reset":
+                calls = [extract, calls[-1]]
             data = multisend([{"to": target, "data": calldata} for target, calldata in calls])
             safe_auth(last, MULTI, data, 1, int(good))
             txs = [row["tx"] for row in rows]
-            if label in ("empty", "dust", "atomic"):
+            if label in ("empty", "dust", "atomic") or (label in standing and label != "finite.reset"):
                 preview = case["preview"]
                 assert (
                     preview["principalWETH"] == principal
@@ -131,6 +156,12 @@ def verify(s):
                     and preview["baseRoundingWei"] == 1
                 )
                 assert preview["blockHash"] == last["tx"]["parentHash"] and preview["safe"] == who
+                if grant:
+                    assert (
+                        preview["hookAllowanceBefore"] == grant
+                        and preview["expectedHookAllowanceAfter"] == residual
+                    )
+                    assert preview["newWethApproval"] == (need if grant < need else None)
                 if good:
                     assert (
                         preview["simulation"]["status"] == "succeeded"
@@ -138,9 +169,7 @@ def verify(s):
                     )
                     assert preview["safeTransaction"]["nonce"] == last["authorization"]["nonce"]
                 else:
-                    assert (
-                        preview["simulation"]["status"] == "reverted" and "safeTransaction" not in preview
-                    )
+                    assert preview["simulation"]["status"] == "reverted" and "safeTransaction" not in preview
             if good:
                 assert (
                     changes(txs) == [sub, new]
@@ -174,8 +203,7 @@ def verify(s):
         check_tx(bid, 1)
         paid = premium["paidToLP"]
         assert (
-            bid["signer"].lower() != who
-            and moved([bid], f.USDC, bid["signer"], f.MANAGER) == paid == 107857
+            bid["signer"].lower() != who and moved([bid], f.USDC, bid["signer"], f.MANAGER) == paid == 107857
         )
         claim = premium["claim"]
         safe_auth(claim, hook, d.calldata("claimPremium(uint256)", 1), 0, 1)
@@ -194,4 +222,14 @@ def verify(s):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("capture", type=Path, nargs="?", default=HERE / "local.json")
-    verify(json.loads(p.parse_args().capture.read_text()))
+    p.add_argument(
+        "--require-standing", action="store_true", help="Require the four signed standing-grant controls."
+    )
+    args = p.parse_args()
+    capture = args.capture
+    opener = gzip.open if capture.suffix == ".gz" else open
+    with opener(capture, "rt", encoding="utf-8") as evidence:
+        sample = json.load(evidence)
+    if args.require_standing:
+        assert set(sample["standingGrants"]) == {"finite", "short", "unlimited", "finite.reset"}
+    verify(sample)

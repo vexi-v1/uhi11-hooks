@@ -41,6 +41,7 @@ With Python and Foundry, verify the saved outer signatures, Safe authorization d
 
 ```sh
 python3 research/rangecall-existing-ranges/migration/verify.py
+python3 research/rangecall-existing-ranges/migration/verify.py --require-standing research/rangecall-existing-ranges/migration/standing-grants.json.gz
 ```
 
 To run again with fresh keys, initialize the pinned dependencies and compile. The replay needs an Ethereum archive serving the source block and its fee history. The default endpoint or `UHI_ARCHIVE_RPC` supplies reads. All signed calls run on a private Anvil. Use a new output path. Token results are deterministic, while signature calldata changes gas by small amounts.
@@ -58,3 +59,13 @@ For a Safe that already owns a matching ordinary NFT, give the preview the **int
 python3 research/rangecall-existing-ranges/migration/prepare.py \
   --rpc "$RPC_URL" --safe "$LP_SAFE" --nft "$TOKEN_ID" --hook "$RANGECALL_HOOK" --series "$SERIES_ID"
 ```
+
+The preview also displays the existing WETH allowance, any new approval in the batch and the
+expected remaining hook allowance. If the current grant covers the deposit, the plan spends it
+directly. In a signed comparison from the same Safe state, a grant of the deposit plus 123 wei
+left exactly 123 wei authorized. The older plan first overwrote the grant and left zero. Reusing
+the grant cost 415,515 gas versus 414,993 for overwriting it, a 522-gas difference including
+the storage refund. Both moved the same liquidity and left the same wallet balances. A grant one
+wei below the required deposit was raised to the exact amount and finished at zero. A standing
+unlimited grant remained unlimited under Ethereum WETH's transfer rules. [Signed cases and
+fee-bearing NFT withdrawals](standing-grants.json.gz).
