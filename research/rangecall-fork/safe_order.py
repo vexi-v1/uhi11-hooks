@@ -10,7 +10,7 @@ from safe_batch import PERMIT2, ROUTER, SafeHolder
 from safe_prepared import CLI, fork, read_endpoint
 
 
-def setup(n, *, bounded_bid=None):
+def setup(n, *, bounded_bid=None, seed_writers=None):
     d = fork.demo
     admin, writer, owner, trader = n.actors
 
@@ -63,8 +63,11 @@ def setup(n, *, bounded_bid=None):
     start = n.timestamp + 3600
     n.invoke("open", admin, hook, "openSeries(int24,int24,uint40,uint40,uint40,uint16,uint128)",
              200, 690, start, start + 3600, start + 86400, 20, 10000 * d.UNIT)
-    n.invoke("deposit", writer, hook, "deposit(uint256,uint128,uint256)", 1, liquidity, d.MAX)
-    n.invoke("plain.deposit", writer, modify, d.MODIFY, plain, f"(200,690,{liquidity},{d.ZERO_WORD})", "0x")
+    if seed_writers is None:
+        n.invoke("deposit", writer, hook, "deposit(uint256,uint128,uint256)", 1, liquidity, d.MAX)
+        n.invoke("plain.deposit", writer, modify, d.MODIFY, plain, f"(200,690,{liquidity},{d.ZERO_WORD})", "0x")
+    else:
+        seed_writers(safe, hook, base, modify, plain, liquidity)
     n.timestamp = start + 1800 - 1
     if bounded_bid is None:
         safe.execute("bid", hook, d.calldata("bid(uint256,uint256,address)", 1, balance, safe.address))
