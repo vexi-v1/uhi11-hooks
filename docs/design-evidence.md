@@ -96,6 +96,14 @@ required 864.15–990.39 USDC in escrow. No position matched the fixed ±840 tic
 payoff experiment, so that experiment's fee-share break-even cannot price the native ranges.
 [LP funding, timing and collateral](../research/floorrange-existing-ranges/README.md).
 
+Repricing the actual LP ticks gave the writer a pooled break-even share of **58.54–58.94%**.
+The LP's worst-six-day comparison with an ordinary position holding 3.414368% in cash
+supported only **10.23–10.46%**. The later fortnight came closest: the LP could pay 50%,
+but only 0.03231 USDC per scheduled day was available for the writer's gas and capital,
+against 0.23258 USDC in modeled costs. A quote from a funded writer able to operate
+within that budget could change our assessment for those later conditions.
+[Native terms, fee growth, exit marks and joint price intervals](../research/floorrange-native-share/README.md).
+
 RangeCall's distinct behavior is visible **after the bid**. The same sell range stays deposited. It
 earns ordinary position fees when price trades inside it, and those swaps determine how much base
 remains deliverable. The holder can buy that base and collect the cash claim on inventory already sold.
