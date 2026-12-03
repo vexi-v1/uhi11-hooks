@@ -2,6 +2,8 @@
 """Compare RangeCall and ordinary v4 choices at one block, before a bid or while holding the right."""
 
 import argparse
+from decimal import Decimal, localcontext
+from fractions import Fraction
 import json
 import os
 from pathlib import Path
@@ -230,7 +232,8 @@ def decision(rpc, options):
 
     if before_bid:
         return compare_entry(out, read, uint, getattr(options, "entry_budget_raw", None),
-                             purchase_venues if compare_v3 else None)
+                             purchase_venues if compare_v3 else None,
+                             getattr(options, "bid_change_gas_quote_raw", None))
 
     receipt = None
     if budget is not None:
@@ -572,7 +575,23 @@ def compare_budget(out, receipt, budget, minimum, quote_input, cash, simulate=No
     return out
 
 
-def compare_entry(out, read, uint, entry_budget=None, purchase_venues=None):
+def standalone_spot_cost(spend, bought, base_decimals, quote_decimals, extra_gas=None):
+    """Cost of the same positive spot fill relative to keeping its QUOTE with the bid-only route."""
+    def price(total):
+        row = {"quoteAtoms": str(total), "baseAtoms": str(bought)}
+        if base_decimals is not None and quote_decimals is not None:
+            rate = Fraction(total * 10**base_decimals, bought * 10**quote_decimals)
+            row["quotePerBase"] = {"numerator": str(rate.numerator), "denominator": str(rate.denominator)}
+        return row
+
+    cost = {"beforeGas": price(spend)}
+    if extra_gas is not None:
+        cost["incrementalGasQuoteRaw"] = str(extra_gas)
+        cost["withGas"] = price(spend + extra_gas)
+    return cost
+
+
+def compare_entry(out, read, uint, entry_budget=None, purchase_venues=None, extra_gas=None):
     """Price the buyer’s choices from the same wallet, ordinary pool and block."""
     hook, buyer, series, target = out["hook"], out["holder"], out["series"], out["requestedBaseRaw"]
     quote, spot = out["quoteToken"], out["spot"]
@@ -654,8 +673,31 @@ def compare_entry(out, read, uint, entry_budget=None, purchase_venues=None):
                 maximum = premium + change["quoteSpendRaw"]
                 change.update(maxBidPremiumRaw=premium, maxCombinedQuoteSpendRaw=maximum,
                               guaranteedUnspentEntryQuoteRaw=spendable - maximum)
+        if change["status"] == "quoted":
+            change["standaloneSpotCost"] = standalone_spot_cost(
+                change["quoteSpendRaw"], change["baseReceivedRaw"], out.get("baseDecimals"), out.get("quoteDecimals"), extra_gas
+            )
         out["spotWithBidChange"] = change
     return dict(out, bid=bid, spotAtPremium=spot_quote(True, premium))
+
+
+def present_spot_cost(result):
+    cost = result.get("spotWithBidChange", {}).get("standaloneSpotCost")
+    if cost is None:
+        return
+    for key, label in (("beforeGas", "before gas"), ("withGas", "including the supplied extra gas")):
+        if key not in cost:
+            continue
+        row = cost[key]
+        if "quotePerBase" in row:
+            rate = row["quotePerBase"]
+            with localcontext() as context:
+                context.prec = 9
+                display = Decimal(rate["numerator"]) / Decimal(rate["denominator"])
+            unit = f"about {display} QUOTE per BASE"
+        else:
+            unit = f"{row['quoteAtoms']} QUOTE atoms per {row['baseAtoms']} BASE atoms"
+        print(f"Break-even mark on the extra spot holding {label}  {unit}")
 
 
 def present(result):
@@ -799,6 +841,8 @@ def main():
     parser.add_argument("--before-bid", action="store_true", help="compare a whole-lot bid and ordinary spot purchases with the current wallet funds")
     parser.add_argument("--entry-budget-raw", type=int,
                         help="optional QUOTE spending limit, in raw units, before bidding")
+    parser.add_argument("--bid-change-gas-quote-raw", type=int,
+                        help="estimated extra fee or fee ceiling for bid plus spot over bid alone, in QUOTE atoms")
     parser.add_argument("--holder", "--buyer", required=True, help="wallet evaluated at the pinned block")
     parser.add_argument("--hook", required=True)
     parser.add_argument("--series", type=int, required=True)
@@ -840,6 +884,11 @@ def main():
         parser.error("A minimum BASE requires a fixed closing QUOTE budget")
     if options.entry_budget_raw is not None and not options.before_bid:
         parser.error("--entry-budget-raw requires --before-bid")
+    if options.bid_change_gas_quote_raw is not None:
+        if not options.before_bid or options.entry_budget_raw is None:
+            parser.error("--bid-change-gas-quote-raw requires --before-bid and --entry-budget-raw")
+        if not 0 <= options.bid_change_gas_quote_raw < 2**256:
+            parser.error("--bid-change-gas-quote-raw must be a nonnegative uint256 in QUOTE atoms")
     if options.safe_route == "bidPlusSpot" and (not options.before_bid or options.entry_budget_raw is None):
         parser.error("bidPlusSpot requires --before-bid and an explicit --entry-budget-raw")
     if options.before_bid and (options.safe_route not in (None, "bidPlusSpot") or options.liquidate):
@@ -864,8 +913,11 @@ def main():
     if options.human and options.safe_route:
         from safe_prepare import present_safe
         present_safe(result["safeBatch"])
+        if result["safeBatch"]["status"] == "prepared":
+            present_spot_cost(result)
     elif options.human:
         present(result)
+        present_spot_cost(result)
     else:
         # JavaScript wallets can parse these amounts as BigInt without losing token atoms.
         result["series"] = str(result["series"])

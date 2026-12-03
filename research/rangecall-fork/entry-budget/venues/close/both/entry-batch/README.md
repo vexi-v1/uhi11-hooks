@@ -20,6 +20,17 @@ Buying WETH outright with all 25 USDC delivered 0.014427608395294334 WETH and no
 
 The bid-only control and the atomic purchase end with the same right. Subtract the cash spent on spot and the extra gas from the mark of the additional WETH. The common dated gas rate was 0.591831705 gwei and the entry mark was 1,736.263153 USDC/WETH. At 20 bps the additional purchase was **0.080676 USDC behind** retaining the change at entry and **1.120432 USDC ahead** at the later 1,834.265489 mark. At 134 bps spending 0.509747 USDC added 0.123238 USDC of gas. Its extra WETH was **0.122215 USDC behind at entry and 0.093385 USDC behind later**. The late mark records the value of WETH held, with no resale or additional transaction. These two reserve settings describe one selected morning. [Dated gas and market marks](../../../../../fees/README.md)
 
+### The mark a wallet can see at bidding
+
+The pre-bid CLI now shows the cost per WETH of the additional spot holding at the same block. Both choices acquire the same right and pay the same premium. The optional fee input is the difference between the full atomic and bid-only transaction costs. Here the two signed differences were 119,955 and 119,931 gas. Rounding their USDC value up to token atoms gives 123,263 at 20 bps and 123,239 at 134 bps.
+
+| Reserve | Spot-only cost basis before gas (USDC/WETH) | With the supplied fee ceiling (USDC/WETH) |
+| --- | ---: | ---: |
+| 20 bps | 1,732.788393 | 1,742.845823 |
+| 134 bps | 1,732.785400 | 2,151.712318 |
+
+For the same 134-bp bid, the 0.509747-USDC spot purchase leaves far less WETH to absorb the incremental gas than the 21.236905-USDC order at 20 bps. Both marks use only the spot fill and supplied fee. An operator can substitute an estimate available before signing. These rounded fee ceilings are retrospective checks from the archived transactions. Calldata for a fresh Safe signature can change the actual gas used. The offline check compares both outer receipts and wallet balances with the exact CLI numerator and denominator. Re-mining also compares the normal CLI with and without the fee input at the same decision parent and verifies equal unsigned Safe transaction hashes and calldata. [Wallet argument and units](../../../../../../../tools/rangecall-holder/README.md) · [Exact break-even checks](cost_basis.py)
+
 ### What a failed minimum does
 
 With the spot minimum raised by one WETH atom, the execution trace shows the hook's bid call succeeding with its clearing price in the return data before the router reverted. The failed atomic receipt has no logs. The auction state, original allowances, Safe nonce, spot pool balances, tick and liquidity all returned to their starting values. The Safe had 25 USDC, zero WETH and no right. Signing the two calls separately left the Safe with the right and the USDC shown in the bid-only row. The failed second transaction left its spot pool and allowances as they were after the bid. The relayer still paid the gas on failed transactions. [Signed receipts](receipts.json.gz)
@@ -33,6 +44,7 @@ The public buyer CLI supplies the unsigned, positively simulated two-call plan. 
 ```sh
 p=research/rangecall-fork/entry-budget/venues/close/both/entry-batch
 python3 "$p/witness.py"
+python3 "$p/cost_basis.py"
 git submodule update --init --recursive
 forge build
 python3 "$p/witness.py" --mine /tmp/new-entry-batch.json.gz

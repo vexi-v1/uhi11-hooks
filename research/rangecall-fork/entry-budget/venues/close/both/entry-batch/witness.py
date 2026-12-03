@@ -51,7 +51,7 @@ def intended(case, decision, tighter=False):
     ]
 
 
-def entry_quote(safe, hook, parent):
+def entry_quote(safe, hook, parent, gas_quote=None):
     with read_endpoint(safe.n) as url:
         args = [
             sys.executable,
@@ -84,7 +84,11 @@ def entry_quote(safe, hook, parent):
             "--deadline-seconds",
             "120",
         ]
-        return json.loads(subprocess.check_output(args, text=True))
+        if gas_quote is not None:
+            args.extend(["--bid-change-gas-quote-raw", str(gas_quote)])
+        result = json.loads(subprocess.check_output(args, text=True))
+        assert result["block"]["hash"] == parent
+        return result
 
 
 def capture():
@@ -109,6 +113,17 @@ def capture():
             venues = prices["states"](safe.read, ANCHOR)
             assert venues == refs["venueStates"]["bid"]
             decision = entry_quote(safe, hook, parent)
+            # Fee caps from the two previously signed complete atomic and bid-only transactions.
+            # At this parent neither this decision nor the calldata depends on a later BASE price.
+            gas_cap = {20: 123_263, 134: 123_239}[self.reserve_bps]
+            with_cap = entry_quote(safe, hook, parent, gas_cap)
+            costs = with_cap["spotWithBidChange"].pop("standaloneSpotCost")
+            without = decision["spotWithBidChange"]["standaloneSpotCost"]
+            assert costs["beforeGas"] == without["beforeGas"] and set(without) == {"beforeGas"}
+            assert costs["incrementalGasQuoteRaw"] == str(gas_cap)
+            assert (int(costs["withGas"]["quoteAtoms"]) - int(costs["beforeGas"]["quoteAtoms"])) == gas_cap
+            with_cap["spotWithBidChange"]["standaloneSpotCost"] = without
+            assert with_cap == decision  # Same pinned quote, guard, simulation, Safe hash and unsigned bytes.
             plan = decision["safeBatch"]
             assert plan["status"] == "prepared" and plan["simulation"]["status"] == "succeeded", plan
             case = dict(

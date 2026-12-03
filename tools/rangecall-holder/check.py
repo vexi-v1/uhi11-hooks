@@ -208,7 +208,7 @@ def check_order(n, url, base0):
     def wallet():
         return [read(token, "balanceOf(address)", holder)[0] for token in (base, quote)]
 
-    def compare(amount=request, who=holder, block=None, spacing=10, expected_pool=None, liquidate=False, before_bid=False, entry_budget=None, budget=None, minimum=None, decimal_budget=False):
+    def compare(amount=request, who=holder, block=None, spacing=10, expected_pool=None, liquidate=False, before_bid=False, entry_budget=None, budget=None, minimum=None, decimal_budget=False, bid_change_gas=None, gas_error=None):
         head = n.rpc("eth_getBlockByNumber", "latest", False)
         pinned = block or head
         # Historical comparisons revisit an exact hash. Fresh comparisons exercise numeric input.
@@ -236,12 +236,18 @@ def check_order(n, url, base0):
         args.extend(["--before-bid"] if before_bid else ["--lens", lens])
         if entry_budget is not None:
             args.extend(["--entry-budget-raw", str(entry_budget)])
+        if bid_change_gas is not None:
+            args.extend(["--bid-change-gas-quote-raw", str(bid_change_gas)])
         if budget is not None:
             args.extend(["--quote-budget" if decimal_budget else "--quote-budget-raw", str(budget)])
             if minimum is not None:
                 args.extend(["--min-base-raw", str(minimum)])
         else:
             args.extend(["--liquidate"] if liquidate else ["--base-raw", str(amount)])
+        if gas_error:
+            rejected = subprocess.run(args, capture_output=True, text=True)
+            assert rejected.returncode == 2 and gas_error in rejected.stderr and not rejected.stdout
+            return
         if expected_pool is not None:
             args.extend(["--spot-pool-id", expected_pool])
             mismatch = subprocess.run(args, capture_output=True, text=True)
@@ -331,14 +337,44 @@ def check_order(n, url, base0):
     budget_route = half["spotAtEntryBudget"]
     assert budget_route["swapKind"] == "exactInput" and budget_route["quoteSpendRaw"] == half["entryBudgetRaw"]
     assert 0 < budget_route["baseReceivedRaw"] < entry["spotAtPremium"]["baseReceivedRaw"]
-    equal = compare(before_bid=True, entry_budget=bid["premiumRaw"])
+    equal = compare(before_bid=True, entry_budget=bid["premiumRaw"], bid_change_gas=7)
     assert equal["bid"]["withinEntryBudget"] and equal["spotAtEntryBudget"] == dict(entry["spotAtPremium"], swapKind="exactInput")
     assert equal["spotWithBidChange"]["status"] == "hold"
+    assert "standaloneSpotCost" not in equal["spotWithBidChange"]
     assert equal["spotWithBidChange"]["maxCombinedQuoteSpendRaw"] == bid["premiumRaw"]
-    change = compare(before_bid=True, entry_budget=2 * bid["premiumRaw"])["spotWithBidChange"]
+    change_decision = compare(before_bid=True, entry_budget=2 * bid["premiumRaw"])
+    change = change_decision["spotWithBidChange"]
     assert change["maxCombinedQuoteSpendRaw"] == 2 * bid["premiumRaw"]
     assert change["quoteSpendRaw"] == bid["premiumRaw"] and change["baseReceivedRaw"] == entry["spotAtPremium"]["baseReceivedRaw"]
     assert half["spotWithBidChange"]["status"] == "unavailable"
+    assert "standaloneSpotCost" not in half["spotWithBidChange"]
+
+    def expected_cost(spent, bought):
+        # Both fixture tokens have 18 decimals. Whole-token price equals the reduced raw ratio.
+        ratio = Fraction(spent, bought)
+        return {"quoteAtoms": str(spent), "baseAtoms": str(bought),
+                "quotePerBase": {"numerator": str(ratio.numerator), "denominator": str(ratio.denominator)}}
+
+    assert change["standaloneSpotCost"] == {"beforeGas": expected_cost(change["quoteSpendRaw"], change["baseReceivedRaw"])}
+    for budget, gas, kind in ((2 * bid["premiumRaw"], 0, "exactInput"), (2**256-1, 2**256-1, "exactOutput")):
+        baseline = change_decision if kind == "exactInput" else compare(before_bid=True, entry_budget=budget)
+        total = compare(before_bid=True, entry_budget=budget, bid_change_gas=gas)
+        leg = total["spotWithBidChange"]
+        cost = leg.pop("standaloneSpotCost")
+        original = baseline["spotWithBidChange"].pop("standaloneSpotCost")
+        assert total == baseline and leg["swapKind"] == kind  # Displaying gas cannot change the spend or minimum.
+        spent, bought = leg["quoteSpendRaw"], leg["baseReceivedRaw"]
+        if kind == "exactOutput":
+            assert bought == request and spent == entry["spotFull"]["quoteSpendRaw"]
+            assert spent < total["spendableAtEntryRaw"] - bid["premiumRaw"]
+            change_full = leg
+        assert original == {"beforeGas": expected_cost(spent, bought)}
+        assert cost == {**original, "incrementalGasQuoteRaw": str(gas), "withGas": expected_cost(spent + gas, bought)}
+    if base0:
+        for gas in (-1, 2**256):
+            compare(before_bid=True, entry_budget=1, bid_change_gas=gas, gas_error="nonnegative uint256")
+        for prebid in (False, True):
+            compare(before_bid=prebid, bid_change_gas=0, gas_error="--before-bid and --entry-budget-raw")
     for limit in (entry["spotFull"]["quoteSpendRaw"], 2**256 - 1):
         complete = compare(before_bid=True, entry_budget=limit)
         assert complete["spotAtEntryBudget"] == dict(entry["spotFull"], swapKind="exactOutput")
@@ -367,7 +403,7 @@ def check_order(n, url, base0):
     assert missing["spotFull"]["status"] == missing["spotAtPremium"]["status"] == "unavailable"
     assert missing["bid"] == bid
     entry_wallet = wallet()
-    for key, route in [("spotFull", entry["spotFull"]), ("spotAtPremium", entry["spotAtPremium"]),
+    for key, route in [("spotFull", change_full), ("spotAtPremium", change),
                        ("spotAtEntryBudget", budget_route)]:
         snap, timestamp = n.rpc("evm_snapshot"), n.timestamp
         assert route["status"] == "quoted" and route["balanceCoversSpend"]

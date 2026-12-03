@@ -85,6 +85,11 @@ python3 tools/rangecall-holder/compare.py --rpc "$RPC" --chain-id "$CHAIN_ID" --
   --base 0.75 --before-bid --entry-budget-raw 25000000 --spot-venues v3-and-v4 --safe-route bidPlusSpot
 ```
 
+For a positive spot purchase, `spotWithBidChange.standaloneSpotCost.beforeGas` reports the mark at which the extra BASE would equal the QUOTE kept by bidding alone. Both choices buy the same right. The calculation divides the spot leg's QUOTE spend by its BASE delivery. An exact-input leg uses its fixed spend and minimum delivery. An exact-output leg uses its actual quoted spending cap and exact target. If token decimals are available, `quotePerBase` is a reduced fraction of whole QUOTE per whole BASE. `quoteAtoms` and `baseAtoms` are always exact integer strings. A zero spot leg or unavailable quote has no holding to price.
+
+To include an estimated incremental fee or its upper limit, append `--bid-change-gas-quote-raw N` to the pre-bid command above. Supply the total extra cost of the complete bid-plus-spot transaction over a bid-only transaction for the same wallet, converted to QUOTE atoms. For a fee ceiling, round the conversion up. The optional `withGas` fraction adds N to the spot spend and keeps the same BASE quantity. Use `--human` for a rounded mark. A wallet fee estimate informs this comparison. The network still charges the actual transaction fee. The flag leaves the bid, swap limits and Safe transaction intact. This mark values the additional BASE on its own. Realizing it through a subsequent sale also incurs that sale's spread and gas. [Two signed fee comparisons](../../research/rangecall-fork/entry-budget/venues/close/both/entry-batch/README.md)
+
+
 ## Exit when an order is cancelled
 
 Use `--liquidate` when the holder wants **zero additional BASE**. It compares the cash claim with exercising for every available BASE and selling that exact quantity in the specified ordinary pool. The sale uses the official exact-input quote at the same block. The JSON reports each consumed right's net QUOTE cost in `netQuoteRaw`. A negative cost is a payment to the holder. Holding the right takes no action and pays nothing immediately. Either exit can cost more than waiting.
