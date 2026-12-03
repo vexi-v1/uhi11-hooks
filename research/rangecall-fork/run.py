@@ -3,6 +3,7 @@
 import argparse
 from contextlib import contextmanager
 from decimal import Decimal
+from http.client import IncompleteRead
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 sys.dont_write_bytecode = True
@@ -45,11 +47,46 @@ def archive(method, *params):
     if method not in ("eth_call", "eth_getBlockByNumber"):
         raise ValueError("Historical transport only accepts block and contract reads")
     payload = json.dumps(dict(jsonrpc="2.0", id=1, method=method, params=params)).encode()
-    try:
-        with urlopen(Request(HISTORICAL_RPC, data=payload, headers={"Content-Type": "application/json"}), timeout=30) as r:
-            return json.load(r)["result"]
-    except Exception:
-        raise RuntimeError(f"Archive {method} failed. Check that the endpoint serves November 2026 state.") from None
+    req = Request(HISTORICAL_RPC, data=payload, headers={"Content-Type": "application/json"})
+    anchor = params[-1] if method == "eth_call" else params[0]
+    if isinstance(anchor, dict):
+        anchor = anchor["blockHash"]
+    for attempt in range(1, 4):
+        delay = attempt
+        try:
+            with urlopen(req, timeout=10) as response:
+                reply = json.load(response)
+        except HTTPError as exc:
+            reason = f"HTTP {exc.code}"
+            retry = exc.code in (408, 425, 429, 500, 502, 503, 504)
+            retry_after = exc.headers.get("Retry-After") if exc.headers is not None else None
+            if retry_after is not None:
+                if retry_after.isdecimal() and int(retry_after) <= 5:
+                    delay = max(delay, int(retry_after))
+                else:
+                    retry = False  # Stop this rehearsal instead of calling before the requested delay.
+        except (URLError, OSError, IncompleteRead, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            reason = type(exc).__name__
+            retry = True
+        else:
+            if isinstance(reply, dict) and reply.get("id") == 1 and not reply.get("error") and reply.get("result") is not None:
+                return reply["result"]
+            error = reply.get("error") if isinstance(reply, dict) else None
+            if not isinstance(error, dict):
+                reason, retry = "missing JSON-RPC result", False
+            else:
+                code, message = error.get("code"), str(error.get("message", "")).lower()
+                reason = f"JSON-RPC {code}" if isinstance(code, int) else "unknown JSON-RPC error"
+                transient = ("rate limit", "timeout", "timed out", "overloaded", "temporarily unavailable")
+                retry = "revert" not in message and (
+                    code in (-32002, -32005) or code in (-32000, -32603) and any(t in message for t in transient)
+                )
+        # Keep private endpoint URLs and provider text out of logs. Never retry a write.
+        detail = f"Archive {method} at {anchor} failed on attempt {attempt}/3 ({reason})"
+        if not retry or attempt == 3:
+            raise RuntimeError(detail) from None
+        print(detail + ". Retrying the same read.", file=sys.stderr, flush=True)
+        time.sleep(delay)
 
 
 def verify_envelope(item):
@@ -220,7 +257,8 @@ def run(n, row, safe_batch=False, presenter=None, *, study=None, before_safe_bid
         tag = hex(number)
         block = archive("eth_getBlockByNumber", tag, False)
         data = demo.calldata("getSlot0(bytes32)", HISTORICAL_POOL_ID)
-        state = demo.words(archive("eth_call", {"to": STATE, "data": data}, tag))
+        pin = {"blockHash": block["hash"], "requireCanonical": True}
+        state = demo.words(archive("eth_call", {"to": STATE, "data": data}, pin))
         anchors[label] = dict(block=number, hash=block["hash"], timestamp=int(block["timestamp"], 16), slot0=state)
     opening, bid_mark, closing = (anchors[name]["slot0"] for name in ("open", "bid", "close"))
     demo.check(anchors["close"]["hash"] == expected_fork_hash and slot(original) == closing, "Archive and fork disagree")
