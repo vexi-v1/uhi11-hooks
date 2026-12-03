@@ -2,6 +2,36 @@
 
 A buyer requesting **100 BASE from the demo's 1,198.0161 BASE range** still had a positive mean at the 01:59 bid on the 365 ETHUSDT paths in 2025. Its gain fell from **13.46 to 3.46 bp per offered day** when the buyer took only the 8.3471% of opening inventory it needed. Just **50 of 345 purchased rights** beat their premiums. Physical delivery filled the entire request on **55 of 365 days**. A buyer needing the asset every day would still use the market on the other 310. The comparable late bid gained **16.20 bp** in the 2024 window and lost **16.33 bp** in the 2026 window, before expenses.
 
+[Execution costs and the buyer’s historical break-even price](COSTS.md)
+
+## If the buyer already knows it needs 100 ETH
+
+The buyer can pay for **100 ETH at the bid minute's open** and hold it, wait and buy all 100 at the **23:59 UTC open**, or buy the whole right when eligible and complete any shortfall at 23:59. An ineligible auction leaves the third strategy buying all 100 at 23:59. All three therefore end with 100 ETH on every date, including days with a cap, lapse or skipped auction. The right's bill includes the full premium, strike paid and cash received. The spot bills use the contemporaneous ETHUSDT minute opens, before gas, fees, price impact and funding. They are marks for a fixed quantity; the archive does not establish an executable 100 ETH fill.
+
+### Full calendar year 2025
+
+At 01:59 the right reduced the average bill by **814.49 USDT against buying immediately** and **858.61 USDT against waiting**. Buying immediately was cheaper than the right on **246 of 365 days**. The right beat waiting on 50 days, tied on 20 skipped auctions and cost more on 295 days. At 01:30 the right was the most expensive strategy on average.
+
+| Bid UTC | Buy at bid, mean USDT | Right + market, mean USDT | Buy at 23:59, mean USDT | Early beats right | Early beats wait | Right beats wait |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 01:30 | 306,656.71 | 316,215.04 | 306,643.58 | 302/365 | 182/365 | 43/365 |
+| 01:59 | 306,599.46 | 305,784.97 | 306,643.58 | 246/365 | 185/365 | 50/365 |
+
+Buying immediately funds the entire position and holds its price exposure until cutoff. On the 01:59 schedule the buyer spent **306,599.46 USDT upfront** on average. The right cost **7,481.65 USDT upfront** averaged across all 365 offers, with zero on the 20 skips. The waiting strategy spends zero at the bid. The latter two strategies still need cash to complete purchases at cutoff. A 5% simple annual financing charge on cash spent at the bid, for the 22 hours to cutoff, makes their respective mean bills **306,637.96 / 305,785.91 / 306,643.58 USDT** in the table's column order. The 01:30 interval is 22 hours 29 minutes. This sensitivity finances the upfront spot payment or premium. It assumes no advance strike reserve, reinvestment of cap claims or yield on held ETH.
+
+### Separate 14-day windows
+
+Each window covers November 19 through December 2 UTC. The late-bid right had the lowest average bill in the 2024 window, although early spot beat it on 11 of 14 days. In the 2026 window, waiting had the lowest average bill at both bid times.
+
+| Window and bid UTC | Buy at bid, mean USDT | Right + market, mean USDT | Buy at 23:59, mean USDT | Early beats right | Early beats wait | Right beats wait |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2024 · 01:30 | 340,975.00 | 350,906.61 | 344,523.00 | 12/14 | 8/14 | 2/14 |
+| 2024 · 01:59 | 341,280.14 | 338,805.24 | 344,523.00 | 11/14 | 8/14 | 2/14 |
+| 2026 · 01:30 | 168,812.36 | 176,770.84 | 167,886.93 | 12/14 | 6/14 | 0/14 |
+| 2026 · 01:59 | 168,505.50 | 171,215.40 | 167,886.93 | 12/14 | 6/14 | 1/14 |
+
+The JSON also gives a descriptive count across the 393 distinct dates. Early spot beat the right on 326 days at 01:30 and 269 days at 01:59. The two short windows repeat the same part of the calendar in different years, and ETH's USDT price differs substantially across them. The separate tables preserve those differences. Each date has equal weight in each table, with exactly 100 ETH purchased per date. The subsequent basis-point tables instead normalize each day's opening LP inventory to the same value.
+
 ## What paid the buyer?
 
 All amounts are basis points of the entire opening LP inventory value, averaged over **all offered days**. A skipped auction contributes zero premium and zero option payoff. The buyer pays for the whole right. An eligible fill costs 51.01 bp at 01:30 or 21.42 bp at 01:59. The cash column includes both booked cap claims and cash paid on voluntary exercise. Physical value is the 100 BASE purchased at strike, marked against the same 23:59 opening quote.
@@ -45,7 +75,7 @@ For a buyer who must procure, price all missing units at the common 23:59 open e
 
 ## Reproduce
 
-Run the standard-library script from the repository root. It verifies the pinned official archive checksums, minute timestamps and complete date sets, and reconciles the original all-inventory net per offer, exact-quantity procurement budget, and independent matched LP accounting. It prints unrounded results, positive outcomes by type and every insufficient-inventory date. The existing monthly and daily caches are reused.
+Run the standard-library script from the repository root. It verifies the pinned official archive checksums, minute timestamps and complete date sets, and reconciles the original all-inventory net per offer, exact-quantity procurement budget, and independent matched LP accounting. It prints unrounded results, positive outcomes by type and every insufficient-inventory date. The `known_need` records include pairwise ties and the cheapest-of-three counts at zero carry and 5% APR. They verify the full 100 ETH early and cutoff bills against the raw archive prices for each day. The existing monthly and daily caches are reused.
 
 ```sh
 python3 research/requested-quantity/replay.py

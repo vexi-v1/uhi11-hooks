@@ -207,6 +207,29 @@ def exercise_demo(n, present=False):
     pre_bid = n.rpc("eth_getBlockByNumber", "latest", False)
     pre_bid_nonce = n.rpc("eth_getTransactionCount", holder, "latest")
     buyer_start = balances(holder)
+
+    def restore_pre_bid(snapshot):
+        check(n.rpc("evm_revert", snapshot) and
+              n.rpc("eth_getBlockByNumber", "latest", False)["hash"] == pre_bid["hash"] and
+              n.rpc("eth_getTransactionCount", holder, "latest") == pre_bid_nonce and
+              balances(holder) == buyer_start and holder_right() == 0,
+              "Could not restore the shared pre-bid portfolio")
+
+    # A buyer with a known obligation and cash on hand can buy the entire amount at bid time.
+    early_snapshot = n.rpc("evm_snapshot")
+    n.timestamp = start + 1800 - 1
+    early_tx = n.tx(holder, spot_call, swaps)
+    early_block = n.rpc("eth_getBlockByHash", early_tx["blockHash"], False)
+    early_after = balances(holder)
+    early_paid = buyer_start[1] - early_after[1]
+    check(early_block["parentHash"] == pre_bid["hash"] and early_after[0] == buyer_start[0] + amount and
+          holder_right() == 0 and swap_amounts(early_tx)[:2] == [amount, 2**256 - early_paid],
+          "The pre-bid buyer must pay the observed spot cost for the exact quantity")
+    # Advance the early buyer's pool to the common later mark. Its own earlier order changes trader input.
+    _, early_move = advance(twin)
+    check(early_move[2] == target and balances(holder) == early_after, "Early buyer did not hold through the move")
+    restore_pre_bid(early_snapshot)
+
     no_bid_snapshot = n.rpc("evm_snapshot")
     n.timestamp = start + 1800
     n.rpc("evm_setNextBlockTimestamp", n.timestamp)
@@ -221,6 +244,8 @@ def exercise_demo(n, present=False):
     no_bid_end = balances(holder)
     no_bid_right_after = holder_right()
     no_bid_paid = no_bid_before[1] - no_bid_end[1]
+    check(early_tx["transactionHash"] == no_bid_tx["transactionHash"] and early_tx["blockHash"] != no_bid_tx["blockHash"],
+          "The identical spot order should have distinct early and late execution blocks")
     check(no_bid_before == buyer_start and no_bid_right_before == no_bid_right_after == 0,
           "The spot-only buyer must retain the premium and hold no right")
     check(no_bid_signed["from"].lower() == holder.lower() and no_bid_signed["to"].lower() == swaps.lower() and
@@ -228,13 +253,13 @@ def exercise_demo(n, present=False):
           "The skipped bid must leave the wallet's original nonce for its spot purchase")
     check(no_bid_end[0] - no_bid_before[0] == amount and no_bid_paid > 0 and
           swap_amounts(no_bid_tx)[:2] == [amount, 2**256 - no_bid_paid], "No-bid wallet and v4 swap disagree")
-    check(n.rpc("evm_revert", no_bid_snapshot) and
-          n.rpc("eth_getBlockByNumber", "latest", False)["hash"] == pre_bid["hash"] and
-          n.rpc("eth_getTransactionCount", holder, "latest") == pre_bid_nonce and balances(holder) == buyer_start,
-          "Could not restore the shared pre-bid portfolio")
+    restore_pre_bid(no_bid_snapshot)
 
     n.timestamp = start + 1800 - 1
     bid = n.send(holder, hook, "bid(uint256,uint256,address)", 1, MAX, holder)
+    bid_block = n.rpc("eth_getBlockByHash", bid["blockHash"], False)
+    check(early_block["timestamp"] == bid_block["timestamp"] and bid_block["parentHash"] == pre_bid["hash"],
+          "The early spot fill and auction purchase must share a decision state and timestamp")
     premium = buyer_start[1] - balances(holder)[1]
     hooked_swap, spot = advance(key)
     plain_swap, plain_spot = advance(twin)
@@ -390,6 +415,13 @@ def exercise_demo(n, present=False):
 
     range_cost = premium + strike - claim
     check(range_cost == buyer_start[1] - after[1], "Premium-inclusive RangeCall cost does not match wallet")
+    check(after[0] == early_after[0] and early_after[1] - after[1] == range_cost - early_paid,
+          "Buying at the auction time must reconcile to the final holder portfolio")
+    early_control = dict(walletBefore=buyer_start, walletAfter=early_after, quotePaid=early_paid,
+                         commonPreBidBlockHash=pre_bid["hash"], fillTimestamp=int(early_block["timestamp"], 16),
+                         secondsUntilPhysicalDecision=int(ex_block["timestamp"], 16) - int(early_block["timestamp"], 16),
+                         spotReceipt=early_tx, actualGas=int(early_tx["gasUsed"], 16),
+                         upfrontQuoteAbovePremium=early_paid - premium, rangeCostMinusEarlySpot=range_cost - early_paid)
     edge = no_bid_paid - range_cost
     check(holder_right() == 0 and after[0] == no_bid_end[0] and after[1] - no_bid_end[1] == edge,
           "The two full buyer portfolios must finish with equal base and no right")
@@ -431,7 +463,7 @@ def exercise_demo(n, present=False):
                       markValueAtPreTradePriceRoundedDown=amount * target**2 // Q96**2,
                       spotReceipt=spot_tx, spotSignedTransaction=spot_signed, bidReceipt=bid,
                       approvalReceipts={"hook": hook_approval, "spotRouter": spot_approval},
-                      noBidControl=no_bid_control, existingHolderComparison=holder_control,
+                      noBidControl=no_bid_control, earlySpotControl=early_control, existingHolderComparison=holder_control,
                       gasUsed=gas, additionalRangeGas=gas_deltas, breakEven=thresholds,
                       spotMinusRangeQuoteAt1GweiAnd3000QuotePerNative=illustrative_difference)
     return dict(chainId=31337, buyerComparison=comparison, staleFillControl=stale_control, tokenDecimals=18, baseToken=base, quoteToken=quote,

@@ -52,6 +52,14 @@ The holder can exercise for cash alone and then buy 100 BASE on spot. The runner
 
 This comparison treats the earlier premium and bid gas as sunk on both paths. Buying spot at opening would carry BASE exposure for the intervening period. A path that leaves too little inventory for the 100 BASE minimum would revert the guarded exercise.
 
+### If the buyer already knows it will need 100 BASE
+
+Starting from the same 250 QUOTE and zero BASE, a third buyer sends the spot order at **the auction bid time**. Its swap pays **100.070039020310315191 QUOTE** for exactly 100 BASE, uses **155,138 gas** and takes the price exposure immediately. It owns the full quantity even if the later rally exhausts the sell range. The runner moves the market to the common closing mark and verifies the buyer still holds 100 BASE and 149.929960979689684809 QUOTE.
+
+On this rising path, buying early costs **3.207681824039842290 QUOTE less** before gas than buying and exercising the right. The buyer commits **93.958956809180164458 more QUOTE upfront** than paying the premium. RangeCall leaves the buyer a later choice if its procurement need changes, at the cost of that premium and uncertain physical supply. The demo compresses the price move into three seconds. Funding and the value of being able to decline depend on the actual term and buyer.
+
+The early and late spot orders have identical signed bytes and distinct execution blocks, prices, gas and balances. A fresh `--json` run includes the early receipt under `buyerComparison.earlySpotControl` and the late receipt under `buyerComparison.noBidControl`.
+
 ## When the quote misses by one wei
 
 On a separate local branch, one trader buys BASE from the hooked pool after the holder prepares the 100 BASE order. The swap ends at tick 648, below the cap at +690, leaving **99.999999999999999999 BASE**. The fresh cash claim is 25.410730881548356544 QUOTE and the gross strike for the remaining inventory is 102.020031989393413797 QUOTE. Both satisfy the holder's original cash limits.

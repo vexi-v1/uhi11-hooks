@@ -10,6 +10,7 @@ from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
+from zipfile import ZipFile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -38,8 +39,9 @@ def evaluate(bars, minute, target):
     original = timing.replay_bid(bars, minute)
     market_mark = bars[-1].open
     market_cost = target * market_mark
+    bid_spot_cost = target * bars[minute].open
     if original is None:
-        return {"eligible": False, "market_cost": market_cost}
+        return {"eligible": False, "market_cost": market_cost, "bid_spot_cost": bid_spot_cost}
     premium = timing.ask(minute)
     x, y = model.range_amounts(market_mark, timing.K, timing.CAP, timing.LIQUIDITY)
     available_cash = max(0.0, min(timing.CAP_CASH, y - timing.K * (1 - x)))
@@ -49,6 +51,7 @@ def evaluate(bars, minute, target):
         "eligible": True,
         "premium": premium,
         "market_cost": market_cost,
+        "bid_spot_cost": bid_spot_cost,
         "insufficient": insufficient,
         "original_net": original.buyer_net,
     }
@@ -135,6 +138,32 @@ def daily(bars, target):
     return {minute: evaluate(bars, minute, target) for minute in TIMES}
 
 
+def absolute_marks(archive):
+    """Read midnight, bid and cutoff opens from the same checksummed bars."""
+    with ZipFile(archive) as source, source.open(archive.stem + ".csv") as prices:
+        marks = {}
+        for i, line in enumerate(prices):
+            minute = i % 1440
+            if minute in (0, *TIMES, 1439):
+                marks[minute] = float(line.split(b",", 2)[1])
+            if minute == 1439:
+                yield marks
+                marks = {}
+
+
+def attach_inventory(rows, prices, target):
+    # The option model normalizes the opening sale inventory to one. Reconcile the
+    # scaled budget with buying 100 actual ETH at the raw bid and cutoff opens.
+    for (day, values), marks in zip(rows, prices, strict=True):
+        inventory_usdt = marks[0] * 100 / target
+        for minute, row in values.items():
+            for field, time in (("bid_spot_cost", minute), ("market_cost", 1439)):
+                if not math.isclose(row[field] * inventory_usdt, 100 * marks[time], rel_tol=1e-12):
+                    raise ValueError(f"{day}: normalized {field} differs from the raw 100 ETH purchase")
+            row["opening_inventory_usdt"] = inventory_usdt
+        yield day, values
+
+
 def read_samples(monthly, daily_cache, target):
     annual = timing.annual
     year_root = HERE.parent / "annual-replay"
@@ -154,7 +183,8 @@ def read_samples(monthly, daily_cache, target):
     for month in range(1, 13):
         name = f"ETHUSDT-1m-2025-{month:02d}.zip"
         archive = annual.verified_archive((name, hashes[name]), monthly)
-        full.extend((d, r) for d, r, _ in annual.month_rows(archive, month, reader))
+        month_rows = ((d, r) for d, r, _ in annual.month_rows(archive, month, reader))
+        full.extend(attach_inventory(month_rows, absolute_marks(archive), target))
     if [d for d, _ in full] != [
         date(2025, 1, 1) + timedelta(days=i) for i in range(365)
     ]:
@@ -167,10 +197,55 @@ def read_samples(monthly, daily_cache, target):
             d = date(year, 11, 19) + timedelta(days=offset)
             bars, digest = model.load_day(d, daily_cache)
             fold.update(f"{d} {digest}\n".encode())
-            rows.append((d, daily(bars, target)))
+            archive = daily_cache / f"ETHUSDT-1m-{d.isoformat()}.zip"
+            rows.extend(attach_inventory([(d, daily(bars, target))], absolute_marks(archive), target))
         if fold.hexdigest() != model.MANIFESTS[year]:
             raise ValueError(f"{year}: input manifest mismatch")
         yield f"{year}-window", rows
+
+
+def known_need(rows, minute):
+    """Three fixed-quantity procurement policies, including screened-out auctions."""
+    offers = [values[minute] for _, values in rows]
+    n = len(offers)
+    pairs = (("early", "wait"), ("early", "right"), ("right", "wait"))
+    hours = (1439 - minute) / 60
+    summary = {"offers": n, "hours_until_cutoff": hours}
+    for label, annual_rate in (("before_carry", 0), ("five_percent_simple_apr", 0.05)):
+        costs = Counter()
+        normalized = Counter()
+        upfront = Counter()
+        cheapest = Counter()
+        counts = {f"{a}_vs_{b}": {"first_cheaper": 0, "tied": 0, "second_cheaper": 0} for a, b in pairs}
+        for entry in offers:
+            premium = entry.get("premium", 0)
+            capital = {"early": entry["bid_spot_cost"], "right": premium, "wait": 0}
+            bill = {"early": entry["bid_spot_cost"], "wait": entry["market_cost"],
+                    "right": entry["cash-fallback"]["procurement"] if entry["eligible"] else entry["market_cost"]}
+            for route in bill:
+                bill[route] += capital[route] * annual_rate * hours / (365 * 24)
+                costs[route] += bill[route] * entry["opening_inventory_usdt"]
+                normalized[route] += bill[route] * model.BPS
+                upfront[route] += capital[route] * entry["opening_inventory_usdt"]
+            lowest = min(bill.values())
+            winners = sorted(k for k, value in bill.items() if math.isclose(value, lowest, rel_tol=0, abs_tol=1e-12))
+            cheapest["+".join(winners)] += 1
+            for a, b in pairs:
+                if math.isclose(bill[a], bill[b], rel_tol=0, abs_tol=1e-12):
+                    key = "tied"
+                else:
+                    key = "first_cheaper" if bill[a] < bill[b] else "second_cheaper"
+                counts[f"{a}_vs_{b}"][key] += 1
+        if any(sum(c.values()) != n for c in counts.values()):
+            raise ArithmeticError("Missing a day in the procurement comparisons")
+        summary[label] = {
+            "mean_100_eth_cost_usdt": {k: v / n for k, v in costs.items()},
+            "mean_cost_bp_of_opening_inventory": {k: v / n for k, v in normalized.items()},
+            "mean_paid_at_bid_usdt": {k: v / n for k, v in upfront.items()},
+            "pairwise_days": counts,
+            "cheapest_of_three_days": dict(cheapest),
+        }
+    return summary
 
 
 def summarize(rows, minute, original):
@@ -220,6 +295,7 @@ def summarize(rows, minute, original):
             * model.BPS,
         )
         summary[mode] = outputs
+    summary["known_need"] = known_need(rows, minute)
     return summary
 
 
@@ -238,11 +314,18 @@ def main():
     target = requested_fraction()
     verify_inventory_edge(target)
     results = {}
+    all_rows = []
     for period, rows in read_samples(args.monthly_cache, args.daily_cache, target):
+        all_rows.extend(rows)
         results[period] = {}
         for minute in TIMES:
             label = f"{minute // 60:02}:{minute % 60:02}"
             results[period][label] = summarize(rows, minute, control[period][label])
+    if len(all_rows) != 393 or len({day for day, _ in all_rows}) != 393:
+        raise ValueError("Expected 393 distinct known-need dates")
+    results["known_need_all_393_days"] = {
+        f"{m // 60:02}:{m % 60:02}": known_need(all_rows, m) for m in TIMES
+    }
     print(json.dumps(results, indent=2, allow_nan=False))
 
 
