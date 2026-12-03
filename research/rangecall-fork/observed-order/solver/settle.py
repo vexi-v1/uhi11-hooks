@@ -88,6 +88,8 @@ class GPv2(sample.Order):
         plain_lp,
         anchors,
         epoch,
+        *,
+        include_standalone=True,
     ):
         n = safe.n
         assert n.rpc("eth_chainId") == "0x7a69" and n.rpc("eth_accounts")[:4] == n.actors
@@ -215,7 +217,7 @@ class GPv2(sample.Order):
                 ]
             )
             n.timestamp = due - 1
-            saved = n.rpc("evm_snapshot") if label == "right" else None
+            saved = n.rpc("evm_snapshot") if label == "right" and include_standalone else None
             safe.batch(label, legs)
             final = balances()
             exp = BUDGET - (C["priceTest"]["feeInclusiveStrikeNetPlusTailUsdc6"] if inv else FULL)
@@ -253,7 +255,7 @@ class GPv2(sample.Order):
                 "solverSafeAuthorization": safe.envelopes[label],
                 "signedBid": n.receipts.get("solver.bid") if label == "right" else None,
             }
-            if label == "right":
+            if saved is not None:
                 assert n.rpc("evm_revert", saved)
                 n.timestamp = due - 1
                 assert balances() == initial

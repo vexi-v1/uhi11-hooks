@@ -186,15 +186,18 @@ class Account:
 
 
 class Study(g.GPv2):
+    account_type = Account
+    initial_funding = g.FULL
+
     def measure_spot_approval(self, safe, expiry):
         n, owner, admin = safe.n, safe.owner, safe.n.actors[0]
         code, runtime = compile_code()
         deployment = n.mine("operator.deploy", owner, None, code)
         addr = deployment["contractAddress"]
-        self.proxy = Account(safe, addr)
+        self.proxy = self.account_type(safe, addr)
         assert self.proxy.read(addr, "operator()")[0] == int(owner, 16)
         self.runtimeBytes = (len(runtime) - 2) // 2
-        n.invoke("operator.funding", admin, f.USDC, "transfer(address,uint256)", addr, g.FULL)
+        n.invoke("operator.funding", admin, f.USDC, "transfer(address,uint256)", addr, self.initial_funding)
         erc20 = n.rpc("eth_getTransactionByHash", n.receipts["approval.writer"]["hash"])["input"]
         assert erc20[:10] == d.calldata("approve(address,uint256)", d.ZERO, 0)[:10]
         hook = "0x" + erc20[34:74]
@@ -209,7 +212,7 @@ class Study(g.GPv2):
         self.setup = {
             k: complete(n, k) for k in ("operator.deploy", "operator.funding", "operator.approvals")
         }
-        assert safe.read(f.USDC, "balanceOf(address)", addr) == [g.FULL]
+        assert safe.read(f.USDC, "balanceOf(address)", addr) == [self.initial_funding]
 
     def compare(self, safe, *args):
         baseline = super().compare(self.proxy, *args)
@@ -222,12 +225,12 @@ class Study(g.GPv2):
         )
 
 
-def mine():
+def mine(study_type=Study):
     terms = json.loads((f.ROOT / "research/v4-holdout/results.json").read_text())
     row = next(x["call"]["119"] for x in terms["daily"] if x["call"]["119"]["date"] == "2026-11-15")
     row = {**row, "closeBlock": sample.BLOCK}
     with f.fork(sample.BLOCK) as n:
-        s = Study(n, row)
+        s = study_type(n, row)
         return f.run(
             n, row, True, study=s, fund_setup=s.seed, safe_funding=0, expected_fork_hash=sample.BLOCK_HASH
         )
