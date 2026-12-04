@@ -1337,9 +1337,20 @@ abstract contract RangeCallFloorTest is RangeCallFixture {
         _sell();
         _liveExercise(type(uint128).max);
 
+        // Counting only the later series leaves a gap, and the record says so.
+        uint256 snap = vm.snapshotState();
+        rec.count(hook, id);
+        (uint256 upTo, bool complete) = rec.completeUpTo(hook);
+        assertEq(upTo, id, "highest counted id");
+        assertFalse(complete, "the earlier series is missing");
+        vm.revertToState(snap);
+
         uint256[] memory ids = new uint256[](3);
         (ids[0], ids[1], ids[2]) = (id1, id, 999);
         assertEq(rec.countMany(hook, ids), 2, "two added");
+        (upTo, complete) = rec.completeUpTo(hook);
+        assertEq(upTo, id, "up to the second series");
+        assertTrue(complete, "every series up to it is counted");
         assertEq(rec.countMany(hook, ids), 0, "none twice");
         RangeCallRecord.Record memory r = rec.record(hook);
         _assertRecord(r, _tally(address(hook), vm.getRecordedLogs()));
@@ -1348,6 +1359,35 @@ abstract contract RangeCallFloorTest is RangeCallFixture {
         assertEq(r.exercised, 1, "one exercised");
         assertEq(r.cumPremium, p1 + premium, "both premiums");
         assertEq(r.exercised + r.knockedOut + r.lapsed, r.sold, "each sold series counts once");
+    }
+
+    /// `cumVsPlain` is an estimate at the closing spot price, and the sender of the closing swap can move it:
+    /// the same series, knocked out by a swap that ends farther above the cap, records a lower figure although
+    /// the LPs receive exactly the same base and quote. The price-free sums are equal.
+    function test_R_vsPlain_isASpotEstimate_aFartherKnockOutSwapLowersIt() public {
+        RangeCallRecord rec = new RangeCallRecord();
+        _sell();
+        uint256 snap = vm.snapshotState();
+        KO memory k = _knockOutTo(700);
+        _floorExerciseChecked(holder, k, type(uint128).max);
+        rec.count(hook, id);
+        RangeCallRecord.Record memory near = rec.record(hook);
+        RangeCallHook.Series memory sNear = _series();
+        vm.revertToState(snap);
+
+        k = _knockOutTo(5000);
+        _floorExerciseChecked(holder, k, type(uint128).max);
+        rec.count(hook, id);
+        RangeCallRecord.Record memory far = rec.record(hook);
+        RangeCallHook.Series memory sFar = _series();
+
+        assertLt(far.cumVsPlain, near.cumVsPlain, "a farther overshoot lowers the estimate");
+        assertEq(sFar.lpBase, sNear.lpBase, "the LPs' base is the same");
+        assertEq(sFar.lpQuote, sNear.lpQuote, "the LPs' quote is the same");
+        assertEq(far.cumPremium, near.cumPremium, "premium");
+        assertEq(far.cumClaimFunded, near.cumClaimFunded, "claim");
+        assertEq(far.cumBaseBought, near.cumBaseBought, "base sold");
+        assertEq(far.cumStrikePaid, near.cumStrikePaid, "strike paid");
     }
 
     /// An unsold series counts as unsold and adds no premium.

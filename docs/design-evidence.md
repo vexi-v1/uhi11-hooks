@@ -66,7 +66,11 @@ Against the workshop's list (team inference):
   derives the record from the hook's own storage; anyone can update it and nobody can report to it. It
   was added after the hookathon window, so it is not part of the judged code. It holds outcome counts,
   premiums, claims and the LPs' result against a plain range. It has no drawdown figure and ranks
-  nobody; one contract serves any number of hooks, so their records can be compared.
+  nobody; one contract serves any number of hooks, so their records can be compared. It is evidence of
+  what happened, not of skill: a curator who is its own LP and bidder can manufacture counts and
+  premiums for gas and fees, and the result against a plain range is an estimate at the closing spot
+  price, which the sender of the closing swap can move. The premium, claim, strike and base sums do
+  not depend on a price. An independent review found no code defect and asked for these caveats.
 - **LP exit rights: partly.** LPs withdraw freely until 30 minutes before the auction. After a sale
   they wait for the series to end, at most 7 days.
 - **Not addressed:** signed intents, strategy migration, an integration with an existing curator or
@@ -141,8 +145,8 @@ The full rules are in [SPEC §0](rangecall/SPEC.md#0-revision-3-the-escrowed-flo
 
 | Item | Result |
 | --- | --- |
-| RangeCall suite | 462 tests in 60 suites, all passing (`FOUNDRY_PROFILE=rangecall forge test`). Against the 338 tests in 48 suites before the floor ([RESULT](rangecall/RESULT.md)), the new tests are 72 floor tests (8 of them the token-pause cases and 8 the curator-record cases), 14 floor smoke tests, 18 lens floor tests, 12 floor invariant tests, 6 capacity floor tests and 2 lens-receipt equivalence tests, half of each in each token order. |
-| Whole repository | 711 tests in 97 suites (`forge test --offline --fuzz-seed 1203`, the CI seed). |
+| RangeCall suite | 464 tests in 60 suites, all passing (`FOUNDRY_PROFILE=rangecall forge test`). Against the 338 tests in 48 suites before the floor ([RESULT](rangecall/RESULT.md)), the new tests are 74 floor tests (8 of them the token-pause cases and 10 the curator-record cases), 14 floor smoke tests, 18 lens floor tests, 12 floor invariant tests, 6 capacity floor tests and 2 lens-receipt equivalence tests, half of each in each token order. |
+| Whole repository | 713 tests in 97 suites (`forge test --offline --fuzz-seed 1203`, the CI seed). |
 | Floor invariants | F1–F7 (custody, conservation, delivery bound, the headline F4, `FloorPending`, exact deposit and withdraw amounts, no escrow once every LP leaves). They are checked after every call of a stateful fuzz (64 runs × 150 calls) at `floorBps` 2500 and 10,000 in both token orders (`RangeCallInvariantsFloor*`). The existing `floorBps = 0` run is unchanged. The handler records any call that had to succeed and failed, including every public swap, and the invariants require none. |
 | Fixes outside the hook | The curator record rebuilt from events counts a floor exercise after a knock-out once (`test_F_record_latchedFloorExercise_countsTheSeriesOnce`). The capacity script reports floor and range-only amounts separately (`RangeCallCapacityFloor`, 6 tests). The Python demo, the holder tools and the Ethereum fork scripts use the ten-argument constructor with `floorBps = 0` and read receipts from the lens or from `seriesSlots`. Re-run before this commit, they produced the same token amounts as the committed receipts, with lower gas; the committed receipts keep the pre-floor gas. Some older research scripts still use the nine-argument constructor and run only from commit `c5a04ce`. |
 | Swap neutrality | A knock-out swap returns the same `BalanceDelta`, and ends at the same price, as a twin hook with `floorBps = 0` (`test_F_knockOutSwap_sameDeltaAsAFloorZeroTwin`). The floor is never touched on the swap path. |
