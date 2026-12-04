@@ -92,7 +92,7 @@
     {
       "writtenUtc": "2026-12-04T00:40Z",
       "what": "credibility.senders: when the sampled count is below 200 and the sample does not hold every Swap transaction, the count is made exact: every Swap log of the pool in the 30-day window is fetched and the sender of every distinct transaction is read (eth_getTransactionByHash). The pool passes if the exact count is at least 200.",
-      "why": "The first Ethereum walk showed the sample is too small to decide: Ethereum's 30-day window is about 215,000 blocks, so 3 transactions per window give at most 324 sampled transactions, and one MEV sender took 31% of the sample on PEPE/WETH. The sampled counts (115 of 324 on the top pool) are kept in results/ranking-1.json as the pre-registered result. Known when amending: only volumes and sampled sender counts on Ethereum; no 4663 credibility result, no price path, no fork outcome on either chain.",
+      "why": "The first Ethereum walk showed the sample is too small to decide: Ethereum's 30-day window is about 215,000 blocks, so 3 transactions per window give at most 324 sampled transactions, and one MEV sender took 31% of the sample on PEPE/WETH. The sampled counts (115 of 324 on the top pool) are kept in results/ranking-1.json as the pre-registered result. Known when amending: volumes and sampled sender counts on Ethereum, and the exact Ethereum sender count may already have been known (it was computed at 23:28:34Z to 23:29:54Z on 2026-12-03, before this file's last write at 23:31:35Z; see the README); no 4663 credibility result, no price path, no fork outcome on either chain.",
       "unchanged": "every other rule, including the 200-sender bar and the second-pool test"
     },
     {

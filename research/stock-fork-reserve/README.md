@@ -6,7 +6,7 @@ value for NVDA (309.1); for SPCX the 50 bp premium (206.12) is the one near its 
 above it. On the hindsight-chosen rising (UP) path, the writer is still behind a plain LP holding the same floor at every
 reserve in the grid (NVDA −663.20, SPCX −519.48 USDG at 70 bp). The holder still nets +258.95 / +242.83 USDG after
 its premium, measured against cash settlement of the same right (against not buying the right at all it is about
-716.17 / 565.25; the DOWN figures use a plain spot buy as the baseline, so the two paths use different baselines).
+716.17 / 549.25; the DOWN figures use a plain spot buy as the baseline, so the two paths use different baselines).
 The 200 bp cell was also executed by the verifier: premiums 638.49 / 570.27, writer still −347.79 / −237.77. By arithmetic, no reserve the hook allows (at most 200 bp) closes the writer's UP gap at this bid time.
 On the falling (DOWN) path, which ends below the strike, the holder does not exercise and loses exactly its premium.
 The writer is ahead of the comparator by exactly that premium. Exercising everything offered there (100 range + 25 floor tokens) would have cost the holder
@@ -36,8 +36,9 @@ The runner is `research/stock-fork-floorhook/run.py`, copied with these changes:
 - below-strike branch;
 - optional second bidder.
 
-At UP, reserve 20 bp, it reproduces the floorhook floorBps 2500 run exactly, including the focal transaction hash
-`0x16bc2ae4…a3517` (NVDA) and `0x429a68ef…c90f` (SPCX).
+At UP, reserve 20 bp, it reproduces the floorhook floorBps 2500 run, including the focal transaction hash
+`0x16bc2ae4…a3517` (NVDA) and `0x429a68ef…c90f` (SPCX). The token files differ only in local block hashes and the
+`pricePath.rule` text (`check/out/vs-floorhook-floor2500.txt`).
 
 ### Paths
 
@@ -75,7 +76,9 @@ SPCX 0.507).
 
 The floor-call values match the verifiers' rough 100 / 58. `PREREG.json` lists SPCX as 58.1 / 149.2 / 207.3. The cause
 is the volatility input: `valuation.py` builds returns from integer ticks (SPCX sigma 0.50749) and exact prices give
-0.50717, which reproduces the PREREG figures. Both are rough.
+0.50717. With exact prices the floor and range values are 58.12 and 149.24, which match the PREREG figures; the total
+is 207.358, which rounds to 207.4, while PREREG's 207.3 is the sum of the two rounded parts
+(`check/out/prereg_vs_valuation_cause.txt`). Both are rough.
 
 ### How the price is set
 
@@ -108,8 +111,11 @@ The comparator is a plain LP. It holds the same range liquidity in the twin, plu
 
 ## Results
 
-Each cell ran twice. All numbers come from `evidence/summary.json`, which is built from run1; run2 is identical (see
-Repeatability).
+Each cell ran twice. The grid numbers come from `evidence/summary.json`, which is built from run1; run2 is identical
+(see Repeatability). Three sets of numbers come from the verifier's `check/out/` instead: the 200 bp cell (premiums,
+writer gap, start caps; `check/out/up-r200`), the holder against no right at 70 bp (716.17 / 549.25,
+`check/out/derived.json`) and the floor alone below the strike (374.0 / 170.2, 25 tokens times strike minus mark from
+`check/out/derived.json`, stated in `check/out/verdict.json`).
 
 - **Holder vs alternative** = alternative net USDG − holder net USDG. Both buy exactly `base0`.
 - **After own premium** = the same minus the premium.
@@ -148,13 +154,15 @@ in 6-dp units:
 | Writer behind at every grid reserve | yes | yes |
 | Rate below the start-price cap | 2.5R ≈ 4.62 USDG per bp | 2.5R ≈ 4.12 USDG per bp |
 | Linear breakeven reserve | 213.7 bp (above the 200 bp maximum) | 196.0 bp |
-| Largest price at the committed bid time | ≈ 638 (R = 200 bp, start capped) | ≈ 570 (R = 200 bp, start capped) |
-| Start-price cap capQuote(base0 + escrow) | ≈ 907.7 | ≈ 810.8 |
+| Largest price at the committed bid time | 638.49 (R = 200 bp, start capped) | 570.27 (R = 200 bp, start capped) |
+| Start-price cap capQuote(base0 + escrow) | 907.74 | 810.75 |
 | Holder after premium at the breakeven premium | −404.25 | −276.65 |
 
 So on this UP path and at the committed bid time, **no reserve the hook allows makes the writer whole**. The linear
 breakeven only holds while the start is below the cap. With the cap, the largest price at the committed bid time is
-the value in the table. The approximate (≈) values use float tick math and were not executed.
+the value in the table. The 200 bp price and the start caps were executed by the verifier (`check/out/up-r200`). The
+linear breakeven reserve (213.7 / 196.0 bp), and the holder figure at the breakeven premium, are arithmetic from
+executed numbers; no cell was run at the breakeven reserve.
 
 Even the start price itself is below the NVDA breakeven. For SPCX it is 2.7 USDG above it, so only a bid in about the
 first 16 to 20 seconds of the auction, at a reserve of at least about 123 bp, could pay it.
@@ -264,8 +272,9 @@ block, so competition can only raise the premium by making a bidder act earlier.
 - **The writer comparison is at the decision mark.** On DOWN the writer redeems at expiry, with no swap on the hooked
   pool in between.
 - **Gas** is local Anvil gas at 0.1 gwei. Robinhood Chain L1 data fees are not modelled.
-- **Approximate values.** Values marked ≈ (breakeven, cap, price at 200 bp) are arithmetic from the executed numbers
-  and float tick math. They were not executed.
+- **Arithmetic values.** The linear breakeven reserve (213.7 / 196.0 bp), the holder figure at the breakeven premium
+  and the 16 to 20 s window are arithmetic from executed numbers. They were not executed. The 200 bp cell (premiums
+  638.49 / 570.27, start caps 907.74 / 810.75) was executed by the verifier.
 
 ## Rerun
 
@@ -301,7 +310,9 @@ is why the fresh runs do not write into `evidence/`. Anvil binds `127.0.0.1:1867
 
 ## Verifier's notes
 
-- An independent rerun (`check/`) reproduced every evidence number and corrected the README statements marked above.
+- An independent rerun (`check/`) reproduced every evidence number. The README statements it found wrong or imprecise
+  are listed in `check/out/verdict.json` (`readme_statements_wrong_or_imprecise`) and are corrected in the text above;
+  a second check corrected the SPCX value against no right (549.25) and which values were executed.
 - `PREREG.json` says `writtenUtc` 02:58Z; the file was created at 02:41:01Z, before the first evidence cell
   (02:47:07Z). `run.py` was last written 29 s after that first cell and `valuation.py` was created after it; run2
   reproduces run1, so no outcome changed. The single bid executes at T0+1860 (the quote is read at T0+1859).

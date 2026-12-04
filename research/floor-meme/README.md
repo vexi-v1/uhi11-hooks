@@ -86,7 +86,8 @@ pools. The full table (97,236 pools, about 90 MB) stays in `cache/`; its SHA-256
 | **2** | **CASHCAT (Cash Cat) / WETH, v3 0.3%, `0xd42a491087a15e5afd51feb3606066cc152d2b09`** | **$67,249,231** | 247,522 | 246,443 | **selected** |
 | 3 | HPHONE (Hood Phone) / native ETH, v4 fee 0 | $51,804,253 | 10,562 | 10,562 | not eligible: native ETH |
 | 4 | "Anthropic" (not the official ANT) / USDG, v4 fee 1 | $51,541,853 | 5,283 | 5,283 | below CASHCAT, not reached |
-| 5–300 | dozens of copies named PONS / "Artificial Inu" (AI) / "Cash Cat" against USDG, v4 fee 0 or 1, about $50,005,000 each | | 10–80 | | fake: each has a few dozen swaps at absurd prices |
+| 5–192 | copies named PONS / "Artificial Inu" (AI) / "Cash Cat" against USDG, v4 fee 0, 1 or 2 | $49,554,614–$50,019,825 each | 10–122 (all but 3 within 10–80) | | fake: a few dozen swaps each at absurd prices |
+| 193–300 | more such copies, plus about 40 pools with thousands of swaps: cbBTC/WETH v3 0.05% (87,964), ANT / native ETH (112,230), FIONA / native ETH (37,401), and "Claude", "Anthropic", "OpenAI" and "NVIDIA 3x Long" copies against USDG (1,776 to 13,503 swaps) | $19,370,817–$48,622,011 | 8–112,230 | | not reached |
 
 The table is full of wash and fake pools. Copies of CASHCAT and AI with 20 swaps each show $50M of "volume".
 The credibility tests exist for this reason. The walk (`results/ranking-4663.json`) stopped at the first eligible
@@ -135,12 +136,15 @@ changes, each recorded in the file with its reason and what was known when it wa
   as token1 of the USDC/WETH pool. No rule changed.
 - **Amendment 1:** if the sender sample fails and does not hold every transaction, count senders exactly.
   - Prompted by the Ethereum walk.
-  - Only Ethereum volumes and sampled counts were known. No 4663 credibility result, no price path, no outcome.
+  - Ethereum volumes and sampled counts were known, and the exact Ethereum sender count may already have been
+    known (see Timestamps below). No 4663 credibility result, no price path, no outcome.
 - **Amendment 2:** a full scan of every Swap on 4663 replaces the liquidity screen.
   - Reading a million tokens' metadata was slower than reading every Swap once.
   - Only pool and token counts were known.
 - **Timestamps.** The verifier found the times stated in `PREREG.json` for the erratum and both amendments are
-  wrong: the file was last modified at 2026-12-03T23:31:35Z. Amendment 1 was written after the pre-registered sender
+  wrong: before the `writtenUtcNote` was added (2026-12-04T02:35:20Z), the file was last modified at
+  2026-12-03T23:31:35Z. The per-item `writtenUtc` values in the file are still the wrong ones; the note flags them.
+  Amendment 1 was written after the pre-registered sender
   sample had failed for PEPE and after the exact count had been computed, so the Ethereum cross-check is not
   pre-registered in that respect. The order against the fork outcomes holds.
 
@@ -150,7 +154,9 @@ Unchanged: the days, geometry, holder rule, proof, metrics and selection order.
 
 **Geometry, from `research/stock-floor-ant`:**
 
-- Strike edge 200 ticks above the opening (+2.0%), cap 690 ticks above it (+7.2%), width 490.
+- Strike edge 200 ticks and cap 690 ticks above the range center, which is the opening tick rounded up to the tick
+  spacing. So the strike edge is 200–209 ticks above the opening tick (+2.0% to +2.1%) and the cap 690–699 ticks
+  (+7.14% to +7.24%) across the 28 days. Width 490.
 - Hook A (floorBps 2500), twin B (floorBps 0) and a hookless plain pool, each on the official PoolManager at the real
   opening price. Fee 500, tick spacing 10.
 - Background liquidity is the real pool's active liquidity at the opening.
@@ -194,22 +200,23 @@ Unchanged: the days, geometry, holder rule, proof, metrics and selection order.
 ten times the premium.
 
 **"Writer vs plain LP" is not the writer's P&L.** It compares the writer with a plain LP on the same ticks. After a
-knock-out the plain LP keeps its range through the later moves. On 12-01 the price fell 11% after the latch, so the
-plain LP lost much more than the writer, whose range was closed at the cap.
+knock-out the plain LP keeps its range through the later moves. On 12-01 the price fell about 17% from the cap, where the
+series latched (+7.15% over the open), to the 23:59 mark (−11.47% from the open), so the plain LP lost much more than
+the writer, whose range was closed at the cap.
 
 ### Knock-out proof on 4663 (all three days; every check is enforced in `run.py`, the run stops on a failure)
 
 | | 11-20 | 11-27 | 12-01 |
 |---|---|---|---|
 | Real latching swap | block 118,794,777 log 17, 04:56:52, tx `0x482947e2…7db4` | block 123,946,088 log 16, 03:08:55, tx `0xf8d61292…08bc` | block 126,993,206 log 3, 02:10:57, tx `0x7e12a077…40aa` |
-| Local knock-out swap (hook A), gas | `0xaf32a09a…857d`, 338,997 | `0x5223e9a5…73a7`, 338,860 | `0x89049140…3e6214`, 338,847 |
+| Local knock-out swap (hook A), gas | `0xaf32a09a…857d`, 338,997 | `0x5223e9a5…73a7`, 338,860 | `0x89049140…6e3214`, 338,847 |
 | Claim funded (both hooks, WETH) | 0.131080567710724511 | 0.142423926084821847 | 0.201903640485075566 |
 | **Focal** `exerciseWithMinBase(1, e, e, claimFunded, strikeQuote(e))`, Safe tx, gas | `0x0ec1d2d61ccda249fab73f5c45895596c40f7628125de76f926dafd57e7c35e9`, 249,575 | `0x075ba920b2439824d223fc2845af3dc5a7e57afe568d53951a285bcbbf985720`, 249,559 | `0x9f6d79c6d66bbadcfc2d0b8c7edb709b6a47e99a5d99916a9a3d3dbe287de872`, 249,559 |
 | CASHCAT to the Safe / strike paid (WETH) | 55,000 / 1.321305520829140617 | 55,000 / 1.435647732693180399 | 55,000 / 2.035209333523551004 |
 | Lens quote = execution (raw) | yes | yes | yes |
 | `FloorSettled(1, e, 0)`, status stays KnockedOut, escrow 0 | yes | yes | yes |
 | Conservation, focal tx (CASHCAT, WETH) | holds | holds | holds |
-| **Control** `claim()` on twin B | `0x30da103c…7a3b`: 0 CASHCAT, same claim | `0xd814630a…187f`: 0 CASHCAT, same claim | `0xa33db9fd…c364ee`: 0 CASHCAT, same claim |
+| **Control** `claim()` on twin B | `0x30da103c…1d7a`: 0 CASHCAT, same claim | `0xd814630a…187f`: 0 CASHCAT, same claim | `0xa33db9fd…3364ee`: 0 CASHCAT, same claim |
 | Failing: maxStrike one atom low | `0xb2335bd4…96ef`, `StrikeAboveMax()`, state unchanged | `0x31c0c94c…358c`, same | `0xa96607a6…1a`, same |
 | Failing: writer A redeem while floor pending | `0xe9c3b559…aa7`, `FloorPending()`, unchanged | `0x9ad6844c…5465`, same | `0x59368f54…6900`, same |
 | Holder A (focal) − B, at mark / after premiums (WETH) | −0.013155 / −0.015925 | **+0.062148 / +0.059138** | −0.269059 / −0.273327 |
@@ -244,7 +251,7 @@ the summary uses the claim-on-both branch, where the floor returns to writer A.
   - Delivered 2,326,229,515.6 PEPE: the remainder plus the floor of 650,000,000 − 129 wei.
   - Twin B delivered 1,676,229,515.6.
   - Lens quote = execution on both. A − B at the mark: +0.020867 WETH.
-- **11-29:** the mark was only 3 ticks above the strike.
+- **11-29:** the mark was only 9 ticks above the strike edge (10 by exact price ratio, +0.10%).
   - Exercise was rational, since the mark was above the strike, but A − B was −0.001464 WETH after the premiums.
 
 **Means over all 14 days:** holder A −0.004551, B −0.003883 WETH (−8.22 / −7.03 bp). Writer vs plain LP is the
@@ -344,7 +351,8 @@ python3 research/floor-meme/report.py research/floor-meme/evidence/4663-run1
   §2.
 - **The 4663 sender sample is a lower bound.** Only CASHCAT's sample was resolved: 7,168 txs, after
   re-reading 6,047 lookups that the first batch answered with errors.
-- **Neither sample includes a 13% intraday crash after a knock-out, as on CASHCAT 12-01, with the mark above the
-  strike.** So the floor's downside for the holder (paying the strike above the market) is shown only as the
-  irrational focal branch, not in the means.
+- **The floor's downside for the holder (paying the strike above the market) is not in the means.** It arises when
+  the price falls below the strike after a knock-out, as on CASHCAT 12-01: about 17% from the cap to the 23:59 mark,
+  with a real-path low of −11.77% from the open and the mark at −11.47%. The rational holder then claims cash, so the
+  downside appears only as the irrational focal branch (holder A − B −0.273327 WETH after premiums on 12-01).
 - **Gas** is local Anvil gas at 0.1 gwei. L1 data fees are not modelled.

@@ -1,0 +1,148 @@
+{
+  "title": "RangeCall escrowed floor on every recent NVDA/USDG and SPCX/USDG day on Robinhood Chain (4663) forks",
+  "writtenUtc": "2026-12-04T03:35:20Z",
+  "writtenUtcSource": "output of `date -u` on the machine that wrote this file, at the time of writing",
+  "why": "The NVDA and SPCX fork evidence in research/stock-floor and research/stock-fork rests on hand-picked windows (2026-11-23 and one week). This folder replays every complete UTC day of a fixed 30-day window for both tokens under one rule written before any path of this folder was fetched.",
+  "writtenBefore": "Written before this folder fetched any price path, mark or swap, and before any outcome of any day in the window was computed. The NVDA and SPCX rows of research/stock-replay/results/02-terms.csv and 02-summary.json were not opened. Known when writing: the method and ANT results of research/stock-floor-ant; that research/stock-replay recorded a cap latch for both NVDA and SPCX on 2026-11-23 (the docstring of research/stock-floor/path.py); the first seven hourly NVDA ticks of 2026-11-27 printed from research/stock-fork/cache while checking the cache format (226,214 to 226,081); the last cached swap of each pool in research/stock-replay/cache (NVDA tick 226,165 and SPCX tick -226,990 around 2026-12-03 18:09 UTC), printed while checking cache coverage; and the day-boundary blocks of research/stock-replay/results/01-days.json for 2026-11-04 and 2026-12-02.",
+  "pools": {
+    "NVDA": {
+      "chainId": 4663,
+      "venue": "Uniswap v3 NVDA/USDG, fee 500 (0.05%)",
+      "pool": "0xd4eb21209c4d6093f80b5b84f5c45cc093ea14a3",
+      "stock": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+      "stockIsCurrency0": false
+    },
+    "SPCX": {
+      "chainId": 4663,
+      "venue": "Uniswap v3 SPCX/USDG, fee 500 (0.05%)",
+      "pool": "0xc61284332117c3fb23a2a56cceffd07f7af60029",
+      "stock": "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea",
+      "stockIsCurrency0": true
+    },
+    "quote": "USDG 0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+    "source": "the pools of research/stock-floor and research/stock-fork (research/stock-replay/results/01-pools.json)"
+  },
+  "days": {
+    "rule": "Every complete UTC calendar day in the most recent 30 complete UTC days at writtenUtc, for each token. writtenUtc falls on 2026-12-04, so the window is 2026-11-04 to 2026-12-03 inclusive (30 days). No day is dropped for its outcome, weekday, volume or price move.",
+    "list": [
+      "2026-11-04",
+      "2026-11-05",
+      "2026-11-06",
+      "2026-11-07",
+      "2026-11-08",
+      "2026-11-09",
+      "2026-11-10",
+      "2026-11-11",
+      "2026-11-12",
+      "2026-11-13",
+      "2026-11-14",
+      "2026-11-15",
+      "2026-11-16",
+      "2026-11-17",
+      "2026-11-18",
+      "2026-11-19",
+      "2026-11-20",
+      "2026-11-21",
+      "2026-11-22",
+      "2026-11-23",
+      "2026-11-24",
+      "2026-11-25",
+      "2026-11-26",
+      "2026-11-27",
+      "2026-11-28",
+      "2026-11-29",
+      "2026-11-30",
+      "2026-12-01",
+      "2026-12-02",
+      "2026-12-03"
+    ],
+    "notForkedOnlyIf": "A day is reported as notForked, and still listed, only if the real pool has zero active liquidity at its opening block (there is no background depth to copy). This is a data condition, not an outcome."
+  },
+  "timeBudget": {
+    "rule": "If all 30 days per token cannot finish within 80 minutes of fork-run wall time, NVDA is finished fully first, then as many SPCX days as fit, counting back from 2026-12-03. The README states exactly which days ran.",
+    "order": "NVDA days in calendar order; SPCX days in reverse calendar order (latest first)."
+  },
+  "dayBoundaries": {
+    "opening": "last block with timestamp < D 00:00:00 UTC; the fork is pinned at this block",
+    "hours": "for h = 1..23: the first block with timestamp >= D 00:00:00 + h hours",
+    "bid": "the first block with timestamp >= D 01:59:00 UTC",
+    "decision": "the last block with timestamp < D 23:59:00 UTC",
+    "crossCheck": "where research/stock-replay/results/01-days.json has the same day, its opening, bid and decision blocks must be equal; a mismatch is reported and the blocks found here are used"
+  },
+  "termGeometry": {
+    "source": "research/stock-floor-ant (unchanged), with the stock-replay orientation rule for a stock that is currency0",
+    "range": "u = tick if the stock is currency0, else -tick; center = ceil(u_open / 10) * 10; strike edge u = center + 200; cap u = center + 690; width 490 ticks",
+    "schedule": "auction 01:00 to 02:00 UTC, reserve 20 bp, Dutch start by the hook's rule, one late bid in the block after the 01:59 bid mark's swaps, expiry D+1 00:00:00 UTC",
+    "lot": "liquidity sized for 100 stock tokens of range base; hook A floorBps 2500 escrows ceil(base x 2500 / 10000); twin hook B floorBps 0; a hookless plain pool gets the same range and liquidity",
+    "pools": "three v4 pools on the official PoolManager at the real opening sqrtPriceX96, fee 500, tick spacing = the first of 10, 5, 2, 1 whose hookless pool id is free; background liquidity = the real pool's active liquidity at the opening block, uniform over [min path tick - 2000, max path tick + 2000]"
+  },
+  "sampledPath": {
+    "rule": "The real path sampled at fixed marks, each replayed by one constructed trader swap per pool to the real sqrtPriceX96 (sqrtPriceLimitX96 = target). Moves between marks are not replayed.",
+    "marks": [
+      "opening (end-of-block slot0 of the real pool; the starting price, not swapped)",
+      "hour01 .. hour23 (end-of-block slot0)",
+      "bid (end-of-block slot0 at the 01:59 bid block)",
+      "decision (end-of-block slot0 at the 23:59 decision block)",
+      "entrySwap: post-swap state of the first real Swap event in blocks (opening, bid] whose post-swap tick has entered the range (the hook's Entered condition), if any",
+      "capSwap: post-swap state of the first real Swap event in blocks (bid, decision] whose post-swap tick is beyond the cap (the hook's latch condition), if any"
+    ],
+    "order": "by (block, logIndex); an end-of-block mark sorts after every swap mark of the same block",
+    "swapSource": "the pool's Swap events. research/stock-replay/cache/swaps-<SYMBOL>.json.gz is reused for blocks up to its pinned head 129,185,073; later blocks are read with eth_getLogs (read-only, cached). The reuse is checked: at every end-of-block mark the last cached swap at or before that block (within the day) must equal the archive slot0 price."
+  },
+  "outcomeClasses": {
+    "void": "the series is Void at the bid (the range was entered before the sale); no right is sold",
+    "unsold": "the bid reverts for another reason (for example TooCloseToStrike); no right is sold",
+    "knockOut": "a sampled-path swap latches the series (KnockedOut on both hooks)",
+    "liveExercise": "live at the decision mark and the mark is above the strike price",
+    "lapse": "live at the decision mark and the mark is at or below the strike price"
+  },
+  "holderRule": {
+    "principle": "The holder acts rationally at the decision mark: it exercises only when that is worth more at the mark than the alternative (lapse when live, claim() after a knock-out).",
+    "liveExercise": "exercise everything on both hooks at the decision mark with the lens calldata: A takes range remainder + floor, B the remainder",
+    "lapse": "no exercise; the right lapses; the floor returns to writer A at close",
+    "knockOut": "hook B: claim(). Hook A: exerciseWithMinBase for the whole escrow if the decision mark is above the strike price, otherwise claim(). The full floor proof of research/stock-floor-ant runs on every knock-out day as branches from the decision parent; only the rational branch enters the summary",
+    "noSale": "the holder pays and receives nothing"
+  },
+  "recordPerDay": [
+    "outcome class",
+    "premium paid on hook A and on twin B",
+    "holder net on A and on B after premiums: value at the decision mark of what the right delivered minus the premium",
+    "writer vs a plain LP on A and on B: writer A minus (plain LP + held floor), writer B minus plain LP, at the decision mark after expiry",
+    "on exercise and knock-out days: focal transaction hash and gas (live exercise on A and B; knock-out swap on A, focal exerciseWithMinBase on A)",
+    "lens quote equals execution (exercise and knock-out days)",
+    "token conservation (each holder transaction and the whole lifecycle)"
+  ],
+  "report": {
+    "statistics": "per token, over all days in the window (no-sale days count 0 for the holder and the writer's actual result vs the plain LP) and over sold days: count per outcome class, mean, median, and the share of the mean from the single largest day",
+    "largestDayShare": "for a series x_1..x_n, the single largest day is the day with the largest |x_i|; its share of the mean is x_max / sum(x_i) (equivalently (x_max / n) / mean). The mean without that day is also reported.",
+    "series": [
+      "holderA_USDG",
+      "holderB_USDG",
+      "writerA_vsPlain_USDG",
+      "writerB_vsPlain_USDG",
+      "premiumA",
+      "premiumB",
+      "and the same in bp of the lot's value at the open"
+    ]
+  },
+  "repeatability": {
+    "rule": "run1 runs every day once. run2 re-runs a pre-stated random subset of 5 days per token. The comparison passes only if every field except local Anvil block hashes is identical for those days.",
+    "seed": 20261204,
+    "draw": "rng = random.Random(20261204); NVDA = sorted(rng.sample(days.list, 5)); then SPCX = sorted(rng.sample(days.list, 5)) from the same rng (Python 3 random)",
+    "NVDA": [
+      "2026-11-04",
+      "2026-11-06",
+      "2026-11-15",
+      "2026-11-19",
+      "2026-11-27"
+    ],
+    "SPCX": [
+      "2026-11-07",
+      "2026-11-09",
+      "2026-11-10",
+      "2026-11-20",
+      "2026-11-28"
+    ]
+  },
+  "notClaims": "Local chain id 31337, local timestamps and gas, no fees between marks, one bidder, no competing demand; the sampled path is a lower bound on in-block and between-mark movement except for the two swap marks"
+}

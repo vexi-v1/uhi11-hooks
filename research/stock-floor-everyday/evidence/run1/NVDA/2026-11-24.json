@@ -1,0 +1,2682 @@
+{
+  "day": "2026-11-24",
+  "symbol": "NVDA",
+  "token": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+  "quote": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "stockIsCurrency0": false,
+  "feePips": 500,
+  "floorBps": 2500,
+  "reserveBps": 20,
+  "realPool": "0xd4eb21209c4d6093f80b5b84f5c45cc093ea14a3",
+  "tokenMeta": {
+    "stock": {
+      "address": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+      "decimals": 18,
+      "symbol": "NVDA"
+    },
+    "quote": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "decimals": 6,
+      "symbol": "USDG"
+    }
+  },
+  "pricePath": {
+    "label": "REAL sampled path (not constructed); see PREREG.json sampledPath",
+    "boundaries": {
+      "day": "2026-11-24",
+      "midnightTs": 1795478400,
+      "opening": 121809204,
+      "bid": 121876800,
+      "bidTargetTs": 1795485540,
+      "decision": 122621531,
+      "decisionTargetTs": 1795564740,
+      "hours": {
+        "hour01": 121842762,
+        "hour02": 121877374,
+        "hour03": 121911250,
+        "hour04": 121944396,
+        "hour05": 121975517,
+        "hour06": 122006974,
+        "hour07": 122039551,
+        "hour08": 122071040,
+        "hour09": 122104688,
+        "hour10": 122139346,
+        "hour11": 122172914,
+        "hour12": 122206879,
+        "hour13": 122241418,
+        "hour14": 122276363,
+        "hour15": 122311831,
+        "hour16": 122347717,
+        "hour17": 122383383,
+        "hour18": 122418751,
+        "hour19": 122453663,
+        "hour20": 122488228,
+        "hour21": 122523005,
+        "hour22": 122556916,
+        "hour23": 122588993
+      },
+      "source": "research/stock-floor-ant/cache (same definition)",
+      "headerChecks": {
+        "opening": true,
+        "bid": true,
+        "decision": true,
+        "hours": true
+      },
+      "stockReplayCrossCheck": {
+        "opening": {
+          "here": 121809204,
+          "stockReplay": 121809204,
+          "equal": true
+        },
+        "bid": {
+          "here": 121876800,
+          "stockReplay": 121876800,
+          "equal": true
+        },
+        "decision": {
+          "here": 122621531,
+          "stockReplay": 122621531,
+          "equal": true
+        }
+      }
+    },
+    "geometry": {
+      "uOpen": -225245,
+      "center": -225240,
+      "nearU": -225040,
+      "farU": -224550,
+      "tickLower": 224550,
+      "tickUpper": 225040
+    },
+    "openPriceUSDG": "165.278718",
+    "strikePriceUSDG": "168.704091",
+    "capPriceUSDG": "177.176036",
+    "realPoolLiquidityAtOpen": 1526526414855068168,
+    "realSwapPath": {
+      "swapsInTerm": 29992,
+      "swapsAfterBid": 27961,
+      "highestStockPriceTickAfterBid": 225223,
+      "realPathEntersBeforeBid": true,
+      "realPathLatchesAfterBid": false,
+      "swapSources": [
+        {
+          "blocks": [
+            121809205,
+            122621531
+          ],
+          "source": "research/stock-replay/cache/swaps-NVDA.json.gz"
+        }
+      ],
+      "swapSourceCheck": {
+        "rule": "at every end-of-block mark after the opening, the last swap at or before the mark's block (or the opening price if none) equals the archive slot0",
+        "marksChecked": 25,
+        "equal": 25,
+        "allEqual": true
+      }
+    },
+    "marks": [
+      {
+        "kind": "opening",
+        "source": "end-of-block slot0",
+        "block": 121809204,
+        "logIndex": null,
+        "blockHash": "0x2f0763778bee8987330d7c8284955b614ae25d6995d3b6cb24366d6f040dd7b0",
+        "timestamp": 1795478399,
+        "sqrtPriceX96": 6162701271380339936825031512833860,
+        "tick": 225245,
+        "liquidity": 1526526414855068168,
+        "utc": "2026-11-23T23:59:59Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "165.278718"
+      },
+      {
+        "kind": "hour01",
+        "source": "end-of-block slot0",
+        "block": 121842762,
+        "logIndex": null,
+        "blockHash": "0x73e4ad614fea08f30e7f52e19ade662bb5b6d09191ddeff19d8f434b1ed66424",
+        "timestamp": 1795482000,
+        "sqrtPriceX96": 6133156423906378616636268192942076,
+        "tick": 225149,
+        "liquidity": 1502197121067942867,
+        "utc": "2026-11-24T01:00:00Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "166.874925"
+      },
+      {
+        "kind": "entrySwap",
+        "source": "post-swap state of a real Swap event",
+        "block": 121847719,
+        "logIndex": 73,
+        "transactionHash": "0x579e27b7977d84ad047079e6697399da30eadefe512f7cb27c5bbab730ce2614",
+        "blockHash": null,
+        "timestamp": 1795482502,
+        "sqrtPriceX96": 6098883119411861133065813657387008,
+        "tick": 225036,
+        "liquidity": null,
+        "utc": "2026-11-24T01:08:22Z",
+        "entered": true,
+        "beyondCap": false,
+        "priceUSDG": "168.755737"
+      },
+      {
+        "kind": "bid",
+        "source": "end-of-block slot0",
+        "block": 121876800,
+        "logIndex": null,
+        "blockHash": "0x7c3b8240f9f1b2a2887dc944cf145b213a867fe3ae553bacb49bfbabeac140ac",
+        "timestamp": 1795485540,
+        "sqrtPriceX96": 6162854442786392299461036578904112,
+        "tick": 225245,
+        "liquidity": 1549539371418906306,
+        "utc": "2026-11-24T01:59:00Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "165.270502"
+      },
+      {
+        "kind": "hour02",
+        "source": "end-of-block slot0",
+        "block": 121877374,
+        "logIndex": null,
+        "blockHash": "0x8f61ef2ce5c80aa5967c0d77ba34e826142843acc371ccb1b729e38c5fc8c4ae",
+        "timestamp": 1795485600,
+        "sqrtPriceX96": 6162855013268519115899319152848243,
+        "tick": 225245,
+        "liquidity": 1549539371418906306,
+        "utc": "2026-11-24T02:00:00Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "165.270472"
+      },
+      {
+        "kind": "hour03",
+        "source": "end-of-block slot0",
+        "block": 121911250,
+        "logIndex": null,
+        "blockHash": "0xd4b7e4f01b6bb5272bfdfc66ad8843df170c96ca3e165bb4f00c388bf25394ed",
+        "timestamp": 1795489200,
+        "sqrtPriceX96": 6185126835675534611786703004421474,
+        "tick": 225317,
+        "liquidity": 707735238390216960,
+        "utc": "2026-11-24T03:00:00Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "164.082380"
+      },
+      {
+        "kind": "hour04",
+        "source": "end-of-block slot0",
+        "block": 121944396,
+        "logIndex": null,
+        "blockHash": "0x1f31d50c7b62b369b16c80ee6c1e285649a7ed1ddbf05132e363ea5bc134aced",
+        "timestamp": 1795492800,
+        "sqrtPriceX96": 6180166624211311881860859913965122,
+        "tick": 225301,
+        "liquidity": 787880862272433876,
+        "utc": "2026-11-24T04:00:00Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "164.345872"
+      },
+      {
+        "kind": "hour05",
+        "source": "end-of-block slot0",
+        "block": 121975517,
+        "logIndex": null,
+        "blockHash": "0x55f09899dfb77b15a83b19313d601c598a635d69e10d63c13d3b96fdef100af9",
+        "timestamp": 1795496400,
+        "sqrtPriceX96": 6199906745890924800081595711837093,
+        "tick": 225365,
+        "liquidity": 793887679340588047,
+        "utc": "2026-11-24T05:00:00Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "163.301003"
+      },
+      {
+        "kind": "hour06",
+        "source": "end-of-block slot0",
+        "block": 122006974,
+        "logIndex": null,
+        "blockHash": "0x164af0d1abc25716e786dcc140d31305c89588b5567d24d1afe684268595cf57",
+        "timestamp": 1795500000,
+        "sqrtPriceX96": 6188163955931704088038786903874502,
+        "tick": 225327,
+        "liquidity": 789065198682538879,
+        "utc": "2026-11-24T06:00:00Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "163.921358"
+      },
+      {
+        "kind": "hour07",
+        "source": "end-of-block slot0",
+        "block": 122039551,
+        "logIndex": null,
+        "blockHash": "0x31a5aef0230946836a7160a1bf96e80ac8891997109acd48e65e5268181d61c4",
+        "timestamp": 1795503600,
+        "sqrtPriceX96": 6181775916237081593012281552356262,
+        "tick": 225306,
+        "liquidity": 1129506373229933751,
+        "utc": "2026-11-24T07:00:00Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "164.260315"
+      },
+      {
+        "kind": "hour08",
+        "source": "end-of-block slot0",
+        "block": 122071040,
+        "logIndex": null,
+        "blockHash": "0xe6171896eee7c35f1fd9cb34c57ca8c37fa31830dbf58f93bde670bc73436d9a",
+        "timestamp": 1795507200,
+        "sqrtPriceX96": 6194571517271724079667401034641263,
+        "tick": 225348,
+        "liquidity": 796717738368792735,
+        "utc": "2026-11-24T08:00:00Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "163.582419"
+      },
+      {
+        "kind": "hour09",
+        "source": "end-of-block slot0",
+        "block": 122104688,
+        "logIndex": null,
+        "blockHash": "0x0ad4af639e4429984d25d6217403afe1249c0ce28a13ec9e1d7ed5d5254cb289",
+        "timestamp": 1795510800,
+        "sqrtPriceX96": 6235181746974223213469135597728252,
+        "tick": 225479,
+        "liquidity": 696266786061728366,
+        "utc": "2026-11-24T09:00:00Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "161.458507"
+      },
+      {
+        "kind": "hour10",
+        "source": "end-of-block slot0",
+        "block": 122139346,
+        "logIndex": null,
+        "blockHash": "0x48267e85f04498953c540a361eea8b88ffa2fb9a43511dca35281b5ced006e86",
+        "timestamp": 1795514400,
+        "sqrtPriceX96": 6304018750499316511260120056806759,
+        "tick": 225698,
+        "liquidity": 357843112772956095,
+        "utc": "2026-11-24T10:00:00Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "157.951653"
+      },
+      {
+        "kind": "hour11",
+        "source": "end-of-block slot0",
+        "block": 122172914,
+        "logIndex": null,
+        "blockHash": "0x9bba3d00d29f28064e78d5cfea21d51a0cf27d7e1027758d8a4b87398b42479b",
+        "timestamp": 1795518000,
+        "sqrtPriceX96": 6330462634206002482223640372681183,
+        "tick": 225782,
+        "liquidity": 347055257167639793,
+        "utc": "2026-11-24T11:00:00Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "156.634804"
+      },
+      {
+        "kind": "hour12",
+        "source": "end-of-block slot0",
+        "block": 122206879,
+        "logIndex": null,
+        "blockHash": "0x4749d9f9ddcaae22c2fc747fef24911b6d464c5899ae3ed6325e236939440357",
+        "timestamp": 1795521600,
+        "sqrtPriceX96": 6305376022212819438270051745130565,
+        "tick": 225702,
+        "liquidity": 353621418451917674,
+        "utc": "2026-11-24T12:00:00Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "157.883660"
+      },
+      {
+        "kind": "hour13",
+        "source": "end-of-block slot0",
+        "block": 122241418,
+        "logIndex": null,
+        "blockHash": "0x3aba952e344919ba609b2b8e96540f9b6c60aa05214db6317a49810ba12926d1",
+        "timestamp": 1795525200,
+        "sqrtPriceX96": 6310163244061356757075024652232116,
+        "tick": 225718,
+        "liquidity": 351634178467635110,
+        "utc": "2026-11-24T13:00:00Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "157.644193"
+      },
+      {
+        "kind": "hour14",
+        "source": "end-of-block slot0",
+        "block": 122276363,
+        "logIndex": null,
+        "blockHash": "0x09e7c93fae40b2a14427b69995a7400e0ca011812783777e65272cebf7a0abcc",
+        "timestamp": 1795528800,
+        "sqrtPriceX96": 6336313999851866664357763115237333,
+        "tick": 225800,
+        "liquidity": 341194970122312039,
+        "utc": "2026-11-24T14:00:00Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "156.345644"
+      },
+      {
+        "kind": "hour15",
+        "source": "end-of-block slot0",
+        "block": 122311831,
+        "logIndex": null,
+        "blockHash": "0xa255044873a266394ff8252fd5555e4c7c577ebf86e2fcbb08c7a2793bad4f5a",
+        "timestamp": 1795532400,
+        "sqrtPriceX96": 6335259430433160080583050161805579,
+        "tick": 225797,
+        "liquidity": 461554697063824158,
+        "utc": "2026-11-24T15:00:00Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "156.397699"
+      },
+      {
+        "kind": "hour16",
+        "source": "end-of-block slot0",
+        "block": 122347717,
+        "logIndex": null,
+        "blockHash": "0x7876a7d27b58d09d09067ce77793df159d2dd3a5dcc1936c44a1ee9aae986bbc",
+        "timestamp": 1795536000,
+        "sqrtPriceX96": 6419163744447873745988448600050678,
+        "tick": 226060,
+        "liquidity": 409857922331833817,
+        "utc": "2026-11-24T16:00:00Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "152.335899"
+      },
+      {
+        "kind": "hour17",
+        "source": "end-of-block slot0",
+        "block": 122383383,
+        "logIndex": null,
+        "blockHash": "0xdf453a5e38707056da03681b97280a41ecdb9eec6c407e46dcb8d1ba2370a29f",
+        "timestamp": 1795539600,
+        "sqrtPriceX96": 6450193676348996852446053696300624,
+        "tick": 226157,
+        "liquidity": 406947548642222483,
+        "utc": "2026-11-24T17:00:00Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "150.873740"
+      },
+      {
+        "kind": "hour18",
+        "source": "end-of-block slot0",
+        "block": 122418751,
+        "logIndex": null,
+        "blockHash": "0xfb042859521db891b5d9fa61e0834f2659e46656dd7b4fc2fbd5cd9932720979",
+        "timestamp": 1795543200,
+        "sqrtPriceX96": 6392216300057563637073350445044174,
+        "tick": 225976,
+        "liquidity": 669527582234725436,
+        "utc": "2026-11-24T18:00:00Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "153.623000"
+      },
+      {
+        "kind": "hour19",
+        "source": "end-of-block slot0",
+        "block": 122453663,
+        "logIndex": null,
+        "blockHash": "0x11380a60821719888a361ab04387e27e81e77ba884fb6fc95a4672ddb2567bca",
+        "timestamp": 1795546800,
+        "sqrtPriceX96": 6395301066073463772604521509756735,
+        "tick": 225986,
+        "liquidity": 673999833070580034,
+        "utc": "2026-11-24T19:00:00Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "153.474836"
+      },
+      {
+        "kind": "hour20",
+        "source": "end-of-block slot0",
+        "block": 122488228,
+        "logIndex": null,
+        "blockHash": "0x5dda068a83e71173f81579f9dff83128fcd74459714abafb161c21ff4b4bef1a",
+        "timestamp": 1795550400,
+        "sqrtPriceX96": 6411887093624286434693502631073133,
+        "tick": 226037,
+        "liquidity": 670006189720440204,
+        "utc": "2026-11-24T20:00:00Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "152.681858"
+      },
+      {
+        "kind": "hour21",
+        "source": "end-of-block slot0",
+        "block": 122523005,
+        "logIndex": null,
+        "blockHash": "0xd4e03d729aa5303279def5a6767a55217e356c3c9b22d9f90088cfb00673514b",
+        "timestamp": 1795554000,
+        "sqrtPriceX96": 6349267434255033363654269846736803,
+        "tick": 225841,
+        "liquidity": 731186796035382944,
+        "utc": "2026-11-24T21:00:00Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "155.708359"
+      },
+      {
+        "kind": "hour22",
+        "source": "end-of-block slot0",
+        "block": 122556916,
+        "logIndex": null,
+        "blockHash": "0x1f3bd80ecfa13eb198461ce8728b526598603fb7345eaf500b8faf07194fc806",
+        "timestamp": 1795557600,
+        "sqrtPriceX96": 6402195534130767496682416057617073,
+        "tick": 226007,
+        "liquidity": 663968499168491971,
+        "utc": "2026-11-24T22:00:00Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "153.144463"
+      },
+      {
+        "kind": "hour23",
+        "source": "end-of-block slot0",
+        "block": 122588993,
+        "logIndex": null,
+        "blockHash": "0x6b52b36783b64a71c0e1f3d8fc6d09595a2a35dc9fcfd41b249d3c99926520ce",
+        "timestamp": 1795561200,
+        "sqrtPriceX96": 6377665197272311434849676789881335,
+        "tick": 225930,
+        "liquidity": 694239058857256362,
+        "utc": "2026-11-24T23:00:00Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "154.324804"
+      },
+      {
+        "kind": "decision",
+        "source": "end-of-block slot0",
+        "block": 122621531,
+        "logIndex": null,
+        "blockHash": "0x0c7e7d5cc01c1289a691aee4a91ca0b21661a926f4f01fc8ede05f455514d10c",
+        "timestamp": 1795564739,
+        "sqrtPriceX96": 6407540082541740039957869977253538,
+        "tick": 226024,
+        "liquidity": 660876539663011036,
+        "utc": "2026-11-24T23:58:59Z",
+        "entered": false,
+        "beyondCap": false,
+        "priceUSDG": "152.889093"
+      }
+    ]
+  },
+  "range": {
+    "tickLower": 224550,
+    "tickUpper": 225040,
+    "tickSpacing": 5,
+    "widthTicks": 490,
+    "openTick": 225245,
+    "lotLiquidity": 53669483717332184,
+    "backgroundTicks": [
+      222550,
+      228160
+    ],
+    "backgroundLiquidity": 1526526414855068168
+  },
+  "contracts": {
+    "hookA": {
+      "address": "0x9740715375308b23ea6fdcd8ec05b8d0e5db2040",
+      "salt": "0x000000000000000000000000000000000000000000000000130f000000000000",
+      "floorBps": 2500,
+      "runtimeBytes": 23576,
+      "runtimeMatchesArtifactOutsideImmutables": true,
+      "runtimeKeccak": "0x7463fd332e5c6d420e7534e2c19ab3758a0d855964580a67d3ea7368a415ed72"
+    },
+    "hookB": {
+      "address": "0x8b3d1212828bffd19a490273b2cd97fc2ffa2040",
+      "salt": "0x0000000000000000000000000000000000000000000000008c4a000000000000",
+      "floorBps": 0,
+      "runtimeBytes": 23576,
+      "runtimeMatchesArtifactOutsideImmutables": true,
+      "runtimeKeccak": "0xbe474c76b9230d274e293bad54dc802ca7eedd4a4448984f1064d40130f4053e"
+    },
+    "poolIds": {
+      "A": "0x1357d61cf43e45abaaea2e8a36b0ad5c23be902a45dab7b0ffcd862e3ede5d8b",
+      "B": "0x291eb31bc465d3d9b18fe61c3f2fa5424a3eb9e338a9476cf3d9218523fea939",
+      "plain": "0x34d7288cc645ad4da241e4ae6fa9cc6c28af8cef8d5ab65e216cbfaef8e2822b"
+    },
+    "PoolSwapTest": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+    "PoolModifyLiquidityTest": "0xe5c06b05ad8808b091b09ff837d09c1e667ea2c5",
+    "RangeCallExerciseLens": "0xa10b84072613625c8bd6b5ba6b72329c5c2fb91b"
+  },
+  "funding": {
+    "method": "anvil_dealERC20",
+    "raw": {
+      "0x9332c19cc32c8984ae5b9e3d67b20486fb5c678d": [
+        10000000000000000000000000,
+        10000000000000000
+      ],
+      "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc": [
+        10000000000000000000000000,
+        10000000000000000
+      ],
+      "0x2698d2a7a3fc0ee3b0947e596fd7648b51a8a677": [
+        200000000000000000000,
+        0
+      ],
+      "0xf0f40063388a1baf8f2a328f41ac5d7893966866": [
+        200000000000000000000,
+        0
+      ],
+      "0x23739dfc050db7305cdd506bf78397a5a91633a6": [
+        200000000000000000000,
+        0
+      ],
+      "0xe29d8fcf4030d63ef004a3b63d6888bd30e6c65d": [
+        0,
+        53152000000
+      ]
+    }
+  },
+  "deposits": {
+    "liquidity": 53669483717332184,
+    "rangeBase": 100000000000134787475,
+    "floorEscrowed": 25000000000033696869,
+    "writerAPaidStockUSDG": [
+      125000000000168484344,
+      0
+    ],
+    "writerBPaidStockUSDG": [
+      100000000000134787475,
+      0
+    ],
+    "plainLPPaidStockUSDG": [
+      100000000000134787475,
+      0
+    ],
+    "backgroundPerPoolStockUSDG": [
+      14969020465270672441416,
+      2661441406952
+    ],
+    "lotValueAtOpenUSDG": "16527.871767"
+  },
+  "auction": {
+    "auctionStart": 1795482000,
+    "auctionEnd": 1795485600,
+    "expiry": 1795564800,
+    "expiryUtc": "2026-11-25T00:00:00Z",
+    "bidLocalTimestamp": 1795485541,
+    "bidUtc": "2026-11-24T01:59:01Z",
+    "phaseAtBid": "Void",
+    "bidTickLocal": 225245,
+    "distanceToStrikeTicks": 205,
+    "sold": false,
+    "bidRevertData": "0x4a709752",
+    "bidRevertError": "AuctionVoid()"
+  },
+  "pathReplay": {
+    "steps": 26,
+    "swapsPerPool": 26,
+    "everyLocalTickEqualsReal": true,
+    "detail": [
+      {
+        "kind": "hour01",
+        "realBlock": 121842762,
+        "realLogIndex": null,
+        "realUtc": "2026-11-24T01:00:00Z",
+        "sqrtPriceX96": 6133156423906378616636268192942076,
+        "realTick": 225149,
+        "localTick": 225149,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795482000,
+        "zeroForOne": true,
+        "deltaHooked": [
+          -94586183763,
+          569254525923732641804
+        ],
+        "deltaPlain": [
+          -94586183763,
+          569254525923732641804
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Auction",
+        "phaseB": "Auction"
+      },
+      {
+        "kind": "entrySwap",
+        "realBlock": 121847719,
+        "realLogIndex": 73,
+        "realUtc": "2026-11-24T01:08:22Z",
+        "sqrtPriceX96": 6098883119411861133065813657387008,
+        "realTick": 225036,
+        "localTick": 225036,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795482502,
+        "zeroForOne": true,
+        "deltaHooked": [
+          -110978964982,
+          660992272333162367419
+        ],
+        "deltaPlain": [
+          -110978964982,
+          660992272333162367419
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Void",
+        "phaseB": "Void"
+      },
+      {
+        "kind": "bid",
+        "realBlock": 121876800,
+        "realLogIndex": null,
+        "realUtc": "2026-11-24T01:59:00Z",
+        "sqrtPriceX96": 6162854442786392299461036578904112,
+        "realTick": 225245,
+        "localTick": 225245,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795485540,
+        "zeroForOne": false,
+        "deltaHooked": [
+          205950128860,
+          -1233814931523170720398
+        ],
+        "deltaPlain": [
+          205950128860,
+          -1233814931523170720398
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Void",
+        "phaseB": "Void"
+      },
+      {
+        "kind": "hour02",
+        "realBlock": 121877374,
+        "realLogIndex": null,
+        "realUtc": "2026-11-24T02:00:00Z",
+        "sqrtPriceX96": 6162855013268519115899319152848243,
+        "realTick": 225245,
+        "localTick": 225245,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795485600,
+        "zeroForOne": false,
+        "deltaHooked": [
+          1816611,
+          -10997247114899804
+        ],
+        "deltaPlain": [
+          1816611,
+          -10997247114899804
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Void",
+        "phaseB": "Void"
+      },
+      {
+        "kind": "hour03",
+        "realBlock": 121911250,
+        "realLogIndex": null,
+        "realUtc": "2026-11-24T03:00:00Z",
+        "sqrtPriceX96": 6185126835675534611786703004421474,
+        "realTick": 225317,
+        "localTick": 225317,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795489200,
+        "zeroForOne": false,
+        "deltaHooked": [
+          70665771005,
+          -429336386182562546734
+        ],
+        "deltaPlain": [
+          70665771005,
+          -429336386182562546734
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Void",
+        "phaseB": "Void"
+      },
+      {
+        "kind": "hour04",
+        "realBlock": 121944396,
+        "realLogIndex": null,
+        "realUtc": "2026-11-24T04:00:00Z",
+        "sqrtPriceX96": 6180166624211311881860859913965122,
+        "realTick": 225301,
+        "localTick": 225301,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795492800,
+        "zeroForOne": true,
+        "deltaHooked": [
+          -15701910823,
+          95570736252272402438
+        ],
+        "deltaPlain": [
+          -15701910823,
+          95570736252272402438
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Void",
+        "phaseB": "Void"
+      },
+      {
+        "kind": "hour05",
+        "realBlock": 121975517,
+        "realLogIndex": null,
+        "realUtc": "2026-11-24T05:00:00Z",
+        "sqrtPriceX96": 6199906745890924800081595711837093,
+        "realTick": 225365,
+        "localTick": 225365,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795496400,
+        "zeroForOne": false,
+        "deltaHooked": [
+          62308657096,
+          -380532510983898776449
+        ],
+        "deltaPlain": [
+          62308657096,
+          -380532510983898776449
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Void",
+        "phaseB": "Void"
+      },
+      {
+        "kind": "hour06",
+        "realBlock": 122006974,
+        "realLogIndex": null,
+        "realUtc": "2026-11-24T06:00:00Z",
+        "sqrtPriceX96": 6188163955931704088038786903874502,
+        "realTick": 225327,
+        "localTick": 225327,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795500000,
+        "zeroForOne": true,
+        "deltaHooked": [
+          -37036115748,
+          226253878519748883256
+        ],
+        "deltaPlain": [
+          -37036115748,
+          226253878519748883256
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Void",
+        "phaseB": "Void"
+      },
+      {
+        "kind": "hour07",
+        "realBlock": 122039551,
+        "realLogIndex": null,
+        "realUtc": "2026-11-24T07:00:00Z",
+        "sqrtPriceX96": 6181775916237081593012281552356262,
+        "realTick": 225306,
+        "localTick": 225306,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795503600,
+        "zeroForOne": true,
+        "deltaHooked": [
+          -20206618638,
+          123081376918570685057
+        ],
+        "deltaPlain": [
+          -20206618638,
+          123081376918570685057
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Void",
+        "phaseB": "Void"
+      },
+      {
+        "kind": "hour08",
+        "realBlock": 122071040,
+        "realLogIndex": null,
+        "realUtc": "2026-11-24T08:00:00Z",
+        "sqrtPriceX96": 6194571517271724079667401034641263,
+        "realTick": 225348,
+        "localTick": 225348,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795507200,
+        "zeroForOne": false,
+        "deltaHooked": [
+          40412904843,
+          -246662217705040866371
+        ],
+        "deltaPlain": [
+          40412904843,
+          -246662217705040866371
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Void",
+        "phaseB": "Void"
+      },
+      {
+        "kind": "hour09",
+        "realBlock": 122104688,
+        "realLogIndex": null,
+        "realUtc": "2026-11-24T09:00:00Z",
+        "sqrtPriceX96": 6235181746974223213469135597728252,
+        "realTick": 225479,
+        "localTick": 225479,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795510800,
+        "zeroForOne": false,
+        "deltaHooked": [
+          127162472920,
+          -782847893804266060107
+        ],
+        "deltaPlain": [
+          127162472920,
+          -782847893804266060107
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Void",
+        "phaseB": "Void"
+      },
+      {
+        "kind": "hour10",
+        "realBlock": 122139346,
+        "realLogIndex": null,
+        "realUtc": "2026-11-24T10:00:00Z",
+        "sqrtPriceX96": 6304018750499316511260120056806759,
+        "realTick": 225698,
+        "localTick": 225698,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795514400,
+        "zeroForOne": false,
+        "deltaHooked": [
+          211806484178,
+          -1326978537678643799963
+        ],
+        "deltaPlain": [
+          211806484178,
+          -1326978537678643799963
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Void",
+        "phaseB": "Void"
+      },
+      {
+        "kind": "hour11",
+        "realBlock": 122172914,
+        "realLogIndex": null,
+        "realUtc": "2026-11-24T11:00:00Z",
+        "sqrtPriceX96": 6330462634206002482223640372681183,
+        "realTick": 225782,
+        "localTick": 225782,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795518000,
+        "zeroForOne": false,
+        "deltaHooked": [
+          80141266245,
+          -509761673731929123132
+        ],
+        "deltaPlain": [
+          80141266245,
+          -509761673731929123132
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Void",
+        "phaseB": "Void"
+      },
+      {
+        "kind": "hour12",
+        "realBlock": 122206879,
+        "realLogIndex": null,
+        "realUtc": "2026-11-24T12:00:00Z",
+        "sqrtPriceX96": 6305376022212819438270051745130565,
+        "realTick": 225702,
+        "localTick": 225702,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795521600,
+        "zeroForOne": true,
+        "deltaHooked": [
+          -76049555700,
+          483355597953178839197
+        ],
+        "deltaPlain": [
+          -76049555700,
+          483355597953178839197
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Void",
+        "phaseB": "Void"
+      },
+      {
+        "kind": "hour13",
+        "realBlock": 122241418,
+        "realLogIndex": null,
+        "realUtc": "2026-11-24T13:00:00Z",
+        "sqrtPriceX96": 6310163244061356757075024652232116,
+        "realTick": 225718,
+        "localTick": 225718,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795525200,
+        "zeroForOne": false,
+        "deltaHooked": [
+          14551771811,
+          -92283805552337854311
+        ],
+        "deltaPlain": [
+          14551771811,
+          -92283805552337854311
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Void",
+        "phaseB": "Void"
+      },
+      {
+        "kind": "hour14",
+        "realBlock": 122276363,
+        "realLogIndex": null,
+        "realUtc": "2026-11-24T14:00:00Z",
+        "sqrtPriceX96": 6336313999851866664357763115237333,
+        "realTick": 225800,
+        "localTick": 225800,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795528800,
+        "zeroForOne": false,
+        "deltaHooked": [
+          79102619783,
+          -504111014440545131030
+        ],
+        "deltaPlain": [
+          79102619783,
+          -504111014440545131030
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Void",
+        "phaseB": "Void"
+      },
+      {
+        "kind": "hour15",
+        "realBlock": 122311831,
+        "realLogIndex": null,
+        "realUtc": "2026-11-24T15:00:00Z",
+        "sqrtPriceX96": 6335259430433160080583050161805579,
+        "realTick": 225797,
+        "localTick": 225797,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795532400,
+        "zeroForOne": true,
+        "deltaHooked": [
+          -3178887710,
+          20318886906712232866
+        ],
+        "deltaPlain": [
+          -3178887710,
+          20318886906712232866
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Void",
+        "phaseB": "Void"
+      },
+      {
+        "kind": "hour16",
+        "realBlock": 122347717,
+        "realLogIndex": null,
+        "realUtc": "2026-11-24T16:00:00Z",
+        "sqrtPriceX96": 6419163744447873745988448600050678,
+        "realTick": 226060,
+        "localTick": 226060,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795536000,
+        "zeroForOne": false,
+        "deltaHooked": [
+          249531478766,
+          -1617432750041011838004
+        ],
+        "deltaPlain": [
+          249531478766,
+          -1617432750041011838004
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Void",
+        "phaseB": "Void"
+      },
+      {
+        "kind": "hour17",
+        "realBlock": 122383383,
+        "realLogIndex": null,
+        "realUtc": "2026-11-24T17:00:00Z",
+        "sqrtPriceX96": 6450193676348996852446053696300624,
+        "realTick": 226157,
+        "localTick": 226157,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795539600,
+        "zeroForOne": false,
+        "deltaHooked": [
+          90638669254,
+          -598167432482883219196
+        ],
+        "deltaPlain": [
+          90638669254,
+          -598167432482883219196
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Void",
+        "phaseB": "Void"
+      },
+      {
+        "kind": "hour18",
+        "realBlock": 122418751,
+        "realLogIndex": null,
+        "realUtc": "2026-11-24T18:00:00Z",
+        "sqrtPriceX96": 6392216300057563637073350445044174,
+        "realTick": 225976,
+        "localTick": 225976,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795543200,
+        "zeroForOne": true,
+        "deltaHooked": [
+          -170151369712,
+          1117077483110004018799
+        ],
+        "deltaPlain": [
+          -170151369712,
+          1117077483110004018799
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Void",
+        "phaseB": "Void"
+      },
+      {
+        "kind": "hour19",
+        "realBlock": 122453663,
+        "realLogIndex": null,
+        "realUtc": "2026-11-24T19:00:00Z",
+        "sqrtPriceX96": 6395301066073463772604521509756735,
+        "realTick": 225986,
+        "localTick": 225986,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795546800,
+        "zeroForOne": false,
+        "deltaHooked": [
+          9126277681,
+          -59465375993127817196
+        ],
+        "deltaPlain": [
+          9126277681,
+          -59465375993127817196
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Void",
+        "phaseB": "Void"
+      },
+      {
+        "kind": "hour20",
+        "realBlock": 122488228,
+        "realLogIndex": null,
+        "realUtc": "2026-11-24T20:00:00Z",
+        "sqrtPriceX96": 6411887093624286434693502631073133,
+        "realTick": 226037,
+        "localTick": 226037,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795550400,
+        "zeroForOne": false,
+        "deltaHooked": [
+          48919209370,
+          -319730689283493530477
+        ],
+        "deltaPlain": [
+          48919209370,
+          -319730689283493530477
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Void",
+        "phaseB": "Void"
+      },
+      {
+        "kind": "hour21",
+        "realBlock": 122523005,
+        "realLogIndex": null,
+        "realUtc": "2026-11-24T21:00:00Z",
+        "sqrtPriceX96": 6349267434255033363654269846736803,
+        "realTick": 225841,
+        "localTick": 225841,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795554000,
+        "zeroForOne": true,
+        "deltaHooked": [
+          -186123976852,
+          1206522543031099893824
+        ],
+        "deltaPlain": [
+          -186123976852,
+          1206522543031099893824
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Void",
+        "phaseB": "Void"
+      },
+      {
+        "kind": "hour22",
+        "realBlock": 122556916,
+        "realLogIndex": null,
+        "realUtc": "2026-11-24T22:00:00Z",
+        "sqrtPriceX96": 6402195534130767496682416057617073,
+        "realTick": 226007,
+        "localTick": 226007,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795557600,
+        "zeroForOne": false,
+        "deltaHooked": [
+          157477189822,
+          -1020300840805892656796
+        ],
+        "deltaPlain": [
+          157477189822,
+          -1020300840805892656796
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Void",
+        "phaseB": "Void"
+      },
+      {
+        "kind": "hour23",
+        "realBlock": 122588993,
+        "realLogIndex": null,
+        "realUtc": "2026-11-24T23:00:00Z",
+        "sqrtPriceX96": 6377665197272311434849676789881335,
+        "realTick": 225930,
+        "localTick": 225930,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795561200,
+        "zeroForOne": true,
+        "deltaHooked": [
+          -72696578366,
+          472637582286276118178
+        ],
+        "deltaPlain": [
+          -72696578366,
+          472637582286276118178
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Void",
+        "phaseB": "Void"
+      },
+      {
+        "kind": "decision",
+        "realBlock": 122621531,
+        "realLogIndex": null,
+        "realUtc": "2026-11-24T23:58:59Z",
+        "sqrtPriceX96": 6407540082541740039957869977253538,
+        "realTick": 226024,
+        "localTick": 226024,
+        "localTickEqualsReal": true,
+        "localTimestamp": 1795564739,
+        "zeroForOne": false,
+        "deltaHooked": [
+          88417270782,
+          -575901470692174446450
+        ],
+        "deltaPlain": [
+          88417270782,
+          -575901470692174446450
+        ],
+        "hookedEqualsPlain": true,
+        "phaseA": "Void",
+        "phaseB": "Void"
+      }
+    ]
+  },
+  "knockOut": null,
+  "decision": {
+    "localTimestamp": 1795564739,
+    "utc": "2026-11-24T23:58:59Z",
+    "parentBlockHash": "0x7279d7c5c71637c70bd0bc6c1cf3547bd23bf0b1677154d11fc6f3e1d944250b",
+    "markSqrtPriceX96": 6407540082541740039957869977253538,
+    "markTick": 226024,
+    "markUSDG": "152.889093",
+    "strikeUSDG": "168.704091",
+    "markAboveStrike": false,
+    "phase": "Void",
+    "outcome": "void",
+    "stateBefore": {
+      "safe": [
+        0,
+        53152000000
+      ],
+      "safeNonce": 1,
+      "rights": [
+        0,
+        0
+      ],
+      "phases": [
+        "Void",
+        "Void"
+      ],
+      "receiptA": {
+        "status": 1,
+        "curator": "0x9332c19cc32c8984ae5b9e3d67b20486fb5c678d",
+        "tickLower": 224550,
+        "tickUpper": 225040,
+        "expiry": 1795564800,
+        "liquidity": 53669483717332184,
+        "base0": 0,
+        "notionalQuote": 0,
+        "premium": 0,
+        "claimFunded": 0,
+        "claimPaid": 0,
+        "baseBought": 0,
+        "strikePaid": 0,
+        "lpBase": 0,
+        "lpQuote": 0,
+        "feeBase": 0,
+        "feeQuote": 0,
+        "closeSqrtPriceX96": 0,
+        "closedAt": 0,
+        "lpVsPlain": 0,
+        "escrow": 25000000000033696869
+      },
+      "receiptB": {
+        "status": 1,
+        "curator": "0x9332c19cc32c8984ae5b9e3d67b20486fb5c678d",
+        "tickLower": 224550,
+        "tickUpper": 225040,
+        "expiry": 1795564800,
+        "liquidity": 53669483717332184,
+        "base0": 0,
+        "notionalQuote": 0,
+        "premium": 0,
+        "claimFunded": 0,
+        "claimPaid": 0,
+        "baseBought": 0,
+        "strikePaid": 0,
+        "lpBase": 0,
+        "lpQuote": 0,
+        "feeBase": 0,
+        "feeQuote": 0,
+        "closeSqrtPriceX96": 0,
+        "closedAt": 0,
+        "lpVsPlain": 0,
+        "escrow": 0
+      },
+      "writers": [
+        [
+          74999999999831515656,
+          0
+        ],
+        [
+          99999999999865212525,
+          0
+        ]
+      ],
+      "hookClaims": [
+        [
+          25000000000033696869,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "hookERC20": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "pm": [
+        79455832583973675175804,
+        24516151303366
+      ],
+      "slots": [
+        [
+          6407540082541740039957869977253538,
+          226024
+        ],
+        [
+          6407540082541740039957869977253538,
+          226024
+        ],
+        [
+          6407540082541740039957869977253538,
+          226024
+        ]
+      ]
+    }
+  },
+  "rational": {
+    "rule": "no exercise; series closed after expiry; writers redeem; plain LP withdraws",
+    "exits": {
+      "closeA": {
+        "phaseBefore": "Void",
+        "transaction": {
+          "hash": "0xf92a44dd808f43e2368b15b796b89511e9cd49f703e259f91850e42fd3a7f99f",
+          "block": 121809308,
+          "blockHash": "0x62722f9d76196983c2c488bfdfa7af7c6680de2a8ce1626407f4af907b676953",
+          "gasUsed": 260346,
+          "status": 1,
+          "sender": "0x9332c19cc32c8984ae5b9e3d67b20486fb5c678d",
+          "to": "0x9740715375308b23ea6fdcd8ec05b8d0e5db2040",
+          "timestamp": 1795564801
+        },
+        "closed": [
+          [
+            6,
+            125000316324553917253,
+            53373,
+            6407540082541740039957869977253538
+          ]
+        ]
+      },
+      "closeB": {
+        "phaseBefore": "Void",
+        "transaction": {
+          "hash": "0xa0a3a50bf941ef3c9e0d48764b975cb2f073fade0e08e992ea612dccb392ca94",
+          "block": 121809309,
+          "blockHash": "0xa816550bb76ece18ed8dcd8b5a010e38acea7577111c9548157d2d5b66af072a",
+          "gasUsed": 279446,
+          "status": 1,
+          "sender": "0x9332c19cc32c8984ae5b9e3d67b20486fb5c678d",
+          "to": "0x8b3d1212828bffd19a490273b2cd97fc2ffa2040",
+          "timestamp": 1795564802
+        },
+        "closed": [
+          [
+            6,
+            100000316324520220384,
+            53373,
+            6407540082541740039957869977253538
+          ]
+        ]
+      },
+      "writerA": {
+        "received": [
+          125000316324553917253,
+          53373
+        ],
+        "transfers": [
+          {
+            "kind": "ERC6909",
+            "token": "PoolManager claim NVDA",
+            "from": "hookA",
+            "to": "zero (mint/burn)",
+            "amount": 125000316324553917253
+          },
+          {
+            "kind": "ERC20",
+            "token": "NVDA",
+            "from": "PoolManager",
+            "to": "writerA",
+            "amount": 125000316324553917253
+          },
+          {
+            "kind": "ERC6909",
+            "token": "PoolManager claim USDG",
+            "from": "hookA",
+            "to": "zero (mint/burn)",
+            "amount": 53373
+          },
+          {
+            "kind": "ERC20",
+            "token": "USDG",
+            "from": "PoolManager",
+            "to": "writerA",
+            "amount": 53373
+          }
+        ],
+        "transaction": {
+          "hash": "0x322aa2c0c97d41e534b0221faeda2d7e15ab1763543aeba12368f81cf92d9a47",
+          "block": 121809310,
+          "blockHash": "0x9ea6a8f8e1b3b3f8e69e9090b99a9b0eb10f3f413e0271d8204355959f777303",
+          "gasUsed": 165492,
+          "status": 1,
+          "sender": "0x2698d2a7a3fc0ee3b0947e596fd7648b51a8a677",
+          "to": "0x9740715375308b23ea6fdcd8ec05b8d0e5db2040",
+          "timestamp": 1795564803
+        }
+      },
+      "writerB": {
+        "received": [
+          100000316324520220384,
+          53373
+        ],
+        "transfers": [
+          {
+            "kind": "ERC6909",
+            "token": "PoolManager claim NVDA",
+            "from": "hookB",
+            "to": "zero (mint/burn)",
+            "amount": 100000316324520220384
+          },
+          {
+            "kind": "ERC20",
+            "token": "NVDA",
+            "from": "PoolManager",
+            "to": "writerB",
+            "amount": 100000316324520220384
+          },
+          {
+            "kind": "ERC6909",
+            "token": "PoolManager claim USDG",
+            "from": "hookB",
+            "to": "zero (mint/burn)",
+            "amount": 53373
+          },
+          {
+            "kind": "ERC20",
+            "token": "USDG",
+            "from": "PoolManager",
+            "to": "writerB",
+            "amount": 53373
+          }
+        ],
+        "transaction": {
+          "hash": "0x2a07f7aeb8b3359a13522996e44d7f811d375dcb4cb6c62c324f3ebe75743ae5",
+          "block": 121809311,
+          "blockHash": "0x18590d3e5559c27441a1c0b53aa04e02329335f655ef77a390ee3bc27458f5b1",
+          "gasUsed": 165492,
+          "status": 1,
+          "sender": "0xf0f40063388a1baf8f2a328f41ac5d7893966866",
+          "to": "0x8b3d1212828bffd19a490273b2cd97fc2ffa2040",
+          "timestamp": 1795564804
+        }
+      },
+      "plainLP": {
+        "received": [
+          100000316324520220384,
+          53373
+        ],
+        "transfers": [
+          {
+            "kind": "ERC20",
+            "token": "USDG",
+            "from": "PoolManager",
+            "to": "plainLP",
+            "amount": 53373
+          },
+          {
+            "kind": "ERC20",
+            "token": "NVDA",
+            "from": "PoolManager",
+            "to": "plainLP",
+            "amount": 100000316324520220384
+          }
+        ],
+        "transaction": {
+          "hash": "0x0f72b8cf83f0690180ad9cd90f269da958ca0a3b33547f39139956a51aa7d65c",
+          "block": 121809312,
+          "blockHash": "0x7457402b8647dfafba7e1a267f8e47d4345717d11ce05ed183a67064a5fcbb2e",
+          "gasUsed": 221735,
+          "status": 1,
+          "sender": "0x23739dfc050db7305cdd506bf78397a5a91633a6",
+          "to": "0xe5c06b05ad8808b091b09ff837d09c1e667ea2c5",
+          "timestamp": 1795564805
+        }
+      },
+      "netA": [
+        316324385432909,
+        53373
+      ],
+      "netB": [
+        316324385432909,
+        53373
+      ],
+      "netPlain": [
+        316324385432909,
+        53373
+      ],
+      "writerAMinusPlainLPPlusHeldFloorUSDG": "0.000000",
+      "writerBMinusPlainLPUSDG": "0.000000",
+      "writerAMinusWriterBUSDG": "0.000000",
+      "receiptA": {
+        "status": 6,
+        "curator": "0x9332c19cc32c8984ae5b9e3d67b20486fb5c678d",
+        "tickLower": 224550,
+        "tickUpper": 225040,
+        "expiry": 1795564800,
+        "liquidity": 53669483717332184,
+        "base0": 0,
+        "notionalQuote": 0,
+        "premium": 0,
+        "claimFunded": 0,
+        "claimPaid": 0,
+        "baseBought": 0,
+        "strikePaid": 0,
+        "lpBase": 125000316324553917253,
+        "lpQuote": 53373,
+        "feeBase": 316324385432910,
+        "feeQuote": 53373,
+        "closeSqrtPriceX96": 6407540082541740039957869977253538,
+        "closedAt": 1795564801,
+        "lpVsPlain": 0,
+        "escrow": 0
+      },
+      "receiptB": {
+        "status": 6,
+        "curator": "0x9332c19cc32c8984ae5b9e3d67b20486fb5c678d",
+        "tickLower": 224550,
+        "tickUpper": 225040,
+        "expiry": 1795564800,
+        "liquidity": 53669483717332184,
+        "base0": 0,
+        "notionalQuote": 0,
+        "premium": 0,
+        "claimFunded": 0,
+        "claimPaid": 0,
+        "baseBought": 0,
+        "strikePaid": 0,
+        "lpBase": 100000316324520220384,
+        "lpQuote": 53373,
+        "feeBase": 316324385432910,
+        "feeQuote": 53373,
+        "closeSqrtPriceX96": 6407540082541740039957869977253538,
+        "closedAt": 1795564802,
+        "lpVsPlain": 0,
+        "escrow": 0
+      },
+      "phases": [
+        "Unsold",
+        "Unsold"
+      ],
+      "writerAvsPlainBp": "0.000000",
+      "writerBvsPlainBp": "0.000000"
+    },
+    "holder": {
+      "hookA": {
+        "stock": 0,
+        "usdg": 0,
+        "premium": 0,
+        "netAtMarkUSDG": "0.000000",
+        "netBp": "0.000000"
+      },
+      "twinB": {
+        "stock": 0,
+        "usdg": 0,
+        "premium": 0,
+        "netAtMarkUSDG": "0.000000",
+        "netBp": "0.000000"
+      },
+      "aMinusBAtMarkUSDG": "0.000000"
+    },
+    "floorDelivered": 0,
+    "lifecycleConservation": {
+      "NVDA": {
+        "sumOfDeltas": 0,
+        "nonzeroDeltas": {
+          "admin": -44907061395812017324248,
+          "writerA": 316324385432909,
+          "writerB": 316324385432909,
+          "plainLP": 316324385432909,
+          "trader": -14166820934740005610740,
+          "PoolManager": 59073881381578866636261
+        },
+        "deltasMatchTransferLogs": true,
+        "addressesOutsideParties": [],
+        "holds": true
+      },
+      "USDG": {
+        "sumOfDeltas": 0,
+        "nonzeroDeltas": {
+          "admin": -7984324220856,
+          "writerA": 53373,
+          "writerB": 53373,
+          "plainLP": 53373,
+          "trader": 2248511480199,
+          "PoolManager": 5735812580538
+        },
+        "deltasMatchTransferLogs": true,
+        "addressesOutsideParties": [],
+        "holds": true
+      },
+      "blocks": [
+        121809212,
+        121809312
+      ],
+      "transferLogs": 171
+    }
+  },
+  "outcome": "void",
+  "summaryRow": {
+    "day": "2026-11-24",
+    "outcome": "void",
+    "sold": false,
+    "bidRevertError": "AuctionVoid()",
+    "knockOutMark": null,
+    "knockOutRealBlock": null,
+    "openUSDG": "165.278718",
+    "strikeUSDG": "168.704091",
+    "capUSDG": "177.176036",
+    "markUSDG": "152.889093",
+    "markVsOpenPct": "-7.496201",
+    "markAboveStrike": false,
+    "lotValueAtOpenUSDG": "16527.871767",
+    "premiumA": 0,
+    "premiumB": 0,
+    "floorDelivered": 0,
+    "floorMattered": false,
+    "holderA_USDG": "0.000000",
+    "holderA_bp": "0.000000",
+    "holderB_USDG": "0.000000",
+    "holderB_bp": "0.000000",
+    "writerA_vsPlain_USDG": "0.000000",
+    "writerA_vsPlain_bp": "0.000000",
+    "writerB_vsPlain_USDG": "0.000000",
+    "writerB_vsPlain_bp": "0.000000",
+    "focalTransactions": [],
+    "lensQuoteEqualsExecution": null,
+    "lifecycleConservationHolds": true,
+    "everyLocalTickEqualsReal": true
+  },
+  "receipts": {
+    "deploy.PoolModifyLiquidityTest": {
+      "hash": "0x927167bff2c41df4c303e2a7251d568923447e69bda9a33ec87d54e70e57e634",
+      "block": 121809205,
+      "blockHash": "0x5316e6e6d2c4c9907cc5bba4908acd3e7d73c407f9b84550f4602b0fd8dee765",
+      "gasUsed": 1296169,
+      "status": 1,
+      "sender": "0x9332c19cc32c8984ae5b9e3d67b20486fb5c678d",
+      "to": null,
+      "timestamp": 1795478400
+    },
+    "deploy.PoolSwapTest": {
+      "hash": "0xf7cf356ce165806c36af35f906cb831f2871aad84c67cfdcca53cb4af21507d1",
+      "block": 121809206,
+      "blockHash": "0x10fd75c6d25bd34cf0e23520ae298593075ac9544bbabc180ab41cc0a7cb6422",
+      "gasUsed": 1394039,
+      "status": 1,
+      "sender": "0x9332c19cc32c8984ae5b9e3d67b20486fb5c678d",
+      "to": null,
+      "timestamp": 1795478401
+    },
+    "deploy.RangeCallExerciseLens": {
+      "hash": "0x33d71bf8de63319f5b69be04753d5dda30ca27d517a0e1f0eeb0b3902193e8e4",
+      "block": 121809207,
+      "blockHash": "0xfee3b7e82579baeb44dd6079506710eaa80a93b9620701de67ffd5a69b2c76b3",
+      "gasUsed": 1172694,
+      "status": 1,
+      "sender": "0x9332c19cc32c8984ae5b9e3d67b20486fb5c678d",
+      "to": null,
+      "timestamp": 1795478402
+    },
+    "deploy.hookA": {
+      "hash": "0x9bc110dc5da8d745fa288d47586934a3996e88b5481e04030637ebe6be0f11d6",
+      "block": 121809208,
+      "blockHash": "0xf4ea1d20678e5439e000233236f6de823e3654adb6f6dd10fbe580ab5c04fd03",
+      "gasUsed": 5232056,
+      "status": 1,
+      "sender": "0x9332c19cc32c8984ae5b9e3d67b20486fb5c678d",
+      "to": "0x4e59b44847b379578588920ca78fbf26c0b4956c",
+      "timestamp": 1795478403
+    },
+    "deploy.hookB": {
+      "hash": "0xba004e931a3ba796ac9c1dbd265aa9e1aa2c98f824b5cfa97e76226296d6a92c",
+      "block": 121809209,
+      "blockHash": "0x487cdb61c347136b0be542aadb42274646b5595d39ee3eb4ae3010515f68ae54",
+      "gasUsed": 5232032,
+      "status": 1,
+      "sender": "0x9332c19cc32c8984ae5b9e3d67b20486fb5c678d",
+      "to": "0x4e59b44847b379578588920ca78fbf26c0b4956c",
+      "timestamp": 1795478404
+    },
+    "plain.initialize": {
+      "hash": "0xe96c434dee17f13a45518717ed3eb935837db68b538ea6000722487ec53055db",
+      "block": 121809210,
+      "blockHash": "0x0a5b9687cf04a291827c1561430185d66a5082e0cf042baeddc5340c67be8647",
+      "gasUsed": 52124,
+      "status": 1,
+      "sender": "0x9332c19cc32c8984ae5b9e3d67b20486fb5c678d",
+      "to": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+      "timestamp": 1795478405
+    },
+    "safe.create": {
+      "hash": "0xe61823750ecc4bec25b78ecb2f3477cc7d902d6fa909ddfc97dd3bc0553f5b6a",
+      "block": 121809211,
+      "blockHash": "0xe1526f748f3fec0f5de2a47753cab5164186b7e3e0b252436c67192fe21d52f6",
+      "gasUsed": 236476,
+      "status": 1,
+      "sender": "0xc8e80b27ea2b78e20f910d2c92f73a20cda4ba80",
+      "to": "0x4e1dcf7ad4e460cfd30791ccc4f9c8a4f820ec67",
+      "timestamp": 1795478406
+    },
+    "approve": {
+      "hash": "0xcc1c98441c4accc3fe2757a0091797c95b920b302846128d6720967449d28cc9",
+      "block": 121809218,
+      "blockHash": "0x7d032ae4bea9e8cff85d0c42a3284b8098da8a1e8560ac1bbd5445ca9fcb2b8a",
+      "gasUsed": 63937,
+      "status": 1,
+      "sender": "0x23739dfc050db7305cdd506bf78397a5a91633a6",
+      "to": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec",
+      "timestamp": 1795478413
+    },
+    "safe.approvals": {
+      "hash": "0x22d62b02b5f8699150edb5493d2093c28acbb55b8f31a95d17d45fb9506eebea",
+      "block": 121809219,
+      "blockHash": "0x58a0fe92474fd137ee77cab4784b3fc3fc50b246463988a96b098419ea7fa52f",
+      "gasUsed": 151311,
+      "status": 1,
+      "sender": "0xc8e80b27ea2b78e20f910d2c92f73a20cda4ba80",
+      "to": "0xe29d8fcf4030d63ef004a3b63d6888bd30e6c65d",
+      "timestamp": 1795478414
+    },
+    "background.A": {
+      "hash": "0x93c3940726fe543a91b8b021d70d65628a6de468601ab89f0521ea6f45fe740a",
+      "block": 121809220,
+      "blockHash": "0xc3072ead141b7f816512bae951762c9e70681bbe390b2012dedd6e7a3ec73ffa",
+      "gasUsed": 330518,
+      "status": 1,
+      "sender": "0x9332c19cc32c8984ae5b9e3d67b20486fb5c678d",
+      "to": "0xe5c06b05ad8808b091b09ff837d09c1e667ea2c5",
+      "timestamp": 1795478415
+    },
+    "background.B": {
+      "hash": "0x9e4fffd50cc6de27b59de0ee38463d7ce97b22405de69d677aa8305722d24d3c",
+      "block": 121809221,
+      "blockHash": "0xeb807561053328971b40755e2686c9e79ab823ddbe6fde1bf454f33106d97030",
+      "gasUsed": 330518,
+      "status": 1,
+      "sender": "0x9332c19cc32c8984ae5b9e3d67b20486fb5c678d",
+      "to": "0xe5c06b05ad8808b091b09ff837d09c1e667ea2c5",
+      "timestamp": 1795478416
+    },
+    "background.plain": {
+      "hash": "0x54ec0a51d6a565b878a9299f1b1758b46d3e281d78e4fe1560e90702d9b18738",
+      "block": 121809222,
+      "blockHash": "0x32e20d367d83b0765482a1053759225743e4fcda21fcddf9d83f4808aaabf103",
+      "gasUsed": 330278,
+      "status": 1,
+      "sender": "0x9332c19cc32c8984ae5b9e3d67b20486fb5c678d",
+      "to": "0xe5c06b05ad8808b091b09ff837d09c1e667ea2c5",
+      "timestamp": 1795478417
+    },
+    "series.open.db2040": {
+      "hash": "0xf12edc785ac4ed629342f941dc369e592fa90e32c3d4c39aeaf126fb9202e64c",
+      "block": 121809223,
+      "blockHash": "0xa9512cc88ce77cc9b3223100a38f396b6efde9859d2ef5d2392571594757edf4",
+      "gasUsed": 125398,
+      "status": 1,
+      "sender": "0x9332c19cc32c8984ae5b9e3d67b20486fb5c678d",
+      "to": "0x9740715375308b23ea6fdcd8ec05b8d0e5db2040",
+      "timestamp": 1795478418
+    },
+    "series.open.fa2040": {
+      "hash": "0x5b3279b3dd6a5ef5b3632290ca1c4349010344f45726bcf47db1e770413598e0",
+      "block": 121809224,
+      "blockHash": "0xdbba952e27baebbedf7e35f37c08760ddc512294fa7de096e43c6fa56bbdbb92",
+      "gasUsed": 125398,
+      "status": 1,
+      "sender": "0x9332c19cc32c8984ae5b9e3d67b20486fb5c678d",
+      "to": "0x8b3d1212828bffd19a490273b2cd97fc2ffa2040",
+      "timestamp": 1795478419
+    },
+    "writerA.deposit": {
+      "hash": "0x60591957db1747c43571218b3c8d2e72511e2430a6ac07af3220392ded32d310",
+      "block": 121809225,
+      "blockHash": "0x3348e14ad472824638ecde689c99c285508afe8702b7860bf86ff441a160a999",
+      "gasUsed": 313919,
+      "status": 1,
+      "sender": "0x2698d2a7a3fc0ee3b0947e596fd7648b51a8a677",
+      "to": "0x9740715375308b23ea6fdcd8ec05b8d0e5db2040",
+      "timestamp": 1795478420
+    },
+    "writerB.deposit": {
+      "hash": "0xdc2169019618b57674324686c557d1f451440adf3d271820c48d8bebe525b285",
+      "block": 121809226,
+      "blockHash": "0x5e63f048341cfa2a4661c719c92b207a2f7285d20fa279046de91506d5da97ae",
+      "gasUsed": 267693,
+      "status": 1,
+      "sender": "0xf0f40063388a1baf8f2a328f41ac5d7893966866",
+      "to": "0x8b3d1212828bffd19a490273b2cd97fc2ffa2040",
+      "timestamp": 1795478421
+    },
+    "plain.deposit": {
+      "hash": "0xed534168e6c74bfc0333deb1dd8cbf95759ed020806259347f6987e2481b6c57",
+      "block": 121809227,
+      "blockHash": "0xe2fa52ed8a075dce2bf1e157553d26a1140ffa081ce5c7c5b4cb5ee8748d8779",
+      "gasUsed": 237958,
+      "status": 1,
+      "sender": "0x23739dfc050db7305cdd506bf78397a5a91633a6",
+      "to": "0xe5c06b05ad8808b091b09ff837d09c1e667ea2c5",
+      "timestamp": 1795478422
+    },
+    "path.01.hour01.A": {
+      "hash": "0xb7a50ba6cbeb9c4efeda2613080533e6f297989890be8963dc760133aca58cd5",
+      "block": 121809228,
+      "blockHash": "0x5850d14289c87063286fbc11302cd3d8efbbce421e918a87657b64a70ed2032f",
+      "gasUsed": 212467,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795481998
+    },
+    "path.01.hour01.B": {
+      "hash": "0x2856d58fb272108b731ce217a206e491799e0e2e67d61273859f25b5a136b192",
+      "block": 121809229,
+      "blockHash": "0xb3bf8f5f41f2ef2eb8a10009a1a4e4da783160f671550dcdad7e655bc957b181",
+      "gasUsed": 212467,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795481999
+    },
+    "path.01.hour01.plain": {
+      "hash": "0x051b47bf12e87213dfd3e14c5d818db536ff3fe750862d1044709830d9935b6b",
+      "block": 121809230,
+      "blockHash": "0x2d64264135849f1c9ee3cdbb935b26439b33295ef3a3766ca07106a7d660be3a",
+      "gasUsed": 203847,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795482000
+    },
+    "path.02.entrySwap.A": {
+      "hash": "0x6eac3d026cfb5acda3ee5225f98ccac323cf5d3ffdc52ce9ff1c128a5041c54a",
+      "block": 121809231,
+      "blockHash": "0xdc1395b4620f599af4fa002a9237267c0c9b9b987eec5bf8a0411090f15d884c",
+      "gasUsed": 235604,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795482500
+    },
+    "path.02.entrySwap.B": {
+      "hash": "0x7a97e5ad6edf8965614b6afc5095ceafd375627d642ee8bcb2f627b9b734ac53",
+      "block": 121809232,
+      "blockHash": "0xf17456cf306ab6eb1ad9df2d07b5002bd6e594fca26543ba7996788c4c7e3333",
+      "gasUsed": 235604,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795482501
+    },
+    "path.02.entrySwap.plain": {
+      "hash": "0x41835c0b0deb7cf4532f7fb66eaa7695f91ca2b74c0f3e58a0faac1ad2db292c",
+      "block": 121809233,
+      "blockHash": "0x981989fa1593b4808c57f49a85f3554a7e7de37b1a6e01f39ad7f7137b5ede66",
+      "gasUsed": 222557,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795482502
+    },
+    "path.03.bid.A": {
+      "hash": "0xe4bc7f6cd621675c03dc64bdcac31528825cd17f8a339afd3c391ee09c75f32b",
+      "block": 121809234,
+      "blockHash": "0x6016e2c9a9ecde17433ab84e0b061e0957885fab7073c1da8ca85ad889860d8a",
+      "gasUsed": 247032,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795485538
+    },
+    "path.03.bid.B": {
+      "hash": "0xd7e24b3efa9ea2cde0794c0a2044f6ff048f237756fcbf24b591f84d97e52cc1",
+      "block": 121809235,
+      "blockHash": "0x3d2205ac1b3113a0390218e9d08137ff38a2192067e4b87fcc25cb11f29bb065",
+      "gasUsed": 247032,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795485539
+    },
+    "path.03.bid.plain": {
+      "hash": "0x06e60f92491b19858c8740d748f038491db42cc58c9aa7a3ce7776b780f0102b",
+      "block": 121809236,
+      "blockHash": "0x3883ad8c27f66b0618349519d12817ff932fac06f9b358e2c18c8425eea3d825",
+      "gasUsed": 241871,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795485540
+    },
+    "path.04.hour02.A": {
+      "hash": "0x21be6c8932c4ca0693bec5635afe705ca17dbc290b5ad50b196288e6a6883c47",
+      "block": 121809238,
+      "blockHash": "0xc64a457dfd07475e5109104117989d9788a2779d663319b20982e8e25690a532",
+      "gasUsed": 191000,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795485598
+    },
+    "path.04.hour02.B": {
+      "hash": "0xefb16d35fdc88b3be4a2e0787677b128bf32e9d0dc0b31a1d93f2c04446d1a03",
+      "block": 121809239,
+      "blockHash": "0xf25428d48a096dfb212614fc7c121ad24c897fe185acf60e99c8248908842690",
+      "gasUsed": 191000,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795485599
+    },
+    "path.04.hour02.plain": {
+      "hash": "0x912e7ac45c0f061ceb4f117360dc3c95f934d5a3c7dd6a0b15ef6391505e0944",
+      "block": 121809240,
+      "blockHash": "0x879679c13c34390e8230814c39036b189a3371d85980c7f77f7ae18c7b8d7381",
+      "gasUsed": 185839,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795485600
+    },
+    "path.05.hour03.A": {
+      "hash": "0x38e9fa65dc909543c3cdbe6913642c8ba257fe2ff462c3f1e4a7bb71bf983375",
+      "block": 121809241,
+      "blockHash": "0xdd1ddf30aff8133231929d12d9f8ce146f4286ba99d3440648e02b0feb8c2ca5",
+      "gasUsed": 196155,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795489198
+    },
+    "path.05.hour03.B": {
+      "hash": "0x9a905fdc232839f87a57059fdbd441bf8d71ffce76d46f8a232c649c6456bad2",
+      "block": 121809242,
+      "blockHash": "0x64aff2aef0577dcfc8db9ca30de184560e14a009095db54f743f5a0435d0386f",
+      "gasUsed": 196155,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795489199
+    },
+    "path.05.hour03.plain": {
+      "hash": "0xa30c2b385fb84d3496831c2cad0796c305e599210b91afefcc4344fab36f9847",
+      "block": 121809243,
+      "blockHash": "0x8f7695eabccadf4d293e9c46e007ea64cec6efe9999e38a44af497d471dc7b6c",
+      "gasUsed": 190994,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795489200
+    },
+    "path.06.hour04.A": {
+      "hash": "0x717ff073a333de0e6dbf298adcad929430e2c79bcbce8c17f8fe5dc59759a352",
+      "block": 121809244,
+      "blockHash": "0xa26a01c33894be437edb0f0603ac481d837accb652576a64f54e5fbb7de98f12",
+      "gasUsed": 193919,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795492798
+    },
+    "path.06.hour04.B": {
+      "hash": "0xfa1712818773b431e5d5a1b517e8eee4bef91ef2cb39711f07ca2074fb777c8b",
+      "block": 121809245,
+      "blockHash": "0xdb63e6f6c98c7879d166b90a0c892ec11cda6458592f5838c8850a1072a6caac",
+      "gasUsed": 193919,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795492799
+    },
+    "path.06.hour04.plain": {
+      "hash": "0x73e12efaebd3d204d8fd20f26557c1197d0263de5af0925235adcffb8f7ff796",
+      "block": 121809246,
+      "blockHash": "0xf6705b7bbaf558c32e22df669f0a9cc603addd2c3c295f770a7d210787490855",
+      "gasUsed": 185387,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795492800
+    },
+    "path.07.hour05.A": {
+      "hash": "0x7d8bbd73ef37ce8c6cd261a125c188f254e62e0eb1a2a7af12a59ec36d8df47c",
+      "block": 121809247,
+      "blockHash": "0xd8fb9d834d7f66359d52ffba4b51803a5266d3809f1c92a40c1cac4817d57659",
+      "gasUsed": 191019,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795496398
+    },
+    "path.07.hour05.B": {
+      "hash": "0x8f987e6e2e24c16459584fd4cf8ea49d8f420170ceb0dc19ccda1c90987192ef",
+      "block": 121809248,
+      "blockHash": "0x236a7810ccc1b807c05616f1be648e907d1e75e55688ac9a56a86af722043c40",
+      "gasUsed": 191019,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795496399
+    },
+    "path.07.hour05.plain": {
+      "hash": "0x9c74ee4433df4e45b561ce8f593b0fe3ce05459c4777f8d61aeb190c84faa8a7",
+      "block": 121809249,
+      "blockHash": "0x75513199f2ccb79b74f88f1a79228e18095c852d224b958bffd989aaf9a32ddc",
+      "gasUsed": 185858,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795496400
+    },
+    "path.08.hour06.A": {
+      "hash": "0x27606815cbcf205716bb68ca08f9d59838782a0ded87a6693e584665f7e71895",
+      "block": 121809250,
+      "blockHash": "0xbb1e2dec9675fcd30492f07bb81c0ccf6bea2945855cec79d48b7dbc70123e3c",
+      "gasUsed": 194772,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795499998
+    },
+    "path.08.hour06.B": {
+      "hash": "0x3c7c6bb0716d3973078cfc107e21978aa83d3a9efbfe7d62add671b7019bbc98",
+      "block": 121809251,
+      "blockHash": "0x34aaa84d22b904f96043f3a9b98b4329d9bca88da08906f1a03e02dc4a2a26da",
+      "gasUsed": 194772,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795499999
+    },
+    "path.08.hour06.plain": {
+      "hash": "0x964502e32b21254fe0114e2a2114c49a1e1c92a5c6eabd86caaaccc8a62f43a4",
+      "block": 121809252,
+      "blockHash": "0x972df7923c141a28929ecfdd30db1396aeb49687c52fca240bacb87897cdd5fe",
+      "gasUsed": 186240,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795500000
+    },
+    "path.09.hour07.A": {
+      "hash": "0xfebcc55db8ba94f5b64afdb70a5740101edf43bb11859acb408d50cf5c4c5e73",
+      "block": 121809253,
+      "blockHash": "0xac6f15561b6bf1e0b397fb895858da1cedc34e1e0b96c38edc60ceced3fd8d18",
+      "gasUsed": 194804,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795503598
+    },
+    "path.09.hour07.B": {
+      "hash": "0x7a8ae902ff0b7779e0b33441214a0fc182a50fc2076bf29590f862b5d1ea7f72",
+      "block": 121809254,
+      "blockHash": "0xcac3efaf1005a01fe4d640d28f6368a667a99ed1e9b07e5c998de86c8fb5ae39",
+      "gasUsed": 194804,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795503599
+    },
+    "path.09.hour07.plain": {
+      "hash": "0x0597ca44f0e9f6f98b14196ff863ccf01ff7a0544d9c4127405e75a1c3eba3bb",
+      "block": 121809255,
+      "blockHash": "0xc1514e60173056b591bcb931cf4a96d927b2be91812194d16eea6d72678a6bfb",
+      "gasUsed": 186272,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795503600
+    },
+    "path.10.hour08.A": {
+      "hash": "0xd31f6d0ddf95912d12aad1b3ee8c93f682ec75e4abfa6801028d85b14d86b322",
+      "block": 121809256,
+      "blockHash": "0xc662a154dada09a68815e911fcc945643a4a0bc6a2f1f1b4517bc5737fcafc8b",
+      "gasUsed": 190951,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795507198
+    },
+    "path.10.hour08.B": {
+      "hash": "0x3b495686f916c4ba1eb0a8235f6f86fecca57bae7ab923e5bd3cf71c65bcd378",
+      "block": 121809257,
+      "blockHash": "0x8c1deda3b6c94f45527ba8559ce07984e59108ab4712235f999eb45d2f40ecac",
+      "gasUsed": 190951,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795507199
+    },
+    "path.10.hour08.plain": {
+      "hash": "0x3d968dd300783024c7701ff1a2c1dd5c64de48b6967042adc4b3937514d722b8",
+      "block": 121809258,
+      "blockHash": "0xe0b3d875a690a425b8e21d02b7f87c697ad5e259d14d63f13af4cbe3b854ec95",
+      "gasUsed": 185790,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795507200
+    },
+    "path.11.hour09.A": {
+      "hash": "0x8ebc9fc4999c12f829925fe861309a683d2043dc8ec7f1372a04d7c323dae2f3",
+      "block": 121809259,
+      "blockHash": "0xc39d860ae741feaa621c11ddc3f5262501914cc374cf3131d57eb45c569976df",
+      "gasUsed": 191015,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795510798
+    },
+    "path.11.hour09.B": {
+      "hash": "0xb78b83cd4eaa07c8a98f0072c9ed90f7644c9205580a4665d546955bdc437312",
+      "block": 121809260,
+      "blockHash": "0xe0a2f0414ff4cf9ea7a5976ba00dcce2a22998fa0404d7155b15dd34e736da8c",
+      "gasUsed": 191015,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795510799
+    },
+    "path.11.hour09.plain": {
+      "hash": "0x965b2607ae94804e77f60ef61c66807912c47e9ca32e090f4316edd1f8f7c21a",
+      "block": 121809261,
+      "blockHash": "0x270455437728832392ecdc29b6401f5deeb138e0d7314ec783f05b4695ca5b46",
+      "gasUsed": 185854,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795510800
+    },
+    "path.12.hour10.A": {
+      "hash": "0x8319e951f253a08b713c34441c61dec4989e2075e3259bce7055f0eba52552d7",
+      "block": 121809262,
+      "blockHash": "0x8749467e13f4b6e5822d4f8a29f8741ac6c2aefc084715c78bfcb89f8aa67e27",
+      "gasUsed": 191015,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795514398
+    },
+    "path.12.hour10.B": {
+      "hash": "0x94314ee3016fede8662907ad7c520e58a3922b5fddd07afaea55848700a0c456",
+      "block": 121809263,
+      "blockHash": "0x36fee00ad78abd40bf41d987930b9e845edcac1bdd7137024819348f0ceb44bb",
+      "gasUsed": 191015,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795514399
+    },
+    "path.12.hour10.plain": {
+      "hash": "0xcf48e629eccf8967a8c37b8a74d609448053c4f1e354ea2a9ad2bdf9569fbff2",
+      "block": 121809264,
+      "blockHash": "0xdcffa5a54dbeb63af5712f0d088708f72306ef640d53e0274af8d7f7f0131310",
+      "gasUsed": 185854,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795514400
+    },
+    "path.13.hour11.A": {
+      "hash": "0xd2c1644a13c98def0b7ec0b15440060c8f2962be3f68a9d0ae7454cce4219649",
+      "block": 121809265,
+      "blockHash": "0x6b91c0486fad6c238444cd8e8306f9a4dcf8d92b4662faceaca95c40a77ed897",
+      "gasUsed": 191111,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795517998
+    },
+    "path.13.hour11.B": {
+      "hash": "0xa50f6db506e15350b4070e24855584f791bd5580583a72d9e8729704e5637cf5",
+      "block": 121809266,
+      "blockHash": "0xd34a34eaa3394bd6d353e4f2ba9aec8ffe8794ab31470b4d83773e7334ac0044",
+      "gasUsed": 191111,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795517999
+    },
+    "path.13.hour11.plain": {
+      "hash": "0x1de64230f7388b212dfa7a6408d5d429e5cf049e0dbf5c1b90d092f94c6c0df1",
+      "block": 121809267,
+      "blockHash": "0x439e50a4240e99e358fb8245d1a7aa2ef293167b448111fbab68e406513d6f28",
+      "gasUsed": 185950,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795518000
+    },
+    "path.14.hour12.A": {
+      "hash": "0x1fc9bfc85b420116a7421696a1c3206ccb665fb1cd3f5ac551c8dd4a0e00a0d8",
+      "block": 121809268,
+      "blockHash": "0xef03635b5634df777bd23fee13167fe36a51e171d86babce94789ed0eeb7d363",
+      "gasUsed": 193919,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795521598
+    },
+    "path.14.hour12.B": {
+      "hash": "0xbf82548311739bc3bd6bcff88da23dc61c9412f6dfb7adb019d999010277eee4",
+      "block": 121809269,
+      "blockHash": "0x5021ffa7822c9e59fe1695c948aa171ef72a5de04652386abdf825cefe698519",
+      "gasUsed": 193919,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795521599
+    },
+    "path.14.hour12.plain": {
+      "hash": "0xd02318db535d5352d69000ae25b020cc855963e70d23b7a9c37177c54c5faa36",
+      "block": 121809270,
+      "blockHash": "0xa267ec46e5e5f7c689f525c97b6fc7ec391465e8b3cd91559eb05130b6e4b3db",
+      "gasUsed": 185387,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795521600
+    },
+    "path.15.hour13.A": {
+      "hash": "0xcec8366f9819e33d2d320633bb234d1a7796c760f9b0922ac9b08c0d45fa06d0",
+      "block": 121809271,
+      "blockHash": "0x50db1b29b8dc44e856609bf80c83e7b9c5ab55b2e274874f52b29626a9565fcb",
+      "gasUsed": 191079,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795525198
+    },
+    "path.15.hour13.B": {
+      "hash": "0xe77eca9d6e731b38545523f2f23549de4b9ddd0ee42ddb12d54757bec10f11ee",
+      "block": 121809272,
+      "blockHash": "0xa83486831d402d99a04463500299bf5e111f089a5737d9de13076841f06ed86a",
+      "gasUsed": 191079,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795525199
+    },
+    "path.15.hour13.plain": {
+      "hash": "0xeb96b6735a26a873a3fb79aa62d1c2f344bd18a371a4c22974c9154d33c329e5",
+      "block": 121809273,
+      "blockHash": "0x5ddb3bc6f9c858b83815c4e8dcf95ec7bbb15d81a8167fb06e176e62b76cf75e",
+      "gasUsed": 185918,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795525200
+    },
+    "path.16.hour14.A": {
+      "hash": "0x0d03b6ab7114f69d7eb3a9eac052a6cc84cbc0bdbe33800a13d086a0cfe7482b",
+      "block": 121809274,
+      "blockHash": "0xb3912da2192fb5d179b16b2c7a7f6e3e4281a62360f1cc1d3debd7482bbc65c8",
+      "gasUsed": 190955,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795528798
+    },
+    "path.16.hour14.B": {
+      "hash": "0x4be88c258fa6405cbc6ac9d4cb9c06739eedb19fe9cc28d8d6a34c67bde99164",
+      "block": 121809275,
+      "blockHash": "0x2d4113738ed768840714f33152773566f4291099ab857146c125c53d78dd185a",
+      "gasUsed": 190955,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795528799
+    },
+    "path.16.hour14.plain": {
+      "hash": "0xcba0b6d0ca551f39555e2a6dced91380c0ac9aad760a91ec1e8ad1e0986da9a1",
+      "block": 121809276,
+      "blockHash": "0xcdcbf1a51911986339eb0db162aa6f661ffd67a102e16a8cbd45449ea3ed7406",
+      "gasUsed": 185794,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795528800
+    },
+    "path.17.hour15.A": {
+      "hash": "0x9f4349cb3e90694d9679fec3ed937c188e4405dd38be16a3724c5bafef5d8e1a",
+      "block": 121809277,
+      "blockHash": "0xe50084c4cd7dbb0a749c6d948e31ae607abe63ec8790117ace86bc71fb6d90a5",
+      "gasUsed": 194768,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795532398
+    },
+    "path.17.hour15.B": {
+      "hash": "0xc6bbff790f1d440bd1c5994382c261f57fb8269e1d3bb519f840e5b6752ce61b",
+      "block": 121809278,
+      "blockHash": "0xe45f18639bb1a43f39cc7ae984623dc352123aa8ebc96e44f6d56d7c63dabaf1",
+      "gasUsed": 194768,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795532399
+    },
+    "path.17.hour15.plain": {
+      "hash": "0x1ebceb14a94934303c14b9aae9533cda3c9d861a68890751958cf741da855d63",
+      "block": 121809279,
+      "blockHash": "0xcac4d0a92748d94807472ee50b6b4267725b406f981a5cc9e64523dbae055ea3",
+      "gasUsed": 186236,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795532400
+    },
+    "path.18.hour16.A": {
+      "hash": "0x254ae684427b288afcd0e50e6394e8302c96c5fc824069720204714ba4109bf6",
+      "block": 121809280,
+      "blockHash": "0x720f4267abf4b6fe29e0bef9d1cd702c97035e9a3ee64d964675672e0c2ee85f",
+      "gasUsed": 190102,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795535998
+    },
+    "path.18.hour16.B": {
+      "hash": "0xb9572b4eb67a399dae09692ee9e868b27b2bed1735643031a1e78fe14f9a94bf",
+      "block": 121809281,
+      "blockHash": "0x28b879bd396703f6764b61ec9c31c504e90f2d8705cd996b9c24388a45b0b93b",
+      "gasUsed": 190102,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795535999
+    },
+    "path.18.hour16.plain": {
+      "hash": "0xa9b838a6f49a11bb82d1d3f0c19d990c1586a83207bf80b92b7e9004ba721d87",
+      "block": 121809282,
+      "blockHash": "0x912ceb9c1f4d0a922ccaf28542065329f6cc3bb4c2fdc386a6e93e1e9eb830a7",
+      "gasUsed": 184941,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795536000
+    },
+    "path.19.hour17.A": {
+      "hash": "0x79da68bdb5a6493842f523c909d2d44a099ff20bbedf7a7a172a4a30e0117e2f",
+      "block": 121809283,
+      "blockHash": "0xa09dfdd456670a9f1ca42bc113c803afeb408e3bd287cb0b96247e38db5d5e6d",
+      "gasUsed": 191079,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795539598
+    },
+    "path.19.hour17.B": {
+      "hash": "0xe8d71e0d468d9545a55865489f3e6620e621b7b10bf8c592a8e9e79a448f170c",
+      "block": 121809284,
+      "blockHash": "0xe5418e03b4b83892e07e40e347f4ba668736af4cc57c6755eb16100e9fdc5207",
+      "gasUsed": 191079,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795539599
+    },
+    "path.19.hour17.plain": {
+      "hash": "0x6cd92b50d830fc778819e77141e3cf17ca9fd00720ed71dfe0d121f17091ab9f",
+      "block": 121809285,
+      "blockHash": "0x8d3f305bccc0bf8a6d067190e146a8e3c04666bc42de646da659d5164617d303",
+      "gasUsed": 185918,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795539600
+    },
+    "path.20.hour18.A": {
+      "hash": "0xbaa3b51d2f3d5d3c4fe3a1efd32758f4e10ef7b2bd3f7eda147c7c32f18984fb",
+      "block": 121809286,
+      "blockHash": "0xb822be692aeea3bf617d2021469f89e63089339ed37883985598de73d9bdf351",
+      "gasUsed": 194868,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795543198
+    },
+    "path.20.hour18.B": {
+      "hash": "0x1892c31647eb7fa63d8a014255e6b54050b5684ff29db4d38f667a18ed97e4e9",
+      "block": 121809287,
+      "blockHash": "0x29c7d65073568b4663e174effef2d5a63f5c1098ad59f3782fad51cd7c782c9a",
+      "gasUsed": 194868,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795543199
+    },
+    "path.20.hour18.plain": {
+      "hash": "0x6dc7f019f11de7a697ff8b7adcc197fc1d67f4c65f9fd179f45960701a61c8dd",
+      "block": 121809288,
+      "blockHash": "0x515c11894b28276cf9f68aa25d8d1a0a47d7c8af04edf8b90cb4db48be1ee3d3",
+      "gasUsed": 186336,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795543200
+    },
+    "path.21.hour19.A": {
+      "hash": "0xf4319dace94cb0d83ed24358400a18d90d576ca2acbe6e3260db269387f7663d",
+      "block": 121809289,
+      "blockHash": "0x991d8718cddb970a7d37895272b22cd982f04dc65b845d227baddaa16185a3fe",
+      "gasUsed": 191015,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795546798
+    },
+    "path.21.hour19.B": {
+      "hash": "0x559a3e4248ce47a5af1c5c6794774c9483337295c229205ee6305f052ff878ee",
+      "block": 121809290,
+      "blockHash": "0x0485efcb028e313dbbc3194093f8bc06dac815d6b096dfb8767b9889f2166c4e",
+      "gasUsed": 191015,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795546799
+    },
+    "path.21.hour19.plain": {
+      "hash": "0x37c67c7dd41134575870ecb9c463db51d76899fa0a447115ed944a631ea199ca",
+      "block": 121809291,
+      "blockHash": "0xe1c63e19e4c88f5d73b0de72c5a4dba3db38b5e6e50ef39a876f5d42ef7879cf",
+      "gasUsed": 185854,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795546800
+    },
+    "path.22.hour20.A": {
+      "hash": "0x77430468d3b8dfb4d4deaa367a2299020d29586adde1b1d6da794745907a0421",
+      "block": 121809292,
+      "blockHash": "0xed06d39fe2a67bc5217b714a417fc10be8ad68a30ee0a143909f991da12cfe5a",
+      "gasUsed": 191115,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795550398
+    },
+    "path.22.hour20.B": {
+      "hash": "0x58c9ff5156e4d76763c15859103f007a7f79eb2d469f31fc1b9ef4a81a8e9668",
+      "block": 121809293,
+      "blockHash": "0x6a9413428d1d862551444779f93c4c63bcd166f754f3f96bd760c95772c46c70",
+      "gasUsed": 191115,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795550399
+    },
+    "path.22.hour20.plain": {
+      "hash": "0x4ef6b729f2cb0a6ba64e0cc4d2013bdb1fb7f4b857595692334d7df4e72fa722",
+      "block": 121809294,
+      "blockHash": "0x65dd746ae4b0c5f98787bfeef1caa7c24db2ff9339b58f474b40ed1073142e41",
+      "gasUsed": 185954,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795550400
+    },
+    "path.23.hour21.A": {
+      "hash": "0x6cc322ed520c038a342a24f0afe54d5b1d8832d3b27082db39b994bb53c180ca",
+      "block": 121809295,
+      "blockHash": "0xa63eec72f888669a959a3922fa97984b17cdea4f2b7bfd111c18817e1ee48643",
+      "gasUsed": 194800,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795553998
+    },
+    "path.23.hour21.B": {
+      "hash": "0x6c26d408d9f85690539992de4b22f13e7ddd181f3385267144b50baa32d7fa83",
+      "block": 121809296,
+      "blockHash": "0xa00a2b036d49b66a288d475c236eca28edf5541cc0abcd0a241031f8541db4ed",
+      "gasUsed": 194800,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795553999
+    },
+    "path.23.hour21.plain": {
+      "hash": "0x2197afda32b54e73d7642233f27ce0a0f36e5b971577c5d69e48db3bfd539e7d",
+      "block": 121809297,
+      "blockHash": "0x6b5982bcb74087ebc6e2c1d406eef306d233f791e0007525fd52ae385ddd3e6f",
+      "gasUsed": 186268,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795554000
+    },
+    "path.24.hour22.A": {
+      "hash": "0xb35766d09a6ea96fbf6eca1f4e85ae6c62ca04f5198e3522018c6e3dea00998b",
+      "block": 121809298,
+      "blockHash": "0x6b83cec47107fa72c89f83a02fdd55cb4e3bef5361321278391ef0020c2f881b",
+      "gasUsed": 191051,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795557598
+    },
+    "path.24.hour22.B": {
+      "hash": "0x357c8c58d9f2d0409517325335f9c8db24297c0c2cdb56b0eb4e7f42b0b1cd75",
+      "block": 121809299,
+      "blockHash": "0xe88ee58b34df0b397e96ac868437b3c835883f1272b6714db33915b0447b3e5c",
+      "gasUsed": 191051,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795557599
+    },
+    "path.24.hour22.plain": {
+      "hash": "0x01cfb9884431528601c0aeaae3e84f38d998812a567d08786749f93c57aadff3",
+      "block": 121809300,
+      "blockHash": "0xc3a80b2146021388ae11d30a44e760a3889af355dd4a172efe0a234a72a9fe7e",
+      "gasUsed": 185890,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795557600
+    },
+    "path.25.hour23.A": {
+      "hash": "0xde56e13c13924363608f5ede7d6491a052f3cdede78a9bcd275ea94cbc561b48",
+      "block": 121809301,
+      "blockHash": "0x140f488bdc396cd910f19962b4a5d8f6a48f08b5e6e8c17eae3f1a1dbfe3bd3e",
+      "gasUsed": 194836,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795561198
+    },
+    "path.25.hour23.B": {
+      "hash": "0xaa156b5b0219a871e73c70f177c88df11da8228a2cb6bf58c3387550cbe19e4f",
+      "block": 121809302,
+      "blockHash": "0xe243c796664479bd2f51269631152b36b2f1c7be839ea330b5a8d26ee25c7ed0",
+      "gasUsed": 194836,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795561199
+    },
+    "path.25.hour23.plain": {
+      "hash": "0xe29c56d6dfae158aee605a84515dd4611e8d2d69345ca34d5a7f1c9a04323ff6",
+      "block": 121809303,
+      "blockHash": "0x80b9c54616f549365a2a4c217e284b573d29cc0299153badadb4ba4940da0633",
+      "gasUsed": 186304,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795561200
+    },
+    "path.26.decision.A": {
+      "hash": "0x0b3894827b3187ac95f4de19a331b24ced75101ba3ddd655dc9c84b2f3d4c5d6",
+      "block": 121809304,
+      "blockHash": "0x509a36319c412a23dd299455c7330cc5c7ed68a2672eb86395afc7d896ec4fb9",
+      "gasUsed": 191047,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795564737
+    },
+    "path.26.decision.B": {
+      "hash": "0xd983642351bc76d5eb28fe3f2b71394ec1f6252ab12d3ea2a9295616a09b2fce",
+      "block": 121809305,
+      "blockHash": "0x6d329c48cfab3a1b4b71f2da8bcd1eb1cb62d5c8a636ab7d616b4e5eef22ab50",
+      "gasUsed": 191047,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795564738
+    },
+    "path.26.decision.plain": {
+      "hash": "0xa6070d76c3306df1295da9f5c4c9f3868df7812e7036eb55e528b585a14a4f6e",
+      "block": 121809306,
+      "blockHash": "0x7279d7c5c71637c70bd0bc6c1cf3547bd23bf0b1677154d11fc6f3e1d944250b",
+      "gasUsed": 185886,
+      "status": 1,
+      "sender": "0x36e501cbcfaf2c50eb5c2bf06c120813e3d489fc",
+      "to": "0xc177d6cb7eddd656a79b074023455050d67a3d46",
+      "timestamp": 1795564739
+    },
+    "rational.close.A": {
+      "hash": "0xf92a44dd808f43e2368b15b796b89511e9cd49f703e259f91850e42fd3a7f99f",
+      "block": 121809308,
+      "blockHash": "0x62722f9d76196983c2c488bfdfa7af7c6680de2a8ce1626407f4af907b676953",
+      "gasUsed": 260346,
+      "status": 1,
+      "sender": "0x9332c19cc32c8984ae5b9e3d67b20486fb5c678d",
+      "to": "0x9740715375308b23ea6fdcd8ec05b8d0e5db2040",
+      "timestamp": 1795564801
+    },
+    "rational.close.B": {
+      "hash": "0xa0a3a50bf941ef3c9e0d48764b975cb2f073fade0e08e992ea612dccb392ca94",
+      "block": 121809309,
+      "blockHash": "0xa816550bb76ece18ed8dcd8b5a010e38acea7577111c9548157d2d5b66af072a",
+      "gasUsed": 279446,
+      "status": 1,
+      "sender": "0x9332c19cc32c8984ae5b9e3d67b20486fb5c678d",
+      "to": "0x8b3d1212828bffd19a490273b2cd97fc2ffa2040",
+      "timestamp": 1795564802
+    },
+    "rational.writerA.redeem": {
+      "hash": "0x322aa2c0c97d41e534b0221faeda2d7e15ab1763543aeba12368f81cf92d9a47",
+      "block": 121809310,
+      "blockHash": "0x9ea6a8f8e1b3b3f8e69e9090b99a9b0eb10f3f413e0271d8204355959f777303",
+      "gasUsed": 165492,
+      "status": 1,
+      "sender": "0x2698d2a7a3fc0ee3b0947e596fd7648b51a8a677",
+      "to": "0x9740715375308b23ea6fdcd8ec05b8d0e5db2040",
+      "timestamp": 1795564803
+    },
+    "rational.writerB.redeem": {
+      "hash": "0x2a07f7aeb8b3359a13522996e44d7f811d375dcb4cb6c62c324f3ebe75743ae5",
+      "block": 121809311,
+      "blockHash": "0x18590d3e5559c27441a1c0b53aa04e02329335f655ef77a390ee3bc27458f5b1",
+      "gasUsed": 165492,
+      "status": 1,
+      "sender": "0xf0f40063388a1baf8f2a328f41ac5d7893966866",
+      "to": "0x8b3d1212828bffd19a490273b2cd97fc2ffa2040",
+      "timestamp": 1795564804
+    },
+    "rational.plainLP.withdraw": {
+      "hash": "0x0f72b8cf83f0690180ad9cd90f269da958ca0a3b33547f39139956a51aa7d65c",
+      "block": 121809312,
+      "blockHash": "0x7457402b8647dfafba7e1a267f8e47d4345717d11ce05ed183a67064a5fcbb2e",
+      "gasUsed": 221735,
+      "status": 1,
+      "sender": "0x23739dfc050db7305cdd506bf78397a5a91633a6",
+      "to": "0xe5c06b05ad8808b091b09ff837d09c1e667ea2c5",
+      "timestamp": 1795564805
+    }
+  }
+}
