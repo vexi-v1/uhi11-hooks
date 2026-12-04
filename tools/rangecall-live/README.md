@@ -84,6 +84,12 @@ all eleven checks. The evidence file marks itself as a local fork:
 A run with one wallet for both roles and too little USDG stopped at the funding check, before sending
 anything.
 
+A fifth rehearsal signed the same way a real run would: two encrypted keystore files and a password file,
+passed as `--keystore <file> --password-file <file>`, with `--lead 120`. It took 2 minutes 28 seconds,
+9,147,157 gas, and passed all eleven checks:
+[`evidence/rehearsal-nvda-keystore.json`](evidence/rehearsal-nvda-keystore.json). The keystores held test
+accounts and were deleted afterwards.
+
 ## Run it for real
 
 Not done. What it would take:
@@ -146,8 +152,9 @@ swapper can use them, each only for its own caller.
   stock that budget bought, at prices up to the cap, and the run would stop without a knock-out.
 - **`rehearse` passes the RPC URL to `anvil` as an argument**, so it is visible in the local process
   list while the rehearsal runs. `live` passes it only through the environment.
-- **Not tested with a keystore.** The live code path was rehearsed with test accounts on a local fork.
-  Signing with a keystore account and a password file is `cast`'s own behaviour and was not exercised here.
+- **Not tested with a password prompt or a hardware wallet.** Keystore signing was rehearsed with a
+  password file. Typing the password at a prompt fifteen times, or confirming on a device, was not, and
+  either may not fit the `--lead` window.
 
 ## What a real run would and would not show
 
@@ -166,4 +173,4 @@ an outside buyer would pay for the right, or what a writer earns. For that see
 | --- | --- |
 | [`run.py`](run.py) | The runner: `rehearse` and `live` |
 | [`sol/LiveSwapper.sol`](sol/LiveSwapper.sol) | A minimal router: one exact-input swap toward a price limit, paid by and delivered to the caller. No owner, holds nothing between calls |
-| [`evidence/`](evidence) | The four rehearsals above |
+| [`evidence/`](evidence) | The five rehearsals above |
