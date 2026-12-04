@@ -2,8 +2,9 @@
 
 Status: specification, revision 3, implemented. Revision 2 was revised after three reviews; every
 finding and its decision is listed in section 12. Revision 3 adds the escrowed floor. Section 0
-states it in full and lists the earlier text it supersedes. Where section 0 and a later section
-disagree, section 0 wins. `PROGRESS.md` tracks the revision 2 build; `RESULT.md` reports both.
+states it in full and lists the earlier text it superseded. On 2026-12-04 sections 1–10 were brought
+in line with the code; section 0 remains the summary of the floor change. `PROGRESS.md` tracks the
+revision 2 build; `RESULT.md` reports both.
 
 RangeCall is a Uniswap v4 hook. LPs place base tokens in a hook-owned sell range above the price and the
 hook auctions one transferable purchase right over that range. The range stays in the pool, serving swaps
@@ -218,15 +219,19 @@ These continue the list of §1.4.
 
   | File | Content |
   | --- | --- |
-  | `RangeCallHook.sol` | The hook: series, LP shares, auction, exercise, latch, receipts. Extends `src/common/BaseHook.sol`. |
+  | `RangeCallHook.sol` | The hook: series, LP shares, the escrowed floor, auction, exercise, latch, and the raw series slots (`seriesSlots`). It stores no receipt. Extends `src/common/BaseHook.sol`. |
   | `RangeCallRight.sol` | Abstract ERC-6909 token of supply one per id, with the transfer rule of section 5.4. |
   | `RangeCallMath.sol` | Pure library with every formula of section 6. |
-  | `IRangeCall.sol` | The only external interface: functions, structs, events, errors. |
+  | `IRangeCall.sol` | The hook's external interface: functions, structs, events, errors. |
   | `IRangeCallCallback.sol` | The `onExercise` callback. |
+  | `RangeCallExerciseLens.sol` | Contract `RangeCallExerciseLens` (`prepareExercise`, `prepareExerciseWithMinBase`, `receipt(hook, id)`) and the internal library `RangeCallReceipts`, whose `read` decodes `seriesSlots` into a `Receipt` (§5.5, §6.7). |
 
-- The complete life of a series: open, deposit, auction, sale, premium, exercise (cash-only, partial or
-  full purchase, with or without a callback), knock-out inside a third party's swap, lapse, redemption,
-  receipt and curator record.
+- The complete life of a series: open, deposit and withdrawal (each with its share of the escrowed
+  floor), auction, sale, premium, exercise (cash-only, partial or full purchase, with or without a
+  callback), knock-out inside a third party's swap, after a knock-out either the purchase of the floor
+  (before expiry) or its forfeit to the LPs through `claim`, lapse, release of a pending floor to the LPs
+  at the first `redeem` from expiry on, redemption, and the receipt read through the lens. The curator
+  record is not stored; it can be rebuilt from events (§6.7).
 - Both token orders (base is `currency0`; base is `currency1`), tested against the real PoolManager.
 
 Every contract and file name under `src/rangecall` and `test/rangecall` starts with `RangeCall`, so
@@ -243,17 +248,17 @@ The implementation must honour these. What this specification adds on top of the
 | D1 | Permissions `beforeInitialize` and `afterSwap` only (`0x2040`); static fee; no return-delta permission; no owner, pause or upgrade; no oracle | §2 |
 | D2 | One hook per pool, one interface | §1.1, §5 |
 | D3 | At most two live series | §8 (`MAX_ACTIVE_SERIES`) |
-| D4 | Holder-only exercise, before expiry, at any pool price; tokens delivered before payment inside a callback | §5.2 `exercise`, §7.6 |
+| D4 | Holder-only exercise, before expiry, at any pool price; after a knock-out only while the floor is pending (§5.2); tokens delivered before payment inside a callback | §5.2 `exercise`, §7.6 |
 | D5 | Cash-only exercise allowed (`baseToBuy = 0`) guarded by `minClaim`; documented as not push-proof near expiry | §5.2, §1.4 |
-| D6 | Partial purchase allowed (`0 <= baseBought <= x`) | §5.2 |
+| D6 | Partial purchase allowed (`0 <= baseBought <= x + escrow`; `<= escrow` after a knock-out) | §5.2 |
 | D7 | A bid requires the pool tick to be at least 50 ticks outside the range on the near side (a filter, not a guarantee) | §5.2 `bid`, §1.4 item 3, Q14 |
-| D8 | Auction start price `min(cap, 4 x reserve)`; reserve is a curator input of at least 10 bp; auction at most two hours; per-series size cap | §6.6, §8 |
+| D8 | Auction start price `max(reserve, min(cap, 4 x reserve))`, with reserve and cap taken on the range lot plus the escrowed floor; reserve is a curator input of at least 10 bp; auction at most two hours; per-series size cap | §6.6, §8 |
 | D9 | Stale auction: a bid requires no `entered` flag, unchanged fee growth inside the range, and the tick outside the range; otherwise the series can only become `Unsold` and LPs can leave at once | §4, §5.2 |
 | D10 | The latch runs inside the swap that leaves the tick at or beyond the cap tick, removes the position and mints exactly the returned amounts | §5.3, §7.8 |
 | D11 | The knocked-out amount is at most `sqrt(K1*K2) - K1` per base token and never lapses | §6.5 |
 | D12 | Hard lapse: nothing settles at a price someone else can choose at expiry | §4 |
 | D13 | LP shares are a non-transferable mapping with one settlement | §3, §5.2 `redeem` |
-| D14 | Receipt per series: `premium - claim paid - tokensBought x (closing price - K1)`; record per curator | §6.7 |
+| D14 | Receipt per series: `premium - claimFunded - baseBought x (closing price - K1)`, computed by `RangeCallExerciseLens.receipt`; the record per curator is not stored and is rebuilt from events | §6.7 |
 | D15 | The curator opens series only inside hard limits, takes no fee, never touches funds | §5.2 `openSeries`, §8 |
 | D16 | Default series in tests: K1 2 % above the price, K2 = 1.05 x K1 (one test at 1.10), 7 days | §10.1 |
 
@@ -262,7 +267,9 @@ The implementation must honour these. What this specification adds on top of the
 - The curated ladder vault and any automatic rolling of series.
 - Rights below the price, puts, or any second direction per deployment.
 - Several pools per hook, dynamic fees, fee overrides, custom swap accounting.
-- Any settlement at expiry, any automatic or third-party exercise, keepers, operators acting for the holder.
+- Any settlement at expiry, except that a floor still pending on a knocked-out series goes to the LPs at
+  the first `redeem` from `expiry` on (§5.2 `redeem`); any automatic or third-party exercise, keepers,
+  operators acting for the holder.
 - A reference buyer product. Tests use a mock buyer that exercises with zero balance through the callback.
 - Native currency, fee-on-transfer tokens, rebasing tokens, tokens with transfer hooks.
 - Tokens that can refuse or pause a transfer (block lists, allow lists, pausable tokens). `redeem` pays
@@ -285,8 +292,10 @@ mirror them in the repository README belongs in `NOTES.md`.
    does not buy; an exercise whose `minClaim` or `maxStrike` was copied from `quote()` reverts after a
    trade of a few wei in either direction; an exercise that sells the base into this pool inside the
    callback takes the pushed price. Exactly one call is immune: the full purchase
-   `exercise(id, type(uint128).max, 0, notionalQuote, data)`, paid from the holder's own balance or by a
-   sale outside this pool. It pays K1 per token whatever the pool price is; a push only changes how much
+   `exercise(id, type(uint128).max, 0, maxStrike, data)` with `maxStrike >= strikeQuote(base0 + escrow)`
+   (`notionalQuote` when `floorBps = 0`), paid from the holder's own balance or by a sale outside this
+   pool. With a floor, `maxStrike = notionalQuote` is not a safe bound: the call reverts with
+   `StrikeAboveMax` whenever `strikeQuote(x + escrow) > notionalQuote`, for example while the range is untouched. It pays K1 per token whatever the pool price is; a push only changes how much
    is bought now and how much is paid as a claim (§5.2, I26). Near expiry a holder should use that call.
 2. A defect in the latch would make every swap that reaches a live cap tick revert until that series
    expires.
@@ -321,12 +330,13 @@ mirror them in the repository README belongs in `NOTES.md`.
 None of these was voted. Each is a choice made to keep the prototype small or exact; the ones a human
 may want to revisit are repeated in section 11.
 
-1. The constructor creates the pool; the curator and `minLotQuote` are constructor immutables.
+1. The constructor creates the pool; the curator, `minLotQuote` and `floorBps` are constructor immutables.
 2. Series that are open or in auction count against the limit of two (Q2).
 3. Entry into the range at any time before the sale voids the series, not only after deposits stop (Q5).
 4. `MAX_LEAD`, `MAX_RESERVE_BPS`, and the term measured from `auctionStart` (Q11).
-5. `baseToBuy` is a maximum: the hook buys `min(baseToBuy, x)`. `type(uint128).max` therefore means "all
-   that is left" and asking for more than is left never reverts. An exercise that would move nothing
+5. `baseToBuy` is a maximum: the hook buys `min(baseToBuy, x + escrow)` on a live series and
+   `min(baseToBuy, escrow)` after a knock-out. `type(uint128).max` therefore means "all that is left" and
+   asking for more than is left never reverts. An exercise that would move nothing
    reverts.
 6. The amount set aside at a knock-out is `min(capQuote(base0), max(0, y - notionalQuote))` with a
    saturating subtraction; rounding dust goes to the LPs.
@@ -380,6 +390,9 @@ There is no owner and no setter. The only role is the immutable `curator`, whose
 ## 3. Storage layout
 
 State variables are `internal` (not `private`) so a test harness that inherits the hook can reach them.
+The exceptions are `public`: the immutables `baseIsCurrency0`, `curator`, `minLotQuote`, `floorBps` and
+BaseHook's `poolManager`; RangeCallRight's `isOperator` and `allowance` mappings; and the constants
+`HOOK_FLAGS`, `MAX_ACTIVE_SERIES`, `WITHDRAW_CUTOFF` and `MIN_LOT_QUOTE_FLOOR`. The lens calls `baseIsCurrency0()`.
 
 ### 3.1 Immutables (set in the constructor)
 
@@ -390,9 +403,11 @@ State variables are `internal` (not `private`) so a test harness that inherits t
 | `fee` | `uint24` | Static LP fee, `0 < fee < 1_000_000`, not `LPFeeLibrary.DYNAMIC_FEE_FLAG`. |
 | `tickSpacing` | `int24` | Pool tick spacing. |
 | `poolId` | `PoolId` | `PoolKey(currency0, currency1, fee, tickSpacing, this).toId()`. |
-| `baseIsCurrency0` | `bool` | Direction of every series of this deployment. |
-| `curator` | `address` | May call `openSeries`. Non-zero. |
-| `minLotQuote` | `uint256` | Minimum `strikeQuote(base0)` for a sale, in quote wei. At least `MIN_LOT_QUOTE_FLOOR` (§8). |
+| `stateSlot` | `bytes32` | `keccak256(abi.encode(poolId, POOLS_SLOT))`: the PoolManager storage slot of `pools[poolId]`, read through `extsload`. |
+| `baseIsCurrency0` | `bool` | Direction of every series of this deployment. `public`. |
+| `curator` | `address` | May call `openSeries`. Non-zero. `public`. |
+| `minLotQuote` | `uint256` | Minimum `strikeQuote(base0)` for a sale, in quote wei. At least `MIN_LOT_QUOTE_FLOOR` (§8). `public`. |
+| `floorBps` | `uint16` | Floor escrowed per deposit, in basis points of the range base. At most 10,000 (§8). `public`. |
 
 ### 3.2 Per-series storage
 
@@ -417,14 +432,15 @@ struct Series {
     // position
     uint128 liquidity;      // total LP shares. The pool position's liquidity equals it until closure.
                             // Fixed from auctionStart; kept after closure as the pro-rata denominator.
-    uint128 base0;          // base backing the right, fixed at bid; 0 before
+    uint128 base0;          // range base backing the right (the floor is in escrow), fixed at bid; 0 before
     // sale and closure (quote unless named base)
     uint256 notionalQuote;  // strikeQuote(base0), fixed at bid
     uint256 premium;        // paid by the bidder
     uint256 claimFunded;    // paid to the holder at exercise, or set aside at knock-out
     uint256 baseBought;     // base the holder bought at K1
     uint256 strikePaid;     // quote the holder paid for baseBought
-    uint128 lpBase;         // immutable LP base pot at closure, fees included
+    uint128 lpBase;         // LP base pot at closure, fees included; on a KnockedOut series it grows
+                            // once more when a pending floor settles
     uint128 unpaidBase;     // unredeemed base in this series, packed with lpBase
     uint256 lpQuote;        // LP pot at closure, quote, fees included, premium excluded
     uint128 feeBase;        // fees inside lpBase, one component of v4 feesAccrued
@@ -432,10 +448,18 @@ struct Series {
     uint256 unpaidQuote;    // quote claims the hook still holds for this series
     uint160 closeSqrtPriceX96; // pool price at closure
     uint40  closedAt;
+    uint128 escrow;         // slot s13: floor base still owed to the holder, held as the hook's
+                            // ERC-6909 base claims; 0 once settled
 }
 ```
 
-The field set is normative; the packing is a recommendation.
+The field set and the packing are both normative; the struct takes 14 slots, s0 to s13. `openSeries`
+writes slots A and B (s0, s1) with raw `sstore` at fixed bit offsets, and `seriesSlots(id)` returns the
+raw slots s0–s13, which `RangeCallReceipts.read` decodes with fixed offsets: s0 `curator | tickLower |
+tickUpper | auctionStart`, s1 `auctionEnd | expiry | reserveBps | status | claimPaid | maxBase`, s2
+`liquidity | base0`, s3–s7 `notionalQuote`, `premium`, `claimFunded`, `baseBought`, `strikePaid`, s8
+`lpBase | unpaidBase`, s9 `lpQuote`, s10 `feeBase | feeQuote`, s11 `unpaidQuote`, s12
+`closeSqrtPriceX96 | closedAt`, s13 `escrow`.
 
 ```solidity
 struct LpPosition { uint128 shares; bool premiumClaimed; }
@@ -450,35 +474,49 @@ Shares are liquidity units. There is no function that moves shares between addre
 | --- | --- | --- |
 | `liquidity` | `deposit`, `withdraw` (phase `Open` only) | Never changes from `auctionStart` on. Closure and `redeem` do not zero or decrement it: it stays the denominator of every pro-rata payout. |
 | `base0`, `notionalQuote`, `premium` | `bid`, once | Never change. |
-| `claimFunded`, `baseBought`, `strikePaid`, `lpBase`, `lpQuote`, `feeBase`, `feeQuote`, `closeSqrtPriceX96`, `closedAt` | the closure (exercise, latch or `close`), once | Never change. `redeem` does not decrement `lpBase` or `lpQuote`. |
+| `claimFunded`, `baseBought`, `strikePaid`, `lpBase`, `lpQuote`, `feeBase`, `feeQuote`, `closeSqrtPriceX96`, `closedAt` | the closure (exercise, latch or `close`), once | Never change, with one exception: on a `KnockedOut` series whose floor is pending, the settlement of the floor changes them once. A floor exercise writes `baseBought` and `strikePaid` and adds `e - baseBought` to `lpBase` and `strikePaid` to `lpQuote`; `claim` or the first `redeem` from `expiry` on adds `e` to `lpBase`. `claimFunded`, `feeBase`, `feeQuote`, `closeSqrtPriceX96` and `closedAt` never change. `redeem` does not decrement `lpBase` or `lpQuote`. |
+| `escrow` | `deposit` (`+floorIn`) and `withdraw` (`-floorOut`), phase `Open` only; set to 0 by a live exercise, by `close`, and on a `KnockedOut` series by the floor exercise, `claim` or the first `redeem` from `expiry` on | Fixed from `auctionStart` until it is set to 0; 0 afterwards. The latch leaves it unchanged. |
 
-After closure the only values that change are `claimPaid`, `unpaidBase`, `unpaidQuote` and, per LP,
-`shares` (set to zero by `redeem`) and `premiumClaimed`.
+After closure the only values that change are `claimPaid`, `unpaidBase`, `unpaidQuote`, the one-time
+floor settlement of a `KnockedOut` series described above (which also sets `escrow` to 0 and, for a floor
+exercise, `claimPaid`), and, per LP, `shares` (set to zero by `redeem`) and `premiumClaimed`.
 
 **Per-series ledger (invariant I24).** `unpaidBase` and `unpaidQuote` belong to one series. They increase
-only when that series receives claims (`bid`, its closure) and decrease only by a payout to one of that
-series' LPs or to its holder. A step that acts on one series (a payout, a closure, one latch of the two
-that a swap may trigger) never reads or writes the `unpaid` fields of another series.
+when that series receives claims (`bid`, its closure) and, on a `KnockedOut` series, when its pending
+floor settles: the floor's claims were already held, so `unpaidBase` rises without new claims, by
+`e - baseBought` at a floor exercise and by `e` at `claim` or at the release in `redeem`. A floor exercise
+also adds `strikePaid` to `unpaidQuote` and pays `claimAmount` out of it. Otherwise they decrease only by
+a payout to one of that series' LPs or to its holder. The floor has its own per-series ledger, `escrow`:
+it rises at `deposit`, falls at `withdraw`, and goes to 0 when the floor settles (live exercise, floor
+exercise, `claim`, release in `redeem`, `close`). A step that acts on one series (a payout, a closure,
+one latch of the two that a swap may trigger) never reads or writes the `unpaid` fields or the `escrow`
+of another series.
 
 The v4 PoolManager adds the removal principal and accrued fees as a checked, signed 128-bit delta per currency.
 The hook rejects a negative removal delta. In either token order, a successful removal therefore returns at
-most `type(int128).max` total base. A void or lapsed close and a cap crossing allocate that total to LPs.
-Exercise allocates the same total minus the base it delivers directly to the holder. An empty close allocates
-zero. Each series closes once, with zero unpaid base beforehand, so both base fields start at the same amount.
-Only LP redemption debits unpaid base. It subtracts the actual payout with checked arithmetic and the remainder
-fits its original 128 bits. The fixed pot and the remaining unpaid balance share one storage word. The public
-receipt still exposes the fixed pot as a `uint256`. The quote ledger also receives the premium and may receive
+most `type(int128).max` total base. A void or lapsed close allocates that total plus `escrow` to LPs, and a
+cap crossing allocates that total to LPs while the floor stays pending. A live exercise allocates the total
+plus `escrow` minus the base it delivers directly to the holder. An empty close allocates zero (plus
+`escrow`, which is 0 when the series holds no liquidity). Each series closes once, with zero unpaid base
+beforehand, so both base fields start at the same amount; a later floor settlement on a `KnockedOut` series
+adds the same amount to both, before any LP can redeem. Only LP redemption debits unpaid base. It subtracts
+the actual payout with checked arithmetic and the remainder fits its original 128 bits. The pot and the
+remaining unpaid balance share one storage word. The receipt (`RangeCallExerciseLens.receipt`, through
+`RangeCallReceipts.read`) exposes the pot as a `uint256`. The quote ledger also receives the premium and may receive
 strike payments, and retains its 256-bit width.
 
 ### 3.3 The watch slot (the only storage `afterSwap` reads on an ordinary swap)
 
 ```solidity
-struct Watch {                 // 208 bits, one slot
+struct Watch {                 // 208 bits, one slot; declared only to document the packing
     uint32 id0; int24 tick0; uint40 expiry0; uint8 mode0;
     uint32 id1; int24 tick1; uint40 expiry1; uint8 mode1;
 }
-Watch internal watch;
+uint256 internal watch;        // entry 0 in bits 0-103, entry 1 in bits 104-207;
+                               // per entry: id 0-31, tick 32-55, expiry 56-95, mode 96-103
 ```
+
+The hook stores the word as a `uint256` and reads and writes it with shifts.
 
 | `mode` | Meaning | `tick` holds | Action in `afterSwap` when the tick condition is met |
 | --- | --- | --- | --- |
@@ -502,18 +540,21 @@ Tick condition, with `tick` the pool tick after the swap:
 
 | Name | Type | Meaning |
 | --- | --- | --- |
-| `records` | `mapping(address curator => Record)` | Section 6.7. |
 | `holderOf` | `mapping(uint256 id => address)` | In `RangeCallRight`: the single owner of right `id`, zero when it does not exist. |
 | `isOperator`, `allowance` | ERC-6909 mappings | In `RangeCallRight`. |
-| reentrancy flag | one slot | One lock shared by every state-changing entry point of §5.2. |
+| `locked` (reentrancy flag) | `uint256`, one slot | One lock shared by every state-changing entry point of §5.2. |
+
+There is no curator record in storage (§6.7).
 
 ### 3.5 Custody rule
 
 The hook never moves ERC-20 tokens to itself. Every amount it owes is an ERC-6909 claim on the
-PoolManager, counted per series in `unpaidBase` / `unpaidQuote`. For each currency
+PoolManager, counted per series in `unpaidBase` / `unpaidQuote`; the base claims also hold each series'
+pending floor, counted in `escrow` and not in `unpaidBase` until it settles. Therefore
 
 ```
-PoolManager.balanceOf(hook, currency.toId())  >=  sum over series of unpaid(currency)
+PoolManager.balanceOf(hook, quote.toId())  >=  sum over series of unpaidQuote
+PoolManager.balanceOf(hook, base.toId())   >=  sum over series of (escrow + unpaidBase)
 ```
 
 with equality as long as nobody has sent claims to the hook (invariant I3).
@@ -550,14 +591,16 @@ enum Phase { None, Open, Auction, Void, Live, Lapsed, Exercised, KnockedOut, Exp
 | `Live` | `Live` | `now < expiry` | `exercise`, latch, `claimPremium`, right transfers |
 | `Lapsed` | `Live` | `now >= expiry` | `close` only (plus `claimPremium`) |
 | `Exercised` | `Exercised` | — | `redeem`, `claimPremium` |
-| `KnockedOut` | `KnockedOut` | — | `claim` (holder, any time), `redeem`, `claimPremium`, right transfers until claimed |
+| `KnockedOut` | `KnockedOut` | — | `claim` (holder, any time); exercise for the floor (holder, while `escrow != 0` and `now < expiry`; otherwise `exercise` reverts `WrongPhase(KnockedOut)`; once the claim is paid the right no longer exists and every caller gets `NotHolder`); `redeem` (reverts `FloorPending` while `escrow != 0` and `now < expiry`); `claimPremium`; right transfers until the claim is paid by `claim` or by a floor exercise, both of which burn the right |
 | `Expired` | `Expired` | — | `redeem`, `claimPremium` |
 | `Unsold` | `Unsold` | — | `redeem` |
 
 **Stale** (decision D9): `stale(id) = watch mode is Entered  OR  (series.liquidity > 0 AND fee growth
 inside [tickLower, tickUpper] differs, in either currency, from the value stored in the hook's position)`.
-The second term reads `StateLibrary.getFeeGrowthInside(poolId, tickLower, tickUpper)` (L298–322) and
-`StateLibrary.getPositionInfo(poolId, hook, tickLower, tickUpper, bytes32(id))` (L230–242). The position's
+The second term is the value `StateLibrary.getFeeGrowthInside(poolId, tickLower, tickUpper)` (L298–322) and
+`StateLibrary.getPositionInfo(poolId, hook, tickLower, tickUpper, bytes32(id))` (L230–242) would return; the hook
+makes no StateLibrary call and reads the same nine slots in one `extsload(bytes32[])` call, applying the three
+branches of `getFeeGrowthInside` in assembly. The position's
 stored values are refreshed by every `modifyLiquidity` (`libraries/Position.sol` L99–101), so the comparison means
 "no fee accrued in the range since the last deposit or withdrawal". The flag is the primary check; it is
 complete because every swap by anyone but the hook reaches `afterSwap` and the price only moves by swaps.
@@ -593,29 +636,38 @@ price: moving up it sets `tick = tickNext`, moving down it sets `tick = tickNext
                       Unsold
 ```
 
+A `KnockedOut` series whose floor is pending has one more transition, which leaves its status unchanged:
+the holder's floor exercise before `expiry` (T9b). Otherwise the floor settles to the LPs at `claim` or at
+the first `redeem` from `expiry` on.
+
 ### 4.3 Transitions
 
 | # | From → To | Caller | Preconditions | Effects |
 | --- | --- | --- | --- | --- |
-| T1 | None → Open | curator: `openSeries` | Limits of §8; a free watch entry | Store configuration; watch entry `PreSale` with the strike tick; `records[curator].opened++`; `SeriesOpened` |
-| T2 | Open → Open | any LP: `deposit` | Phase `Open`; resulting `baseOf(liquidity) <= maxBase`; the PoolManager reports no fees and no quote amount | Add liquidity to position `(hook, tickLower, tickUpper, bytes32(id))`; LP pays the base; shares and `liquidity` increase; `Deposited` |
-| T3 | Open → Open | LP: `withdraw` | Phase `Open`; `now < auctionStart - WITHDRAW_CUTOFF`; the LP's shares `>=` the liquidity withdrawn | Remove liquidity; LP receives the base; shares and `liquidity` decrease; `Withdrawn` |
+| T1 | None → Open | curator: `openSeries` | Limits of §8; a free watch entry | Store configuration (slots A and B); watch entry `PreSale` with the strike tick; `SeriesOpened` |
+| T2 | Open → Open | any LP: `deposit` | Phase `Open`; resulting `baseOf(liquidity) <= maxBase` (range part only); the PoolManager reports no fees and no quote amount; range base plus floor `<= maxBaseIn` | Add liquidity to position `(hook, tickLower, tickUpper, bytes32(id))`; LP pays the range base plus `floorIn = ceil(rangeBase * floorBps / 10_000)` in one settlement; `floorIn` is minted as the hook's base claims and `escrow += floorIn`; shares and `liquidity` increase; `Deposited` (its `baseIn` includes the floor) |
+| T3 | Open → Open | LP: `withdraw` | Phase `Open`; `now < auctionStart - WITHDRAW_CUTOFF`; the LP's shares `>=` the liquidity withdrawn | `floorOut = floor(escrow * liquidity / series.liquidity)`, computed before `liquidity` falls, and `escrow -= floorOut`; remove liquidity; burn `floorOut` base claims; LP receives the range base plus `floorOut`; shares and `liquidity` decrease; `Withdrawn` (its `baseOut` includes the floor) |
 | T4 | Open → Auction | time | `now >= auctionStart`, not stale, `strikeQuote(baseOf(liquidity)) >= minLotQuote` | none (no transaction) |
 | T5 | Open/Auction → Void | PoolManager: `afterSwap` | Watch mode `PreSale` and the tick condition of §3.3 | Watch mode `Entered`; `RangeEntered` |
-| T6 | Auction → Live | anyone: `bid` | Phase `Auction`; mode not `Entered`; fee growth unchanged; distance `d >= 50`; `liquidity > 0`; `strikeQuote(base0) >= minLotQuote`; `price <= maxPrice` | Fix `base0`, `notionalQuote`, `premium`; bidder pays `premium` into the hook's claims; mint the right to `to`; watch entry `Live` with the cap tick and `expiry`; record `sold++`, `cumNotionalQuote`, `cumPremium`; `Sold` |
-| T7 | Void → Unsold | anyone: `close` | Phase `Void` | Remove the whole position if `liquidity > 0`; everything becomes the LP pots; release the watch entry; record `unsold++`; `Closed` |
-| T8 | Live → Exercised | holder: `exercise` | Phase `Live`; guards of §5.2 | §5.2 and §7.6; burn the right; release the watch entry; record; `Exercised` |
-| T9 | Live → KnockedOut | PoolManager: `afterSwap` | Watch mode `Live`, tick condition met, `now < expiry` | §5.3 and §7.8; `claimFunded` set aside; release the watch entry; record; `KnockedOut` |
+| T6 | Auction → Live | anyone: `bid` | Phase `Auction`; mode not `Entered`; fee growth unchanged; distance `d >= 50`; `liquidity > 0`; `strikeQuote(base0) >= minLotQuote` (range only); `to != address(0)`; `price <= maxPrice`, with the price from the floor-inclusive bounds of §6.6 | Fix `base0`, `notionalQuote` (both range only), `premium`; bidder pays `premium` into the hook's claims; mint the right to `to`; watch entry `Live` with the cap tick and `expiry`; `Sold` |
+| T7 | Void → Unsold | anyone: `close` | Phase `Void` | Remove the whole position if `liquidity > 0`; everything becomes the LP pots, the escrow included (`lpBase = x + feeBase + escrow`, `escrow = 0`); release the watch entry; `Closed` |
+| T8 | Live → Exercised | holder: `exercise` | Phase `Live`; guards of §5.2 | §5.2 and §7.6: the claim comes from the range only, then the escrow joins the base on offer and `escrow = 0`; burn the right; release the watch entry; `Exercised` |
+| T9 | Live → KnockedOut | PoolManager: `afterSwap` | Watch mode `Live`, tick condition met, `now < expiry` | §5.3 and §7.8; `claimFunded` set aside; `escrow` left unchanged, so the floor stays pending; release the watch entry; `KnockedOut` |
+| T9b | KnockedOut (stays) | holder: `exercise` / `exerciseWithMinBase` | Caller holds the right (`NotHolder` first); `escrow != 0` and `now < expiry`, otherwise `WrongPhase` (a paid claim means the right is already burned, so the caller gets `NotHolder`; the `claimPaid` test is defensive only); guards in the order `ClaimBelowMin`, `StrikeAboveMax`, `BaseBelowMin`, `NothingToExercise` | Burn the right (no watch entry to release); `claimAmount = claimFunded`; `baseBought = min(baseToBuy, e)`; `lpBase` and `unpaidBase` `+= e - baseBought`; `lpQuote += strikePaid`; `unpaidQuote += strikePaid - claimAmount`; `escrow = 0`; `claimPaid = true`; `FloorSettled(id, baseBought, e - baseBought)`, then `Exercised` |
 | T10 | Live → Lapsed | time | `now >= expiry` | none; the right is void: `exercise` reverts, the latch ignores the series, the right is not transferable |
-| T11 | Lapsed → Expired | anyone: `close` | Phase `Lapsed` | Remove the whole position; everything becomes the LP pots; burn the right; release the watch entry; record `lapsed++`; `Closed` |
-| T12 | KnockedOut (stays) | holder: `claim` | Status `KnockedOut`, caller holds the right | Pay `claimFunded` to the caller; `claimPaid = true`; burn the right; `ClaimPaid`. No deadline. |
-| T13 | any closed status (stays) | LP: `redeem` | Status in {Exercised, KnockedOut, Expired, Unsold}; `shares > 0` | Pay the LP's share of both pots and any unclaimed premium, skipping a zero amount; shares to 0; `Redeemed` |
+| T11 | Lapsed → Expired | anyone: `close` | Phase `Lapsed` | Remove the whole position; everything becomes the LP pots, the escrow included (`escrow = 0`); burn the right; release the watch entry; `Closed` |
+| T12 | KnockedOut (stays) | holder: `claim` | Status `KnockedOut`, caller holds the right (after a floor exercise the right is burned, so `NotHolder`) | Pay `claimFunded` to the caller; `claimPaid = true`; if `escrow != 0`, forfeit the floor to the LPs (`lpBase += e`, `unpaidBase += e`, `escrow = 0`, `FloorSettled(id, 0, e)`); burn the right; `ClaimPaid`. No deadline. |
+| T13 | any closed status (stays) | LP: `redeem` | Status in {Exercised, KnockedOut, Expired, Unsold}; if `escrow != 0`, `now >= expiry` (else `FloorPending`); `shares > 0` | If `escrow != 0`, first release the floor to the LPs as T12 does (`FloorSettled(id, 0, e)`); pay the LP's share of both pots and any unclaimed premium, skipping a zero amount; shares to 0; `Redeemed` |
 | T14 | Live or later (stays) | LP: `claimPremium` | Status in {Live, Exercised, KnockedOut, Expired}; `shares > 0`; not yet claimed | Pay the LP's share of the premium; `PremiumClaimed` |
 
 Rules that hold across the table:
 
-- A right pays in exactly one of two ways: its holder's own `exercise` before `expiry`, or a knock-out.
-  Nothing is ever settled for the holder by another party or by the clock.
+- A right pays in exactly one of two ways: its holder's own `exercise` of a `Live` series before
+  `expiry`, or a knock-out. After a knock-out the holder takes the payout either by `claim`, which
+  forfeits a pending floor to the LPs, or, while the floor is pending and before `expiry`, by a floor
+  exercise, which pays `claimFunded` and sells up to the floor at K1. Nothing is ever paid to the holder
+  by another party or by the clock. A floor the holder has not taken by `expiry` goes to the LPs at the
+  first `redeem`.
 - A series that is not sold is never latched, whatever the price does.
 - A lapsed series is not latched and is not closed by `afterSwap`; it stays in the pool as an ordinary
   position until someone calls `close`.
@@ -629,13 +681,14 @@ Rules that hold across the table:
 ```solidity
 constructor(
     IPoolManager poolManager_, Currency currency0_, Currency currency1_, uint24 fee_, int24 tickSpacing_,
-    uint160 sqrtPriceX96_, bool baseIsCurrency0_, address curator_, uint256 minLotQuote_
+    uint160 sqrtPriceX96_, bool baseIsCurrency0_, address curator_, uint256 minLotQuote_, uint16 floorBps_
 )
 ```
 
 Reverts with `UnsupportedCurrency()` if `currency0_` is the zero address, `InvalidFee()` if the fee is
 zero, dynamic or at least `1_000_000`, `ZeroAddress()` if `curator_` is zero, `InvalidMinLot()` if
-`minLotQuote_ < MIN_LOT_QUOTE_FLOOR` (§8). It then calls `poolManager.initialize(key, sqrtPriceX96_)`, which applies the
+`minLotQuote_ < MIN_LOT_QUOTE_FLOOR` (§8), `InvalidFloor()` if `floorBps_ > 10_000`. `floorBps_` is
+stored as `uint16 public immutable floorBps`. It then calls `poolManager.initialize(key, sqrtPriceX96_)`, which applies the
 PoolManager's own checks on currency order, tick spacing and price. No event of its own (the PoolManager
 emits `Initialize`).
 
@@ -672,8 +725,8 @@ function redeem(uint256 id) external returns (uint256 baseOut, uint256 quoteOut)
 | --- | --- |
 | `tickLower`, `tickUpper` | Pool ticks of the range. For base = `currency0` the range lies above the current tick; for base = `currency1` below it. |
 | `auctionStart`, `auctionEnd`, `expiry` | Unix seconds. Deposits are possible before `auctionStart`, withdrawals before `auctionStart - WITHDRAW_CUTOFF`. |
-| `reserveBps` | Reserve price of the auction in basis points of `strikeQuote(base0)`. |
-| `maxBase` | Largest `baseOf(liquidity)` the series accepts. |
+| `reserveBps` | Reserve price of the auction in basis points of `strikeQuote(base0) + strikeQuote(escrow)`, the range notional plus the floor's strike value (§6.6). |
+| `maxBase` | Largest `baseOf(liquidity)` the series accepts. It bounds the range part only: the floor is pulled on top, so the series can hold up to `maxBase` plus the floor of its deposits. |
 
 Reverts: `NotCurator()`; `InvalidTicks()` (not ordered, not multiples of `tickSpacing`, or outside
 `TickMath.minUsableTick/maxUsableTick`); `InvalidWidth()` (`tickUpper - tickLower` outside
@@ -684,12 +737,17 @@ Reverts: `NotCurator()`; `InvalidTicks()` (not ordered, not multiples of `tickSp
 `ZeroAmount()` (`maxBase == 0`); `TooManySeries()` (no free watch entry).
 Event: `SeriesOpened`. No PoolManager state call.
 
-**`deposit`** — anyone. `liquidity` is in pool liquidity units; `maxBaseIn` bounds what the caller pays.
+**`deposit`** — anyone. `liquidity` is in pool liquidity units; `maxBaseIn` bounds what the caller pays,
+range base plus floor. Let `rangeIn` be the base the pool asks for the liquidity and
+`floorIn = mulDivUp(rangeIn, floorBps, 10_000)`; the caller pays `baseIn = rangeIn + floorIn`.
 Reverts, in this order: `ZeroAmount()`; `WrongPhase(phase)` unless `Open`; `LotTooLarge()` if
-`baseOf(series.liquidity + liquidity) > maxBase` (the deposit is all or nothing; it is not reduced to the
-remaining room, known limit 8); then, inside the unlock, `UnexpectedDelta()` if the PoolManager reports
-accrued fees, any amount of the quote currency, or a base amount that is not negative; `BaseInAboveMax()`;
-`PaymentMismatch()` if `settle()` does not return exactly `baseIn`.
+`series.liquidity + liquidity` exceeds `type(uint128).max` or `baseOf(series.liquidity + liquidity) > maxBase`
+(range part only; the deposit is all or nothing; it is not reduced to the remaining room, known limit 8);
+then, inside the unlock, `UnexpectedDelta()` if the PoolManager reports accrued fees, any amount of the
+quote currency, or a base amount that is not negative; `BaseInAboveMax()` if `rangeIn + floorIn > maxBaseIn`;
+`PaymentMismatch()` if `settle()` does not return exactly `rangeIn + floorIn`.
+The hook pulls `rangeIn + floorIn` in one settlement, mints `floorIn` as its own base claims and adds it to
+`escrow`. The return value and `Deposited.baseIn` are `rangeIn + floorIn`.
 There is no separate tick check (there is no `PriceInsideRange` error). Phase `Open` means the range was
 never entered (§3.3), so the tick is outside the range on the near side; the `UnexpectedDelta` check is a
 defensive restatement of that premise. A public call cannot reach it; test S3 reaches it through the
@@ -699,9 +757,14 @@ Event: `Deposited`. Sequence §7.2. The caller must have approved the hook for t
 **`withdraw`** — an LP of the series, only in phase `Open` and only while
 `block.timestamp < auctionStart - WITHDRAW_CUTOFF`.
 Reverts: `ZeroAmount()`; `WrongPhase(phase)`; `WithdrawClosed()` from `auctionStart - WITHDRAW_CUTOFF` on;
-`InsufficientShares()`; `UnexpectedDelta()` as for `deposit` (defensive; no public call can reach it and
+`InsufficientShares()`; `UnexpectedDelta()` if the PoolManager reports accrued fees, any amount of the
+quote currency, or a negative base amount (defensive; no public call can reach it and
 no test is required; `PROGRESS.md` lists it as an untested defensive check). Event: `Withdrawn`.
 Sequence §7.3.
+Before the liquidity falls the hook computes `floorOut = mulDiv(escrow, liquidity, series.liquidity)` and
+subtracts it from `escrow`; the last LP's `liquidity` equals `series.liquidity`, so it takes exactly the
+remainder. Inside the unlock it burns `floorOut` base claims and takes `rangeOut + floorOut` to the LP in
+one `take`. The return value and `Withdrawn.baseOut` are `rangeOut + floorOut`.
 A deposit is allowed during the cut-off window, so room released before the cut-off can still be filled;
 a deposit made during the window is sold in the auction.
 
@@ -728,30 +791,37 @@ Reverts: `WrongPhase(phase)` unless status is `Live`, `Exercised`, `KnockedOut` 
 `AlreadyPaid()`. Pays `floor(premium * shares / liquidity)` to the caller. Event: `PremiumClaimed`.
 Sequence §7.5.
 
-**`exercise`** — the holder of right `id`, in phase `Live` only.
+**`exercise`** — the holder of right `id`, in phase `Live`, or in phase `KnockedOut` while
+`escrow != 0`, the claim is unpaid and `now < expiry` (the floor exercise, below).
 
 | Parameter | Meaning |
 | --- | --- |
-| `baseToBuy` | Most base to buy at K1. The hook buys `min(baseToBuy, x)`. `0` is a cash-only exercise; `type(uint128).max` (or any value `>= x`) buys everything left in the range. Asking for more than is left never reverts. |
+| `baseToBuy` | Most base to buy at K1. The hook buys `min(baseToBuy, x + escrow)` on a live series (the range plus the floor) and `min(baseToBuy, escrow)` on a knocked-out series. `0` is a cash-only exercise; `type(uint128).max` (or any value `>= x + escrow`, or `>= escrow` after a knock-out) buys everything left. Asking for more than is left never reverts. |
 | `minClaim` | The call reverts if the cash claim is below this. |
 | `maxStrike` | The call reverts if the strike payment is above this. |
 | `data` | If non-empty, the hook calls `IRangeCallCallback(msg.sender).onExercise` after delivering the tokens and before collecting the payment. |
 
-Reverts: `NotHolder()`; `WrongPhase(phase)` (includes `Lapsed`); `ClaimBelowMin()`; `StrikeAboveMax()`;
-`NothingToExercise()` if both the base bought and the claim are zero; `PaymentMismatch()`; any revert of
-the callback or of the token transfer bubbles up. There is no `BaseExceedsRemaining` error.
-Effects, in this order (sequence §7.6):
+Reverts: `NotHolder()`; `WrongPhase(phase)` (includes `Lapsed`, and a knocked-out series without a pending
+floor or at or after `expiry`; once the claim is paid the right is burned and the revert is `NotHolder`); `ClaimBelowMin()`; `StrikeAboveMax()`;
+`BaseBelowMin()` (only through `exerciseWithMinBase`; the five-argument `exercise` passes
+`minBaseBought = 0`, so it never fires there); `NothingToExercise()` if both the base bought and the claim
+are zero; `PaymentMismatch()`; any revert of the callback or of the token transfer bubbles up. There is no
+`BaseExceedsRemaining` error.
+Effects on a live series, in this order (sequence §7.6):
 
 1. Set status `Exercised`, burn the right, release the watch entry.
 2. Read the pool price, then remove the whole position. Let `x, y` be the principal base and quote and
    `feeBase, feeQuote` the fees (§6.2).
-3. `sold = base0 - x`; `claimAmount = min(capQuote(base0), max(0, y - strikeQuote(sold)))`.
+3. `sold = base0 - x`; `claimAmount = min(capQuote(base0), max(0, y - strikeQuote(sold)))`, from the range
+   alone. Then the floor joins the base on offer: burn the `escrow` base claims inside the unlock, set
+   `escrow = 0`, and from here on `x` includes it (`x += escrow`).
 4. `baseBought = min(baseToBuy, x)`; `strikePaid = strikeQuote(baseBought)`. Then the guards:
    `ClaimBelowMin` if `claimAmount < minClaim`, `StrikeAboveMax` if `strikePaid > maxStrike`,
-   `NothingToExercise` if `baseBought == 0 && claimAmount == 0`.
+   `BaseBelowMin` if `baseBought < minBaseBought`, `NothingToExercise` if
+   `baseBought == 0 && claimAmount == 0`.
 5. LP pots: `lpBase = x - baseBought + feeBase`, `lpQuote = y - claimAmount + strikePaid + feeQuote`.
-   `unpaidBase += lpBase`, `unpaidQuote += lpQuote`. Write the series, the receipt fields and the curator
-   record. Mint both pots as claims.
+   `unpaidBase += lpBase`, `unpaidQuote += lpQuote`. Write the closure fields of the series. Mint both
+   pots as claims.
 6. Send `baseBought` base to the caller. If `claimAmount > strikePaid`, send the difference in quote to
    the caller and `owed = 0`; otherwise `owed = strikePaid - claimAmount`.
 7. If `data` is non-empty, call `onExercise(id, baseBought, owed, claimAmount, data)` on the caller.
@@ -761,43 +831,67 @@ The series state is final before step 7. The holder needs no working capital: th
 before it has to pay, and the PoolManager is unlocked during the callback, so the callback may swap.
 `minClaim` applies in every mode. If a payment is owed, the caller must have approved the hook for the
 quote token by the time step 8 runs.
-Event: `Exercised`.
+Event: `Exercised`, with `sqrtPriceX96` the pool price at the exercise.
 
-**The push-proof call** (known limit 1, invariant I26): `exercise(id, type(uint128).max, 0,
-notionalQuote, data)`, with the strike paid from the holder's own balance or from a sale outside this
-pool. Its guards cannot fail because of a trade made before it: `minClaim = 0` always passes, and
-`strikePaid = strikeQuote(x) <= strikeQuote(base0) = notionalQuote` because `x <= base0` and
-`strikeQuote` is monotone. Whatever the pool price, the holder buys every remaining token at K1 and
-receives the claim for the rest; a push only changes the split between the two. Every other parameter
+**The floor exercise** (status `KnockedOut`, T9b). Step 1 only burns the right: the status stays
+`KnockedOut`, and there is no watch entry to release because the latch freed it. Inside the unlock,
+with `e = escrow`: read the pool price; remove nothing; burn the `e` base claims and set `escrow = 0`;
+`claimAmount = claimFunded`; `baseBought = min(baseToBuy, e)`, `strikePaid = strikeQuote(baseBought)`;
+the guards of step 4 in the same order; `claimPaid = true`, store `baseBought` and `strikePaid`;
+`lpBase += e - baseBought`, `unpaidBase += e - baseBought`, `lpQuote += strikePaid`,
+`unpaidQuote += strikePaid - claimAmount`; mint `e - baseBought` base claims, burn `claimAmount` quote
+claims and mint `strikePaid` quote claims (each skipped if 0); emit `FloorSettled(id, baseBought,
+e - baseBought)`. Steps 6–8 then run as above. `closedAt` and `closeSqrtPriceX96` keep the values the latch
+wrote. `FloorSettled` is emitted inside the unlock, so it comes before `Exercised`.
+
+**The push-proof call** (known limit 1, invariant I26): `exercise(id, type(uint128).max, 0, maxStrike,
+data)` with `maxStrike >= strikeQuote(base0 + escrow)`, where `escrow` is the floor escrowed at the sale
+(it does not change while the series is `Live`; with `floorBps = 0` the bound is `notionalQuote`), and
+the strike paid from the holder's own balance or from a sale outside this pool. Its guards cannot fail
+because of a trade made before it: `minClaim = 0` always passes, and
+`strikePaid = strikeQuote(x + escrow) <= strikeQuote(base0 + escrow)` because `x <= base0` and
+`strikeQuote` is monotone. With a floor, `maxStrike = notionalQuote` is not a safe bound: the full purchase
+reverts with `StrikeAboveMax` whenever `strikeQuote(x + escrow) > notionalQuote`, for example while the range is untouched. Whatever the pool price, the holder buys every
+remaining token, range and floor, at K1 and receives the claim for the rest; a push only changes the
+split between the two. Every other parameter
 set is not push-proof: a cash-only or partial exercise, a `minClaim` or `maxStrike` copied from `quote()`
 (a trade of one wei in either direction changes `x` and the claim), and an exercise that sells the base
 into this pool inside `onExercise`.
 
 **`exerciseWithMinBase`** accepts the same maximum purchase size, cash limits and callback as
 `exercise`, plus the least number of raw base units the holder accepts. At step 4, after checking
-the cash claim and gross strike, the hook reverts with `BaseBelowMin()` if
-`min(baseToBuy, x) < minBaseBought`. A rejection rolls back the burn and range removal before
+the cash claim and gross strike, the hook reverts with `BaseBelowMin()` if the base it would buy,
+`min(baseToBuy, x + escrow)` on a live series or `min(baseToBuy, escrow)` on a knocked-out series with
+the floor pending, is below `minBaseBought`. A rejection rolls back the burn and range removal before
 the holder's callback or token delivery. A holder who requires the full requested amount sets
 `minBaseBought = baseToBuy`. The original five-argument selector uses a zero minimum and keeps
 the fill-up-to behavior in I26.
 
 **`claim`** — the holder of a knocked-out right. No deadline.
-Reverts: `NotHolder()`; `WrongPhase(phase)` unless status is `KnockedOut`.
-Pays `claimFunded` quote to the caller, sets `claimPaid`, burns the right. Event: `ClaimPaid`.
-Sequence §7.5.
+Reverts: `NotHolder()` (also after a floor exercise, which burned the right); `WrongPhase(phase)` unless
+status is `KnockedOut`.
+Pays `claimFunded` quote to the caller, sets `claimPaid`, burns the right. If `escrow != 0` it forfeits the
+floor to the LPs: `lpBase += escrow`, `unpaidBase += escrow`, `escrow = 0`, and emits
+`FloorSettled(id, 0, escrow)` before `ClaimPaid`. Event: `ClaimPaid`. Sequence §7.5.
 
 **`close`** — anyone.
 Reverts: `WrongPhase(phase)` unless the phase is `Void` (T7) or `Lapsed` (T11).
-Removes the whole position (skipped when `liquidity == 0`), mints exactly the returned amounts as the LP
-pots, records the pool price, and for T11 burns the right. Event: `Closed`. Sequence §7.7.
+Removes the whole position (skipped when `liquidity == 0`), mints exactly the returned amounts as claims,
+records the pool price, and for T11 burns the right. The LP base pot is `lpBase = x + feeBase + escrow`:
+the escrow is already held as claims and is not minted again; `escrow` becomes 0. `Closed.lpBase` includes
+the escrow. No `FloorSettled` is emitted. Event: `Closed`. Sequence §7.7.
 
 **`redeem`** — an LP of a closed series, once.
 Reverts: `WrongPhase(phase)` unless status is `Exercised`, `KnockedOut`, `Expired` or `Unsold`;
-`NoShares()`.
+`FloorPending()` if `escrow != 0` (only possible on a `KnockedOut` series) and `now < expiry`;
+`NoShares()`. If `escrow != 0` at or after `expiry`, it first releases the floor to the LPs as `claim`
+does (`lpBase += e`, `unpaidBase += e`, `escrow = 0`, `FloorSettled(id, 0, e)`), so every LP is paid from
+the same final pot.
 Pays `floor(lpBase * shares / liquidity)` base and `floor(lpQuote * shares / liquidity)` quote, plus
 `floor(premium * shares / liquidity)` quote if the LP has not claimed its premium. Sets shares to zero.
 A zero amount is not transferred (§7.5), so an LP whose base share is zero (for example after a
-knock-out without base fees) needs no transfer of the base token. Both tokens must otherwise be
+knock-out without base fees, when there was no floor or the holder bought all of it) needs no transfer of
+the base token. Both tokens must otherwise be
 transferable to the LP (known limit 9). Event: `Redeemed`. Sequence §7.5.
 
 ### 5.3 Hook callbacks
@@ -829,7 +923,8 @@ hook's PoolManager delta: inside an exercise the hook legitimately carries `-owe
    price cannot newly enter an unsold range or knock out a live series. Its last upward crossing, if
    any, was recorded in the swap that reached it.
 2. Load `watch` (one storage read). If both modes are `Empty`, return.
-3. Read the pool tick with `StateLibrary.getSlot0(poolManager, poolId)` (L40–63).
+3. Read the pool price and tick from `slot0` with one `extsload` of `stateSlot`, the slot that
+   `StateLibrary.getSlot0(poolManager, poolId)` reads (L40–63).
 4. For each of the two entries apply the table of §3.3.
 5. Store `watch` if it changed. Return `(IHooks.afterSwap.selector, 0)`.
 
@@ -839,18 +934,20 @@ The **latch** for series `id` (transition T9):
    bytes32(id)}, "")`.
 2. Both amounts of `callerDelta` are non-negative; otherwise revert `UnexpectedDelta()` (a defensive
    guard for the cast to unsigned: a removal never returns a negative amount, F6, so no test can reach
-   it). Mint exactly `callerDelta.amount0()` and `callerDelta.amount1()` as claims to the hook (skip a
-   zero amount). No amount is recomputed and nothing is cast below 128 bits.
+   it). Mint exactly `callerDelta.amount0()` and `callerDelta.amount1()` as claims to the hook, base
+   first, then quote (skip a zero amount). No amount is recomputed and nothing is cast below 128 bits.
 3. With `x, y, feeBase, feeQuote` from §6.2 (here `x == 0`, so `sold == base0`):
    `claimFunded = min(capQuote(base0), y > notionalQuote ? y - notionalQuote : 0)`, using the stored
    `notionalQuote` and a saturating subtraction (no checked subtraction that could revert),
    `lpQuote = y + feeQuote - claimFunded`, `lpBase = x + feeBase`,
    `unpaidQuote += y + feeQuote`, `unpaidBase += x + feeBase`.
    No arithmetic step of the latch can revert for a lot that `bid` accepted (test M6).
-4. Status `KnockedOut`, record the pool price and time, update the curator record, emit `KnockedOut`.
+4. Status `KnockedOut`, record the pool price and time, emit `KnockedOut`. `escrow` is left unchanged,
+   so the floor stays pending for the holder (floor exercise until `expiry`, or forfeit by `claim`).
 
-The latch makes no token transfer and no external call other than the two PoolManager calls. If it
-cannot complete, the swap reverts as a whole (`libraries/Hooks.sol` L137).
+The latch makes no token transfer and no external call other than the PoolManager calls of steps 1 and 2
+(one `modifyLiquidity` and up to two `mint`, base then quote), after the `extsload` of `slot0` that
+`afterSwap` made. If it cannot complete, the swap reverts as a whole (`libraries/Hooks.sol` L137).
 
 **`unlockCallback(bytes)`** — `onlyPoolManager`. The PoolManager only calls it on the address that called
 `unlock` (`PoolManager.sol` L110), so it can only run for an unlock the hook opened.
@@ -874,27 +971,53 @@ cannot complete, the swap reverts as a whole (`libraries/Hooks.sol` L137).
 function phase(uint256 id) external view returns (Phase);
 function quote(uint256 id) external view
     returns (uint256 price, uint256 claimNow, uint256 baseNow, uint256 strikeForAll, bool untouched);
-function receipt(uint256 id) external view returns (Receipt memory);
-function record(address curator) external view returns (Record memory);
-function lpVsPlain(uint256 id) external view returns (int256);
+function seriesSlots(uint256 id) external view returns (bytes32[14] memory); // raw slots s0-s13 (§3.2)
 function sharesOf(uint256 id, address lp) external view returns (uint128 shares, bool premiumClaimed);
 function poolKey() external view returns (PoolKey memory);
 function activeSeries() external view returns (uint256 id0, uint256 id1); // 0 for a free entry
+// getters of the public immutables, on RangeCallHook (not in IRangeCall):
+// baseIsCurrency0(), curator(), minLotQuote(), floorBps(); also poolManager() from BaseHook and the public constants
 ```
 
-`quote`: `price` is the auction price now, and 0 unless `phase(id) == Auction` (so a `Void` series inside
-its auction window, stale or below `minLotQuote`, reports no price); `baseNow = x` and
-`claimNow` are what an exercise in this block would find, computed with §6.2–6.4 from the pool price
-(0 for a series without a position); `strikeForAll = strikeQuote(baseNow)`; `untouched = !stale(id)`.
+The hook has no `receipt`, `record` or `lpVsPlain` view. `RangeCallExerciseLens` holds the receipt and
+prepares exercises:
+
+```solidity
+function receipt(IRangeCall hook, uint256 id) public view returns (IRangeCall.Receipt memory);
+function prepareExercise(RangeCallHook hook, uint256 id, uint128 baseToBuy, uint16 toleranceBps,
+                         bytes calldata callbackData)
+    external view returns (ExerciseQuote memory q, bytes memory callData);
+function prepareExerciseWithMinBase(RangeCallHook hook, uint256 id, uint128 baseToBuy, uint128 minBaseBought,
+                                    uint16 toleranceBps, bytes calldata callbackData)
+    external view returns (ExerciseQuote memory q, bytes memory callData);
+```
+
+`receipt` decodes `hook.seriesSlots(id)` with `RangeCallReceipts.read` and computes `lpVsPlain` (§6.7).
+`prepareExercise` quotes an exercise in this block and returns the call data the holder sends to the hook
+itself. On a `Live` series it uses `quote()`. On a `KnockedOut` series with the floor pending it uses
+`claimNow = claimFunded`, `baseNow = escrow` and `strikeForAll = strikeQuote(escrow)`. `minClaim` is the
+claim lowered by `toleranceBps`, rounded up, and `maxStrike` the strike raised by it, rounded down. It
+reverts `InvalidTolerance()` if `toleranceBps > 10_000`, `WrongPhase(phase)` in any other phase (and on a
+knocked-out series without a pending floor, with its claim paid, or at or after `expiry`), and
+`NothingToExercise()` if both the base and the claim are zero. `prepareExerciseWithMinBase` also reverts
+`BaseBelowMin()` if the quoted base is below `minBaseBought`.
+
+`quote`: `price` is the auction price now (§6.6, floor included), and 0 unless `phase(id) == Auction` (so a
+`Void` series inside its auction window, stale or below `minLotQuote`, reports no price); `claimNow` is
+what an exercise in this block would find, computed with §6.2–6.4 from the pool price and the range alone
+(0 for a series without a position); `baseNow = x + escrow`, the range left plus the floor;
+`strikeForAll = strikeQuote(baseNow)`; `untouched = !stale(id)`.
 The three amounts are reported only in a phase where a bid or an exercise can succeed: `Live` (what an
 exercise finds), and `Open` and `Auction` (the lot a sale would fix now, with `claimNow == 0` for an
 untouched range). In `None`, `Void`, `Lapsed` and every closed phase all four amounts are 0; in particular
 a `Live` series at or after `expiry` reports zeros, because the exercise reverts with `WrongPhase(Lapsed)`
-(fix round 1, finding money-2).
+(fix round 1, finding money-2). A `KnockedOut` series reports zeros also while its floor is pending; the
+lens quotes that case.
 These values hold only at the current pool state. An exercise that copies `claimNow` into `minClaim` or
 `strikeForAll` into `maxStrike` reverts after any trade of one wei in the unfavourable direction; the
-push-proof call of §5.2 uses `minClaim = 0` and `maxStrike = notionalQuote` instead.
-`Receipt` and `Record` are defined in §6.7.
+push-proof call of §5.2 uses `minClaim = 0` and `maxStrike = strikeQuote(base0 + escrow)` instead
+(`notionalQuote` when `floorBps = 0`).
+`Receipt` is defined in §6.7. There is no `Record` type.
 
 ### 5.6 Callback interface
 
@@ -914,15 +1037,16 @@ settled; otherwise the whole exercise reverts.
 | Event | Fields |
 | --- | --- |
 | `SeriesOpened` | `id` (indexed), `curator` (indexed), `tickLower`, `tickUpper`, `auctionStart`, `auctionEnd`, `expiry`, `reserveBps`, `maxBase` |
-| `Deposited` | `id` (indexed), `lp` (indexed), `liquidity`, `baseIn` |
-| `Withdrawn` | `id` (indexed), `lp` (indexed), `liquidity`, `baseOut` |
+| `Deposited` | `id` (indexed), `lp` (indexed), `liquidity`, `baseIn` (range base plus `floorIn`) |
+| `Withdrawn` | `id` (indexed), `lp` (indexed), `liquidity`, `baseOut` (range base plus `floorOut`) |
 | `RangeEntered` | `id` (indexed), `tick` |
 | `Sold` | `id` (indexed), `bidder` (indexed), `to` (indexed), `premium`, `base0`, `notionalQuote` |
 | `PremiumClaimed` | `id` (indexed), `lp` (indexed), `amount` |
 | `Exercised` | `id` (indexed), `holder` (indexed), `baseBought`, `strikePaid`, `claimAmount`, `sqrtPriceX96` |
 | `KnockedOut` | `id` (indexed), `claimFunded`, `sqrtPriceX96` |
 | `ClaimPaid` | `id` (indexed), `holder` (indexed), `amount` |
-| `Closed` | `id` (indexed), `status` (`Unsold` or `Expired`), `lpBase`, `lpQuote`, `sqrtPriceX96` |
+| `Closed` | `id` (indexed), `status` (`Unsold` or `Expired`), `lpBase` (escrow included), `lpQuote`, `sqrtPriceX96` |
+| `FloorSettled` | `id` (indexed), `baseBought`, `toLps`. A floor exercise emits `(baseBought, e - baseBought)`; `claim`, and `redeem` from `expiry` on, emit `(0, e)` |
 | `Redeemed` | `id` (indexed), `lp` (indexed), `baseOut`, `quoteOut` |
 
 ### 5.8 Errors
@@ -930,10 +1054,11 @@ settled; otherwise the whole exercise reverts.
 `NotCurator`, `InvalidTicks`, `InvalidWidth`, `TooCloseToPrice`, `InvalidSchedule`, `InvalidReserve`,
 `TooManySeries`, `WrongPhase(Phase current)`, `LotTooLarge`, `BaseInAboveMax`, `WithdrawClosed`,
 `InsufficientShares`, `AuctionVoid`, `RangeTraded`, `TooCloseToStrike`, `LotTooSmall`, `PriceAboveMax`,
-`NotHolder`, `ClaimBelowMin`, `StrikeAboveMax`, `NothingToExercise`, `NoShares`,
+`NotHolder`, `ClaimBelowMin`, `StrikeAboveMax`, `BaseBelowMin`, `NothingToExercise`, `NoShares`,
 `AlreadyPaid`, `PaymentMismatch`, `UnexpectedDelta`, `PoolBound`, `UnsupportedCurrency`, `InvalidFee`,
-`InvalidMinLot`, `ZeroAddress`, `ZeroAmount`, `InvalidRightAmount`, `RightNotTransferable`, `Reentrancy`;
-plus `NotPoolManager` and `HookNotImplemented` from `BaseHook`. (`PriceInsideRange` and
+`InvalidMinLot`, `ZeroAddress`, `ZeroAmount`, `InvalidRightAmount`, `RightNotTransferable`, `Reentrancy`,
+`InvalidFloor`, `FloorPending`; plus `NotPoolManager` and `HookNotImplemented` from `BaseHook`, and
+`InvalidTolerance` on `RangeCallExerciseLens`. (`PriceInsideRange` and
 `BaseExceedsRemaining` of revision 1 are removed, §12.)
 
 ---
@@ -1036,31 +1161,47 @@ found no exception; test M6 fuzzes it).
 ### 6.6 Auction price
 
 ```
-N     = strikeQuote(base0)                               (notionalQuote)
+N     = strikeQuote(base0) + strikeQuote(escrow)         (notionalQuote plus the floor's strike value)
 R     = mulDivUp(N, reserveBps, 10_000)                  (reserve)
-C     = capQuote(base0)                                  (cap)
+C     = capQuote(base0 + escrow)                         (cap)
 S     = max(R, min(C, AUCTION_START_MULTIPLE * R))       (start price)
 price(t) = S - floor( (S - R) * (t - auctionStart) / (auctionEnd - auctionStart) )
            for auctionStart <= t < auctionEnd
 ```
 
-The price never falls below `R` and never rises. The liquidity is frozen during the auction, so `N`, `R`,
-`C`, `S` are constants of the auction. With `reserveBps <= MAX_RESERVE_BPS` and a width of at least
-`MIN_WIDTH_TICKS`, `R < C` and the outer `max` never binds; it is kept as a guard.
+`base0` here is the range lot `baseOf(liquidity)`. The stored `notionalQuote`, the `Sold` event and the
+minimum lot (`LotTooSmall`) stay range-only. With `floorBps = 0` the escrow is 0 and `N`, `C` are the
+range-only `strikeQuote(base0)` and `capQuote(base0)`.
+
+The price never falls below `R` and never rises. The liquidity and the escrow are frozen during the
+auction (`deposit` and `withdraw` need phase `Open`), so `N`, `R`, `C`, `S` are constants of the auction.
+With `reserveBps <= MAX_RESERVE_BPS` and a width of at least `MIN_WIDTH_TICKS`, `R < C` and the outer
+`max` never binds; it is kept as a guard. With a floor the same reasoning applies to the floor-inclusive
+`N` and `C`, which both scale with `base0 + escrow` up to rounding (test
+`test_F_auctionStart_capIncludesTheFloor_atMaxReserve` checks that at the largest reserve the start price
+is `capQuote(base0 + escrow)`).
 
 ### 6.7 LP pots, shares, receipt, record
 
 ```
-at exercise:   lpBase  = x - baseBought + feeBase
+at exercise:   lpBase  = x + escrow - baseBought + feeBase    (x is the range principal; escrow = 0 after)
                lpQuote = y - claimFunded + strikePaid + feeQuote
-at knock-out:  lpBase  = x + feeBase            (x = 0)
+at knock-out:  lpBase  = x + feeBase            (x = 0; escrow e stays pending)
                lpQuote = y - claimFunded + feeQuote
-at close:      lpBase  = x + feeBase
+  then once, if e != 0:
+    floor exercise:                 lpBase += e - baseBought,  lpQuote += strikePaid
+                                    (unpaidBase += e - baseBought, unpaidQuote += strikePaid - claimFunded)
+    claim, or redeem from expiry:   lpBase += e                (unpaidBase += e)
+at close:      lpBase  = x + feeBase + escrow   (escrow = 0 after; only x + feeBase is minted)
                lpQuote = y + feeQuote            (claimFunded = baseBought = strikePaid = 0)
 
 LP payout:     floor(lpBase * shares / liquidity),  floor(lpQuote * shares / liquidity),
                floor(premium * shares / liquidity)                    (all rounded down; dust stays)
 ```
+
+`redeem` computes the payout only after a pending floor has settled: it reverts `FloorPending` before
+`expiry` while `escrow != 0`, and from `expiry` on it releases the floor first. `claimPremium` is not held
+back by the floor.
 
 Value of `n` base at a sqrt price, rounded down, used only for reporting:
 
@@ -1069,7 +1210,9 @@ base is currency0:   valueQuote(sP, n) = mulDiv( mulDiv(n, sP, Q96), sP, Q96 )
 base is currency1:   valueQuote(sP, n) = mulDiv( mulDiv(n, Q96, sP), Q96, sP )
 ```
 
-Receipt — the LPs' result against the same range without the right, both closed at the same instant:
+Receipt — computed off the hook by `RangeCallExerciseLens.receipt(hook, id)`, through the library
+`RangeCallReceipts.read`, which decodes `hook.seriesSlots(id)`. The hook stores no receipt. It is the
+LPs' result against the same range without the right, both closed at the same instant:
 
 ```
 lpVsPlain = int(premium) - int(claimFunded)
@@ -1077,7 +1220,10 @@ lpVsPlain = int(premium) - int(claimFunded)
 ```
 
 It is 0 for an unsold series and `+premium` for a lapsed one. It is an accounting comparison at a price
-that can be moved, before costs; it is not a measure of skill.
+that can be moved, before costs; it is not a measure of skill. With a floor it is only an estimate: the
+floor is base a plain range never held, and floor base bought in a floor exercise after a knock-out is
+valued at `closeSqrtPriceX96`, the knock-out price, not at the price of the exercise, so "closed at the
+same instant" does not hold for it (§0.4 I18).
 
 ```solidity
 struct Receipt {
@@ -1085,24 +1231,25 @@ struct Receipt {
     uint128 liquidity; uint256 base0; uint256 notionalQuote; uint256 premium;
     uint256 claimFunded; bool claimPaid; uint256 baseBought; uint256 strikePaid;
     uint256 lpBase; uint256 lpQuote; uint256 feeBase; uint256 feeQuote;
-    uint160 closeSqrtPriceX96; uint40 closedAt; int256 lpVsPlain;
-}
-struct Record {
-    uint32 opened; uint32 sold; uint32 unsold; uint32 exercised; uint32 knockedOut; uint32 lapsed;
-    uint256 cumNotionalQuote; uint256 cumPremium; uint256 cumClaimFunded;
-    uint256 cumBaseBought; uint256 cumStrikePaid; int256 cumVsPlain;
+    uint160 closeSqrtPriceX96; uint40 closedAt; int256 lpVsPlain; uint256 escrow;
 }
 ```
 
 `claimFunded` is what was funded for the holder; `claimPaid` says whether it has been withdrawn (true at
-once for an exercise). The record adds `cumNotionalQuote` and `cumPremium` at `bid` and the other sums
-when a sold series closes. Losing series are included. All sums are in quote.
+once for an exercise, a floor exercise included). `escrow` is the pending floor (slot s13).
+
+There is no `Record` type, no curator record in storage, and no `record` or `lpVsPlain` view on the hook;
+neither `bid` nor any closure writes a record. A per-curator record can be rebuilt from the events
+`SeriesOpened`, `Sold`, `Exercised`, `KnockedOut` and `Closed` plus the series slots; the test fixture's
+`_tally` does this, counting a floor exercise after a knock-out once (§0.1).
 
 ### 6.8 Rounding summary
 
 | Quantity | Direction | Favours |
 | --- | --- | --- |
-| Base paid at `deposit` | up (pool) | pool |
+| Range base paid at `deposit` | up (pool) | pool |
+| Floor paid at `deposit`, `floorIn = mulDivUp(rangeIn, floorBps, 10_000)` | up | the LPs who remain |
+| Floor share at `withdraw`, `floorOut = mulDiv(escrow, liquidity, series.liquidity)` | down; the last LP takes the remainder | the LPs who remain |
 | Principal and fees at removal, `base0`, `x`, `y` | down (pool) | pool |
 | `strikeQuote` | up, twice | LPs |
 | `capQuote` | down | LPs |
@@ -1116,15 +1263,24 @@ when a sold series closes. Losing series are included. All sums are in quote.
 
 ```
 quote:   y + feeQuote + strikePaid == claimFunded + lpQuote
-base:    x + feeBase               == baseBought  + lpBase
-strike:  strikePaid == strikeQuote(baseBought),   baseBought <= x
+base:    x + feeBase + escrowAtSale == baseBought + lpBase + escrow
+strike:  strikePaid == strikeQuote(baseBought),   baseBought <= x + escrowAtSale
+         (baseBought <= escrowAtSale for a floor exercise after a knock-out)
 claim:   claimFunded <= max(0, y - strikeQuote(sold)),   claimFunded <= capQuote(base0)
 LP:      lpQuote - feeQuote >= min(y, strikeQuote(sold)) + strikePaid
 ```
 
+`x` is the range principal at closure. `escrowAtSale` is the escrow fixed at the sale (for an unsold
+series, the escrow at `close`); `escrow` is the current value, non-zero only on a knocked-out series whose
+floor is pending. With `floorBps = 0` both are 0.
+
 ### 6.10 Test vector (computed independently with exact integers from §6.2–6.7)
 
 K1 = 102, K2 = 107.1, pool price 104, one base token, `L = 419067863433527719303`.
+
+The vector has no floor. M1 checks it on `RangeCallMath` alone, with the range-only `N` and `C`. Its
+auction rows and `lpVsPlain` rows match the hook only at `floorBps = 0`; with a floor the hook's `R` and
+`S` come from the floor-inclusive bounds of §6.6.
 
 | | base is `currency0` | base is `currency1` |
 | --- | --- | --- |
@@ -1157,6 +1313,9 @@ With the pool price equal to the price at which the holder can trade, a full exe
 `W(p) = claim(p) + x(p) * (p - K1)`. `W` is zero at K1, concave, and equals the cap at K2, so on
 `[K1, K2]` it is at least `(p - K1) / (sqrt(K2/K1) + 1)` per base token. This holds only for timely
 exercise at an executable price and before costs; the prototype tests it on the math library only (M5).
+That is the range part, and the whole value when `floorBps = 0`. A full live exercise also buys the
+escrow at K1, so with a floor it is worth `claim(p) + (x(p) + escrow) * (p - K1)`. After a knock-out with
+the floor pending, the floor exercise is worth `claimFunded + escrow * (p - K1)` until expiry.
 
 ---
 
@@ -1203,16 +1362,25 @@ Inside `unlock` → `unlockCallback`:
 1. `modifyLiquidity(key, {tickLower, tickUpper, +liquidity, bytes32(id)}, "")`. In phase `Open` the tick
    is outside the range on the near side, so the principal is `-(ceil amount of base)` and nothing in
    quote; fees are zero because the series is not stale. Check exactly that: `feesAccrued == 0`, quote
-   amount of `callerDelta == 0`, base amount `< 0`, otherwise `UnexpectedDelta()`. `baseIn` is minus the
-   base amount; then `BaseInAboveMax()` if `baseIn > maxBaseIn`. Hook delta: `-baseIn` in base.
+   amount of `callerDelta == 0`, base amount `< 0`, otherwise `UnexpectedDelta()`. `rangeIn` is minus the
+   base amount; `floorIn = mulDivUp(rangeIn, floorBps, 10_000)` and `baseIn = rangeIn + floorIn`; then
+   `BaseInAboveMax()` if `baseIn > maxBaseIn`. Hook delta: `-rangeIn` in base.
 2. `sync(base)`.
 3. `base.safeTransferFrom(lp, poolManager, baseIn)`.
-4. `settle()`; it must return `baseIn`. Hook delta: 0.
+4. `settle()`; it must return `baseIn`. Hook delta: `+floorIn`.
+5. `mint(hook, base.toId(), floorIn)` (skip if 0); `escrow += floorIn`. Hook delta: 0. The call returns
+   `baseIn`.
 
 ### 7.3 `withdraw`
 
-1. `modifyLiquidity(key, {tickLower, tickUpper, -liquidity, bytes32(id)}, "")`. Hook delta: `+baseOut`.
-2. `take(base, lp, baseOut)`. Hook delta: 0.
+Before `unlock`: `floorOut = mulDiv(escrow, liquidity, series.liquidity)` and `escrow -= floorOut`, while
+`series.liquidity` still includes the withdrawn liquidity; then shares and `series.liquidity` fall.
+
+1. `modifyLiquidity(key, {tickLower, tickUpper, -liquidity, bytes32(id)}, "")`. Check `feesAccrued == 0`,
+   quote amount of `callerDelta == 0`, base amount `>= 0`, otherwise `UnexpectedDelta()`. Hook delta:
+   `+rangeOut`.
+2. `burn(hook, base.toId(), floorOut)` (skip if 0). Hook delta: `+(rangeOut + floorOut)`.
+3. `take(base, lp, rangeOut + floorOut)`. Hook delta: 0. The call returns `baseOut = rangeOut + floorOut`.
 
 ### 7.4 `bid`
 
@@ -1229,24 +1397,44 @@ For each currency with a non-zero amount:
 2. `take(currency, recipient, amount)`. Hook delta: 0.
 
 `unpaidBase` / `unpaidQuote` of the series decrease by the amounts paid. A zero amount makes no call at
-all, so no transfer of that token is attempted. Amounts come from the series' fixed fields and the LP's
+all, so no transfer of that token is attempted. Amounts come from the series' fields and the LP's
 shares (§6.7), never from a balance (§3.5).
+
+Before paying, `claim` forfeits a pending floor to the LPs, and `redeem` reverts `FloorPending()` while the
+floor is pending before `expiry` and otherwise releases it first: `lpBase += e`, `unpaidBase += e`,
+`escrow = 0`, `FloorSettled(id, 0, e)`. The release makes no PoolManager call, because the floor is
+already held as claims. On a `KnockedOut` series `lpBase` and `unpaidBase` are therefore fixed only after
+the floor has settled.
 
 ### 7.6 `exercise`
 
-Step 1 of §5.2 is written before `unlock`. Inside `unlockCallback`:
+Step 1 of §5.2 is written before `unlock`. On a live series it sets `Exercised`, burns the right and
+releases the watch entry. On a `KnockedOut` series it admits only a pending floor (`escrow != 0` and
+`now < expiry`, otherwise `WrongPhase(phase)`; the `claimPaid` test there is unreachable because the right is burned first) and only burns the right; the status stays
+`KnockedOut` and there is no watch entry left to release. Inside `unlockCallback`, on a live series
+(`x` is the range principal):
 
 | Step | Call | Hook delta, base | Hook delta, quote |
 | --- | --- | --- | --- |
 | 1 | read `slot0` (`extsload`) | 0 | 0 |
 | 2 | `modifyLiquidity(key, {tickLower, tickUpper, -L, bytes32(id)}, "")` | `x + feeBase` | `y + feeQuote` |
-| 3 | `mint(hook, base.toId(), lpBase)` (skip if 0) | `baseBought` | `y + feeQuote` |
+| 2b | compute the claim from the range `x, y`; `burn(hook, base.toId(), escrow)` (skip if 0) and `escrow = 0`; then the guards | `x + escrow + feeBase` | `y + feeQuote` |
+| 3 | `mint(hook, base.toId(), lpBase)` (skip if 0), `lpBase = x + escrow - baseBought + feeBase` | `baseBought` | `y + feeQuote` |
 | 4 | `mint(hook, quote.toId(), lpQuote)` (skip if 0) | `baseBought` | `claimAmount - strikePaid` |
 | 5 | `take(base, holder, baseBought)` (skip if 0) | 0 | `claimAmount - strikePaid` |
 | 6a | if `claimAmount > strikePaid`: `take(quote, holder, claimAmount - strikePaid)` | 0 | 0 |
 | 6b | otherwise `owed = strikePaid - claimAmount`, no call | 0 | `-owed` |
 | 7 | if `data.length > 0`: `holder.onExercise(id, baseBought, owed, claimAmount, data)` | 0 | `-owed` |
 | 8 | if `owed > 0`: `sync(quote)`; `quote.safeTransferFrom(holder, poolManager, owed)`; `settle()` must return `owed` | 0 | 0 |
+
+On a `KnockedOut` series with the floor pending (T9b), with `e = escrow`, steps 2–4 are replaced; step 1
+and steps 5–8 run as in the table:
+
+| Step | Call | Hook delta, base | Hook delta, quote |
+| --- | --- | --- | --- |
+| 2′ | no `modifyLiquidity`; `burn(hook, base.toId(), e)`, `escrow = 0` | `e` | 0 |
+| 3′ | guards (`ClaimBelowMin`, `StrikeAboveMax`, `BaseBelowMin`, `NothingToExercise`) with `claimAmount = claimFunded`, `baseBought = min(baseToBuy, e)`; bookkeeping of §5.2 | `e` | 0 |
+| 4′ | `mint(hook, base.toId(), e - baseBought)`; `burn(hook, quote.toId(), claimAmount)`; `mint(hook, quote.toId(), strikePaid)` (each skipped if 0); emit `FloorSettled(id, baseBought, e - baseBought)` | `baseBought` | `claimAmount - strikePaid` |
 
 Inside step 7 the PoolManager is unlocked. The holder may call `swap`, `sync`, `settle`, `take` on it
 directly with its own deltas. Such a swap reaches the hook's `afterSwap` (the swapper is not the hook),
@@ -1256,12 +1444,18 @@ is impossible (F1). Between the hook's `sync` and `settle` in step 8 nothing els
 
 ### 7.7 `close`
 
-1. read `slot0`.
-2. `modifyLiquidity(key, {tickLower, tickUpper, -L, bytes32(id)}, "")`. Hook delta: `callerDelta`.
-3. `mint(hook, currency0.toId(), callerDelta.amount0())` and the same for `currency1` (skip zeros).
-   Hook delta: 0. `unpaidBase` and `unpaidQuote` increase by the minted amounts.
+1. `modifyLiquidity(key, {tickLower, tickUpper, -L, bytes32(id)}, "")`. Hook delta: `callerDelta`.
+2. `mint(hook, base.toId(), x + feeBase)`, then `mint(hook, quote.toId(), y + feeQuote)` (skip zeros);
+   together these are exactly `callerDelta`. Base is minted first, which is `currency1` when the base is
+   `currency1`. Hook delta: 0.
+3. read `slot0`, after the removal, for `closeSqrtPriceX96`.
 
-Skipped entirely when `liquidity == 0` (no unlock).
+Then `lpBase = x + feeBase + escrow` (the escrow is already claims and is not minted), `escrow = 0`,
+`unpaidBase = lpBase`, and `unpaidQuote` increases by `y + feeQuote`. `Closed.lpBase` includes the escrow;
+no `FloorSettled` is emitted.
+
+When `liquidity == 0` there is no unlock and no PoolManager state call: `close` reads `slot0` and writes
+the closure directly.
 
 ### 7.8 The latch, inside another party's swap
 
@@ -1272,8 +1466,8 @@ swapper → router → PoolManager.unlock → router.unlockCallback → PoolMana
         extsload slot0
         PoolManager.modifyLiquidity(key, {tickLower, tickUpper, -L, bytes32(id)}, "")
             no liquidity callbacks (self-call); delta accounted to the hook    (hook delta = +callerDelta)
-        PoolManager.mint(hook, currency0.toId(), callerDelta.amount0())   (skip if 0)
-        PoolManager.mint(hook, currency1.toId(), callerDelta.amount1())   (skip if 0)   (hook delta = 0)
+        PoolManager.mint(hook, base.toId(), x + feeBase)                  (skip if 0)
+        PoolManager.mint(hook, quote.toId(), y + feeQuote)                (skip if 0)   (hook delta = 0)
         return (afterSwap.selector, 0)
     swapper's delta accounted                                             (PoolManager.sol L226)
 router settles and takes; unlock ends with every delta zero               (PoolManager.sol L112)
@@ -1282,6 +1476,11 @@ router settles and takes; unlock ends with every delta zero               (PoolM
 At a knock-out the position is entirely quote (F6, third or first row of §6.2), so one `mint` carries the
 principal and both may carry fees. The swapper's `BalanceDelta` is unchanged by the latch (F11). The
 swapper pays the gas.
+
+The latch does not touch `escrow`. The floor stays outside the pool as the hook's base claims: the holder
+can buy it until `expiry` (floor exercise) or forfeit it by `claim`, and otherwise it goes to the LPs at
+the first `redeem` from `expiry` on. The swapper's delta is the same as with `floorBps = 0` (test
+`test_F_knockOutSwap_sameDeltaAsAFloorZeroTwin`).
 
 ### 7.9 Operations without a PoolManager state call
 
@@ -1292,8 +1491,9 @@ swapper pays the gas.
 
 ## 8. Hard limits and constants
 
-All are compile-time constants except the two constructor immutables. None can be changed after
-deployment.
+All are compile-time constants except the constructor immutables `minLotQuote` and `floorBps` and the
+per-series `openSeries` inputs `reserveBps` and `maxBase`. None can be changed after deployment (or, for
+the per-series inputs, after `openSeries`).
 
 | Name | Value | Reason |
 | --- | --- | --- |
@@ -1311,10 +1511,12 @@ deployment.
 | `MIN_LOT_QUOTE_FLOOR` | `1e6` quote wei | Lower bound for the constructor's `minLotQuote`. With `strikeQuote(base0) >= 1e6` the knock-out term `y - notionalQuote` is non-negative and `capQuote(base0) > 0` for every allowed width and tick (§6.5, M6). One whole token of a 6-decimal quote token. |
 | `MIN_RESERVE_BPS` | 10 | The curator cannot set a zero reserve (D8). |
 | `MAX_RESERVE_BPS` | 200 | Keeps the reserve below the cap for every allowed width (the cap is at least about 2.43 % of the notional at 480 ticks), so the auction never starts below its reserve. |
-| `AUCTION_START_MULTIPLE` | 4 | Start price `min(cap, 4 x reserve)` (D8). |
+| `AUCTION_START_MULTIPLE` | 4 | Start price `S = max(R, min(C, 4R))` (D8), with `R = ceil((notionalQuote + strikeQuote(escrow)) * reserveBps / 10_000)` and `C = capQuote(base0 + escrow)` (§6.6). |
 | `BPS` | 10,000 | Basis-point denominator. |
-| `minLotQuote` (immutable) | constructor, `>= MIN_LOT_QUOTE_FLOOR` | A lot too small to be worth an exercise transaction must not be sold; such a lot is `Void` from `auctionStart`. Depends on the quote token's decimals, hence per deployment. |
-| `maxBase` (per series) | `openSeries` input, non-zero | Per-series size cap (D8). |
+| `minLotQuote` (immutable) | constructor, `>= MIN_LOT_QUOTE_FLOOR` | A lot too small to be worth an exercise transaction must not be sold; such a lot is `Void` from `auctionStart`. The lot is the range only, `strikeQuote(baseOf(liquidity))`; the escrow is excluded in `phase` and in `bid`'s `LotTooSmall` (test `test_F_minimumLot_isRangeOnly`). Depends on the quote token's decimals, hence per deployment. |
+| `floorBps` (immutable) | constructor, `0..10,000`; above 10,000 reverts `InvalidFloor()` | Floor escrowed outside the pool: each deposit pulls `mulDivUp(rangeIn, floorBps, 10_000)` on top of its range base. 10,000 is accepted and tested. |
+| `reserveBps` (per series) | `openSeries` input in `[MIN_RESERVE_BPS, MAX_RESERVE_BPS]`, else `InvalidReserve()` | Auction reserve in basis points of the floor-inclusive `N` of §6.6 (D8). Stored in slot s1. |
+| `maxBase` (per series) | `openSeries` input, non-zero | Per-series size cap (D8). It bounds the range base `baseOf(liquidity)` only (`LotTooLarge`); the floor, `ceil(rangeIn * floorBps / 10_000)` per deposit, is pulled on top of it and is not counted against `maxBase`. `maxBaseIn` bounds range plus floor (`BaseInAboveMax`). |
 
 Token and pool restrictions: static fee greater than zero; no native currency; standard ERC-20 only
 (`settle()` must return exactly the amount requested, which rejects fee-on-transfer tokens).
@@ -1323,36 +1525,37 @@ Token and pool restrictions: static fee greater than zero; no native currency; s
 
 ## 9. Invariants
 
-Each is checked by at least one test of section 10.
+Each is checked by at least one test of section 10. The floor invariants F1–F7 are stated in §0.4 and are
+checked by the floor tests listed in §10.3 (V1 on the floor instances, V3, FL1).
 
 | # | Invariant |
 | --- | --- |
 | I1 | The hook address ends in `0x2040`; `getHookPermissions` sets only `beforeInitialize` and `afterSwap`; no return-delta permission. |
 | I2 | Exactly one pool uses the hook. `initialize` of any other key with this hook, by anyone, reverts. `beforeInitialize`, `afterSwap` and `unlockCallback` revert for any caller other than the PoolManager. |
-| I3 | Custody. After every call, for each currency: `PoolManager.balanceOf(hook, currencyId) >= sum over series of unpaid(currency)`, with equality and a zero ERC-20 balance of the hook in any run in which nobody sent claims or tokens to the hook (F19). A test invariant only: the hook never reads these balances (§3.5). Donations change no payout and block none. |
+| I3 | Custody. After every call: `PoolManager.balanceOf(hook, quote) >= Σ over series unpaidQuote` and `PoolManager.balanceOf(hook, base) >= Σ over series (escrow + unpaidBase)`, with equality and a zero ERC-20 balance of the hook in any run in which nobody sent claims or tokens to the hook (F19). A test invariant only: the hook never reads these balances (§3.5). Donations change no payout and block none. |
 | I4 | `afterSwap` leaves the hook's PoolManager delta in each currency exactly as it found it: zero for a third party's swap, `-owed` in quote for a swap made inside `onExercise` (F20). The delta is zero in both currencies when each external entry point of §5.2 returns and after any third party's swap. |
 | I5 | Swap neutrality. A swap that triggers the latch or the `Entered` flag returns the same `BalanceDelta` as the same swap from the same state with the hook's reaction switched off. |
 | I6 | Latch completeness. After any successful swap, no series is in phase `Live` with the pool tick at or beyond its cap tick. |
 | I7 | Latch exactness. At a knock-out the claims minted equal `callerDelta`; `x == 0`; `y` equals the full-range amount of §6.2; `claimFunded == min(capQuote(base0), max(0, y - notionalQuote))` (saturating); no step of the latch reverts for a lot with `notionalQuote >= minLotQuote`. |
 | I8 | Solvency. `claimFunded <= max(0, y - strikeQuote(sold))` and `claimFunded <= capQuote(base0)`; `lpQuote - feeQuote >= min(y, strikeQuote(sold)) + strikePaid`. |
-| I9 | Conservation at closure, exact: `y + feeQuote + strikePaid == claimFunded + lpQuote` and `x + feeBase == baseBought + lpBase`. |
-| I10 | Strike. `strikePaid == strikeQuote(baseBought)`, `baseBought <= x`, and the holder's balances change by exactly `+baseBought` base and `claimAmount - strikePaid` quote. |
-| I11 | Pays once. A right is exercised at most once and claimed at most once; after either it does not exist; a knocked-out right cannot be exercised. |
-| I12 | Hard lapse. At `now >= expiry`: `exercise` reverts, the latch does not fire, the right cannot be transferred, `close` gives the whole position to the LPs, the holder receives nothing. At `now == expiry - 1` exercise still works. |
-| I13 | A knock-out claim never lapses: `claim` pays `claimFunded` at any later time, also after `expiry` and after every LP has redeemed. |
-| I14 | Stale auction. Every successful `bid` has mode `PreSale`, unchanged fee growth, distance of at least 50 ticks, `claimNow == 0` and `baseNow == base0`. A series whose range was entered before a bid can only become `Unsold`, and `close` works at once. |
-| I15 | Auction price. `S == max(R, min(C, 4R))`; `R <= price(t) <= S`; `price` is non-increasing in `t`; the bidder pays exactly `price(block.timestamp)`. |
+| I9 | Conservation, exact. Quote: `y + feeQuote + strikePaid == claimFunded + lpQuote` after every closure step (live exercise, latch, floor exercise, `claim`, release at `redeem`). Base: `x + feeBase + escrowAtSale == baseBought + lpBase + escrow` (§6.9). |
+| I10 | Strike. `strikePaid == strikeQuote(baseBought)`. Live: `baseBought = min(baseToBuy, x + escrow)`, the claim from the range only. After a knock-out: `baseBought = min(baseToBuy, escrowAtSale)` and `claimAmount = claimFunded`. The holder's balances change by exactly `+baseBought` base and `claimAmount - strikePaid` quote (without a callback). |
+| I11 | Pays once. A right pays by one live exercise, one floor exercise or one `claim`, and then no longer exists. A knocked-out right can be exercised only for a pending floor, before `expiry`; otherwise its holder's `exercise` reverts `WrongPhase(KnockedOut)`. After a floor exercise or a `claim`, `exercise` and `claim` revert `NotHolder`. |
+| I12 | Hard lapse. At `now >= expiry`: `exercise` reverts (`WrongPhase(Lapsed)` on a live series, `WrongPhase(KnockedOut)` for the floor exercise), the latch does not fire, a `Live` right cannot be transferred, `close` gives the whole position and the escrow to the LPs, the first `redeem` of a knocked-out series releases a pending floor to the LPs, and the holder receives nothing except the claim (I13). A knocked-out right with its claim unpaid stays transferable after `expiry`. At `now == expiry - 1` exercise still works. |
+| I13 | A knock-out claim never lapses: unless the holder took it with a floor exercise, `claim` pays `claimFunded` at any later time, also after `expiry` and after every LP has redeemed (while the floor is pending, LPs can redeem only from `expiry` on). `claim` also forfeits a pending floor to the LPs. |
+| I14 | Stale auction. Every successful `bid` has mode `PreSale`, unchanged fee growth, distance of at least 50 ticks, `claimNow == 0` and `baseNow == base0 + escrow` (`base0` when `floorBps = 0`; the `quote()` check of U7 runs only at `floorBps = 0`). A series whose range was entered before a bid can only become `Unsold`, and `close` works at once. |
+| I15 | Auction price. `S == max(R, min(C, 4R))` with `R` and `C` the floor-inclusive values of §6.6; `R <= price(t) <= S`; `price` is non-increasing in `t`; the bidder pays exactly `price(block.timestamp)`. |
 | I16 | Bounds. Every opened series satisfies §8; at most two series are in status `PreSale` or `Live`; `baseOf(liquidity) <= maxBase`. |
 | I17 | LP accounting. Each LP receives `floor(pot * shares / liquidity)` of each pot and of the premium, once, in every order of `claimPremium` and `redeem`; the dust left per pot is less than the number of LPs, in wei. |
-| I18 | Receipt. For a shadow position with the same ticks and liquidity removed at the same pool state: `lpBase == shadowBase - baseBought` and `lpQuote == shadowQuote - claimFunded + strikePaid`; `lpVsPlain` equals §6.7; the curator record equals the sums over its series. |
+| I18 | Receipt. `receipt` is on the lens. For `floorBps = 0` and a shadow position with the same ticks and liquidity removed at the same pool state: `lpBase == shadowBase - baseBought` and `lpQuote == shadowQuote - claimFunded + strikePaid`; `lpVsPlain` equals §6.7. With a floor, `lpVsPlain` is the estimate described in §6.7 and is not comparable with revision 2 figures. The curator record rebuilt from events (the fixture's `_tally`) equals the sums of the lens receipts, with a floor exercise after a knock-out counted once. |
 | I19 | No working capital. A holder contract with zero balance of both tokens can exercise through `onExercise` whenever the base it receives can be sold inside the callback for at least `owed`. If the callback leaves the payment unpaid, the whole call reverts and the series is unchanged. |
-| I20 | Push neutrality. With the series as the only liquidity in its range, a holder who first swaps to move the price inside the range and then exercises ends with the same base (within 2 wei) and with at most `2u + 4` quote wei more than a holder who exercises at once with the purchase leg. The tolerance covers the double-ceiling `strikeQuote` applied to two different splits of `base0` into `sold` and `x`; for pushes whose swap fee exceeds it the push is strictly worse. |
+| I20 | Push neutrality. With the series as the only liquidity in its range, a holder who first swaps to move the price inside the range and then exercises ends with the same base (within 2 wei) and with at most `2u + 4` quote wei more than a holder who exercises at once with the purchase leg. The tolerance covers the double-ceiling `strikeQuote` applied to two different splits of `base0` into `sold` and `x`; for pushes whose swap fee exceeds it the push is strictly worse. Verified only at `floorBps = 0` (`RangeCallPush.t.sol`); with a floor the full purchase is `x + escrow` at `strikeQuote(x + escrow)`. |
 | I21 | The right. Supply is 1 exactly while the series is `Live`, `Lapsed`, or `KnockedOut` with the claim unpaid, and 0 otherwise; transfers follow §5.4. |
-| I22 | Liveness. LPs can always leave a series that is `Open` before `auctionStart - WITHDRAW_CUTOFF`, `Void` (through `close`) or closed. A lot below `minLotQuote` is `Void` at `auctionStart`, so LPs are locked at most from the cut-off to `auctionStart` plus the auction window, and then only if their lot is for sale. With enough gas a swap that reaches a cap tick never reverts because of the hook (exact input, exact output, stopping exactly on the tick, two series in one swap, fees pending, both token orders). With too little gas for the latch the swap reverts as a whole and leaves no partial state. |
+| I22 | Liveness. LPs can always leave a series that is `Open` before `auctionStart - WITHDRAW_CUTOFF`, `Void` (through `close`) or closed. A lot below `minLotQuote` is `Void` at `auctionStart`, so LPs are locked at most from the cut-off to `auctionStart` plus the auction window, and then only if their lot is for sale. With enough gas a swap that reaches a cap tick never reverts because of the hook (exact input, exact output, stopping exactly on the tick, two series in one swap, fees pending, both token orders). With too little gas for the latch the swap reverts as a whole and leaves no partial state. One exception: on a knocked-out series whose floor is pending, `redeem` reverts `FloorPending` until `expiry`, at most `MAX_TERM` after `auctionStart`, and the LP's base, quote and fees wait with it (`claimPremium` is not held back). A swap that reaches a cap tick never reverts because of the hook at any `floorBps` up to 10,000. |
 | I23 | No privilege. The curator can only call `openSeries`; no function changes a limit, moves another party's funds, pauses or upgrades. |
-| I24 | Per-series solvency. For every series id after every call, with a ghost ledger kept by the test handler (amounts the handler saw enter the hook for that series minus amounts it saw paid out for it): `unpaidBase(id)` and `unpaidQuote(id)` equal the ledger, and `0 <= unpaidQuote(id) - owedQuote(id) <= 2 * n` and `0 <= unpaidBase(id) - owedBase(id) <= n`, where `n` is the number of LPs the series ever had (the gap is rounding dust, less than one wei per LP per pot), `owedQuote = Σ_{LPs with shares > 0} floor(lpQuote * shares / liquidity) + Σ_{LPs with shares > 0 and premium unclaimed} floor(premium * shares / liquidity) + (KnockedOut and not claimPaid ? claimFunded : 0)` (before closure `lpQuote` is 0), and `owedBase = Σ_{LPs with shares > 0} floor(lpBase * shares / liquidity)`. A step on one series never changes another series' `unpaid` fields (§3.2). |
-| I25 | Write-once fields. The fields of the write-once table of §3.2 never change after they are fixed; in particular `liquidity` is unchanged by closure and by every `redeem`. |
-| I26 | Push-proof exercise. While a series is `Live`, the call `exercise(id, type(uint128).max, 0, notionalQuote, data)` by its holder, with the strike available outside this pool, does not revert because of any swap made before it in the same block (`NothingToExercise` excepted when both `x` and the claim are zero); it buys `x` at `strikeQuote(x)` and pays the claim. |
+| I24 | Per-series solvency. For every series id after every call, with a ghost ledger kept by the test handler (amounts the handler saw enter the hook for that series minus amounts it saw paid out for it): `unpaidBase(id)` and `unpaidQuote(id)` equal the ledger, and `0 <= unpaidQuote(id) - owedQuote(id) <= 2 * n` and `0 <= unpaidBase(id) - owedBase(id) <= n`, where `n` is the number of LPs the series ever had (the gap is rounding dust, less than one wei per LP per pot), `owedQuote = Σ_{LPs with shares > 0} floor(lpQuote * shares / liquidity) + Σ_{LPs with shares > 0 and premium unclaimed} floor(premium * shares / liquidity) + (KnockedOut and not claimPaid ? claimFunded : 0)` (before closure `lpQuote` is 0), and `owedBase = Σ_{LPs with shares > 0} floor(lpBase * shares / liquidity)`. Floor deposits enter the hook but are booked in `escrow`, not in `unpaidBase`; the handler keeps a separate ghost escrow (F1), and the base ghost ledger gains the floor only when it settles (`e - baseBought` at a floor exercise, `e` at a release). A step on one series never changes another series' `unpaid` fields (§3.2). |
+| I25 | Write-once fields. The fields of the write-once table of §3.2 never change after they are fixed, with the one allowed change stated there: on a `KnockedOut` series the closure fields change exactly once, when `escrow` goes from pending to 0, and then `lpBase + baseBought == lpBase_latch + escrow_latch` and `lpQuote == lpQuote_latch + strikePaid`. In particular `liquidity` is unchanged by closure and by every `redeem`. |
+| I26 | Push-proof exercise. While a series is `Live`, the call `exercise(id, type(uint128).max, 0, maxStrike, data)` with `maxStrike >= strikeQuote(base0 + escrow)` (`notionalQuote` when `floorBps = 0`) by its holder, with the strike available outside this pool, does not revert because of any swap made before it in the same block (`NothingToExercise` excepted when both the base on offer and the claim are zero); it buys `x + escrow` at `strikeQuote(x + escrow)` and pays the claim. With a floor, `maxStrike = notionalQuote` is not a safe bound: it reverts `StrikeAboveMax` whenever `strikeQuote(x + escrow) > notionalQuote` (no test asserts this revert). With a floor the stateful run checks only `maxStrike = type(uint256).max` (F4); the bound `strikeQuote(base0 + escrow)` follows from monotonicity and is not separately tested. |
 
 ---
 
@@ -1361,7 +1564,9 @@ Each is checked by at least one test of section 10.
 ### 10.1 Fixture and defaults
 
 `test/rangecall/RangeCallFixture.sol` extends `test/common/HookTest.sol`: `_deployCore()`, then
-`_deployHook("RangeCallHook.sol:RangeCallHook", abi.encode(...), 0x2040, slot)`, then builds `key`.
+`_deployHook("RangeCallHookHarness.sol:RangeCallHookHarness", abi.encode(...), 0x2040, slot)` with the ten
+constructor arguments, the last being `floorBps()`, a virtual fixture function that returns 0 and that
+the floor suites override; then builds `key`.
 An abstract `_baseIsCurrency0()` selects the order; **every suite below is instantiated twice**, once per
 order, unless marked "math".
 
@@ -1377,11 +1582,14 @@ order, unless marked "math".
 | Deposit | liquidity for 1,000 base tokens; `maxBase` 25,000 tokens; `minLotQuote` 1,000 tokens |
 | Background liquidity | Option A: one wide position `[-6000, 6000]` with liquidity `20 x` the default series' liquidity. Option B (for I20): two positions that do not overlap the series range, `[-6000, 200]` and `[690, 6000]` for base = `currency0` (`[-6000, -690]` and `[-200, 6000]` mirrored), each with liquidity `20 x` the default series' liquidity. With option A, selling the default lot's base (about 600 tokens at tick +400) into the pool moves the price by about 0.15 %, so the sale clears the strike plus the fee. |
 | Tokens | The fixture's two 18-decimal mocks; test N1 additionally deploys a 6-decimal quote token. |
+| `floorBps` | 0 (fixture default). `RangeCallFloor`, `RangeCallFloorSmoke`, `RangeCallExerciseLensFloor*` and `RangeCallCapacityFloor` use 2500; the floor invariant run uses 2500 and 10,000; `test_F_maxFloor_minLot_widestRange_latchNeverRevertsTheSwap` and `test_F_constructor_invalidFloor` deploy 10,000. |
 
 Helpers move the price to a tick with `swapRouter.swap` and `sqrtPriceLimitX96 =
 TickMath.getSqrtPriceAtTick(target)` (direction by token order). A harness
 `RangeCallHookHarness is RangeCallHook` (test only) can clear a watch mode, disarm the latch, and expose
-`unpaidBase`, `unpaidQuote` and the write-once fields of §3.2 for I24 and I25.
+`unpaidBase`, `unpaidQuote` and the write-once fields of §3.2 for I24 and I25; `harnessSeries` returns the
+whole `Series`, `escrow` included. It also keeps verbatim copies of the hook's former `receipt(uint256)`
+and `lpVsPlain(uint256)` views as the reference the lens is tested against.
 Mocks: `RangeCallMockBuyer` (holds the right, exercises through `onExercise`, optionally swaps inside
 the callback or sells to `RangeCallMockVenue` at a fixed price, optionally refuses to pay),
 `RangeCallProbeRouter` (reads the hook's delta with `TransientStateLibrary.currencyDelta` right after
@@ -1414,14 +1622,14 @@ the callback or sells to `RangeCallMockVenue` at a fixed price, optionally refus
 | M4 | (math) | Fuzz: auction price bounds and monotonicity; start price formula | I15 |
 | M5 | (math) | Fuzz inside the range, in `int256`: `lhs = int(claim) + int(valueQuote(sP, x)) - int(strikeQuote(x))`, `D = int(valueQuote(sP, base0)) - int(strikeQuote(base0))`, `rhs = D > 0 ? int(mulDiv(uint(D), sL, sL + sU)) : 0`; assert `lhs + int(2u + 4) >= rhs` (in both orders `1 / (sqrt(K2/K1) + 1) = sL / (sL + sU)`). The fuzz must include `sP = sL` and `sP = sU - 1`. An exact-integer search found the bound tight to within about 1.1 `u` for dust lots, so `u + 2` is not enough | §6.11 |
 | M6 | (math) | Fuzz over both orders, tick ranges across the whole usable tick range with widths in `[MIN_WIDTH_TICKS, MAX_WIDTH_TICKS]`, and `L` with `strikeQuote(baseOf(L)) >= MIN_LOT_QUOTE_FLOOR`: the latch arithmetic of §5.3 step 3 does not revert, `y_full >= notionalQuote` and `capQuote(base0) > 0`. Also the dust case of §6.5 (`L = 42`, default range): the saturating form returns 0 | I7 |
-| A1 | `RangeCallAccess.t.sol` | Flags, permissions, pool created by the constructor at the given price | I1 |
-| A2 | | `initialize` of another key with this hook reverts with exactly the wrapped revert data of the table in §5.3; direct calls to `beforeInitialize`, `afterSwap`, `unlockCallback` revert as that table says; every unimplemented callback reverts with `HookNotImplemented` | I2 |
-| A3 | | Constructor rejects a native currency, a dynamic or zero fee, a zero curator, `minLotQuote = MIN_LOT_QUOTE_FLOOR - 1` (`InvalidMinLot`) and accepts `MIN_LOT_QUOTE_FLOOR`. The test etches the creation code at a flag-matching address and calls it, so the error selector is visible | I16 |
-| A4 | | Only the curator can open; the curator cannot deposit for, withdraw for, close early or redirect anything; the ABI has no setter | I23 |
-| S1 | `RangeCallSeries.t.sol` | `openSeries` succeeds at each limit and reverts one step outside each limit, with the named error | I16 |
+| A1 | `RangeCallSeries.t.sol` (there is no `RangeCallAccess.t.sol`) | Flags, permissions, pool created by the constructor at the given price (`test_I1_permissions_andPoolCreatedByConstructor`) | I1 |
+| A2 | | `initialize` of another key with this hook reverts with exactly the wrapped revert data of the table in §5.3; direct calls to `beforeInitialize`, `afterSwap`, `unlockCallback` revert as that table says; every unimplemented callback reverts with `HookNotImplemented` (`test_I2_otherPools_cannotUseTheHook`, `test_unimplementedCallbacks_revert`) | I2 |
+| A3 | | Constructor rejects a native currency, a dynamic, zero or `1,000,000` fee, a zero curator, `minLotQuote = MIN_LOT_QUOTE_FLOOR - 1` (`InvalidMinLot`) and `floorBps = 10,001` (`InvalidFloor`), and accepts `MIN_LOT_QUOTE_FLOOR` and `floorBps = 10,000` (`test_constructor_checks`; also `RangeCallFloor.test_F_constructor_invalidFloor`). The test etches the creation code at a flag-matching address and calls it, so the error selector is visible | I16 |
+| A4 | | Only the curator can open; the curator cannot deposit for, withdraw for, close early or redirect anything; the ABI has no setter (`test_openSeries_onlyCurator`, `test_I23_curator_hasNoOtherPower`; also `RangeCallInvariants.test_I23_noPrivilege`) | I23 |
+| S1 | | `openSeries` succeeds at each limit and reverts one step outside each limit, with the named error | I16 |
 | S2 | | Third `openSeries` reverts with `TooManySeries`; succeeds again after one series closes | I16 |
-| S3 | | `deposit` pays exactly the pool's rounded-up base; shares; `maxBaseIn`; `LotTooLarge` (a deposit one liquidity unit over the room reverts, one exactly at it succeeds); `UnexpectedDelta` through the harness: a series with zero liquidity, a swap into the middle of the range, the harness clears `Entered`, `deposit` reverts | I3, I16 |
-| S4 | | `withdraw` in `Open` returns exactly the pool's rounded-down base; works at `auctionStart - WITHDRAW_CUTOFF - 1`, reverts with `WithdrawClosed` at `auctionStart - WITHDRAW_CUTOFF`, while `deposit` still works then; reverts in `Auction`; `InsufficientShares` | I3, I22 |
+| S3 | `RangeCallDeposit.t.sol` | `deposit` pays exactly the pool's rounded-up base (at `floorBps = 0`; with a floor it pays `rangeIn + ceil(rangeIn * floorBps / 10_000)` and `BaseInAboveMax` applies to the sum, FL1); shares; `maxBaseIn`; `LotTooLarge` (a deposit one liquidity unit over the room reverts, one exactly at it succeeds); `UnexpectedDelta` through the harness: a series with zero liquidity, a swap into the middle of the range, the harness clears `Entered`, `deposit` reverts | I3, I16 |
+| S4 | | `withdraw` in `Open` returns exactly the pool's rounded-down base (at `floorBps = 0`; with a floor it adds `floor(escrow * L / liquidity)` and the last LP takes the remainder, FL1); works at `auctionStart - WITHDRAW_CUTOFF - 1`, reverts with `WithdrawClosed` at `auctionStart - WITHDRAW_CUTOFF`, while `deposit` still works then; reverts in `Auction`; `InsufficientShares` | I3, I22 |
 | S5 | | Squatting: LP A deposits up to `maxBase`; LP B's deposit reverts with `LotTooLarge`; A withdraws all one second before the cut-off; B deposits during the cut-off window and its deposit is sold in the auction; A cannot withdraw after the cut-off | I16, I22, §1.4 item 8 |
 | U1 | `RangeCallAuction.t.sol` | Price at start, at three interior times and one second before the end equals §6.6; bid pays exactly that; premium is held as claims | I15, I3 |
 | U2 | | `PriceAboveMax`, `LotTooSmall`, bids before `auctionStart` and at `auctionEnd` revert. A lot with `strikeQuote(baseOf(liquidity)) == minLotQuote - 1` (and an empty lot) is `Void` at `auctionStart`: `bid` reverts with `LotTooSmall`, `close` succeeds in the same block and LPs redeem their base; a lot exactly at `minLotQuote` is `Auction` | I15, I22 |
@@ -1429,51 +1637,57 @@ the callback or sells to `RangeCallMockVenue` at a fixed price, optionally refus
 | U4 | | Stale auction: swap into the range during the auction, push back out beyond 50 ticks; `bid` reverts with `AuctionVoid`; `close` succeeds before `auctionEnd`; LPs redeem their base plus fees | I14, I22 |
 | U5 | | Same with the range entered during `Open`: `deposit` and `withdraw` revert, `close` and `redeem` work | I14, I22 |
 | U6 | | White box: after U4's swaps the harness resets the mode to `PreSale`; `bid` still reverts, with `RangeTraded` | I14 |
-| U7 | | Every successful bid: `quote()` reports `claimNow == 0`, `baseNow == base0`, `untouched` | I14 |
+| U7 | | Every successful bid: `quote()` reports `claimNow == 0`, `baseNow == base0`, `untouched`. Runs at `floorBps = 0` only; with a floor `baseNow == base0 + escrow` | I14 |
 | U8 | | Unsold: no bid; `close` reverts before `auctionEnd` and works at it; a swap far above the cap never latches an unsold series | I14, I6 |
 | U9 | | Known limit 3, measured: the price sits 30 ticks short of the strike, a bid reverts with `TooCloseToStrike`; at the reserve time one contract, in one transaction, sells base to move the tick to 50 ticks outside, bids, and buys the base back. The test asserts the bid succeeded and the tick ends within 50 ticks of the strike, and prints the round-trip cost of the two swaps, the premium, and `notionalQuote` | I14, §1.4 item 3 |
-| U10 | | Known limit 7, measured: the tick is 60 ticks outside at the reserve time; one contract bids, swaps the pool to tick +400 (mirrored: −400) and exercises with the push-proof call in the same transaction. The test asserts all three succeed and prints the holder's net result and `lpVsPlain` (negative) | I14, §1.4 item 7 |
+| U10 | `RangeCallLifecycle.t.sol` | Known limit 7, measured: the tick is 60 ticks outside at the reserve time; one contract bids, swaps the pool to tick +400 (mirrored: −400) and exercises with the push-proof call in the same transaction. The test asserts all three succeed and prints the holder's net result and `lpVsPlain` (negative) | I14, §1.4 item 7 |
 | P1 | `RangeCallPremium.t.sol` | Three LPs with unequal shares, every order of `claimPremium` and `redeem` (all permutations): identical payouts, each paid once, dust under 3 wei per pot; `liquidity` unchanged after every `redeem` | I17, I3, I24, I25 |
-| P2 | | Donations: before the closure and again before the payouts, a stranger sends quote and base claims to the hook with `ERC6909.transfer`, mints claims to it inside its own unlock, and sends ERC-20 to it. Every payout (premium, exercise, claim, redeem) equals the payout of the same run without donations (snapshot and replay) and none reverts; afterwards `balanceOf(hook)` exceeds the sum of `unpaid` by exactly the donated amounts | I3 |
-| P3 | | Knock-out with no base fees (`lpBase == 0`): `redeem` makes no base transfer (no base `Transfer` event in the recorded logs) and pays the quote share | I17 |
+| P2 | `RangeCallReceipt.t.sol` | Donations (`test_I3_donationsChangeNoPayout`, `test_I3_donationsChangeNoKnockOutPayout`): before the closure and again before the payouts, a stranger sends quote and base claims to the hook with `ERC6909.transfer`, mints claims to it inside its own unlock, and sends ERC-20 to it. Every payout (premium, exercise, claim, redeem) equals the payout of the same run without donations (snapshot and replay) and none reverts; afterwards `balanceOf(hook)` exceeds the sum of `unpaid` by exactly the donated amounts | I3 |
+| P3 | | Knock-out with no base fees and no floor (`lpBase == 0`; `test_I17_knockOutWithoutBaseFees_redeemMakesNoBaseTransfer`): `redeem` makes no base transfer (no base `Transfer` event in the recorded logs) and pays the quote share | I17 |
 | E1 | `RangeCallExercise.t.sol` | Cash-only in the range: holder receives exactly `claim`; LPs get the rest; conservation | I8, I9, I10 |
 | E2 | | Partial purchase (a third of `x`) and full purchase (`type(uint128).max`): exact strike, exact balances | I9, I10 |
 | E3 | | Purchase below K1 (pool under the strike): delivers the base for `strikeQuote(n)`, claim zero | I10 |
-| E4 | | Guards: `ClaimBelowMin`, `StrikeAboveMax`, `NothingToExercise`, `NotHolder`; `baseToBuy = x + 1` buys exactly `x` | I10, I11 |
+| E4 | | Guards: `ClaimBelowMin`, `StrikeAboveMax`, `NothingToExercise`, `NotHolder`; `baseToBuy = x + 1` buys exactly `x`. The guard order is `ClaimBelowMin`, `StrikeAboveMax`, `BaseBelowMin`, `NothingToExercise` on the live and the floor path; `BaseBelowMin` (from `exerciseWithMinBase`) is tested in the floor, lens and capacity suites (for example `test_F_latchedGuards_offByOne`), not in this file | I10, I11 |
 | E5 | | `quote()` immediately before equals the amounts of the exercise | I10 |
 | E6 | | Zero-capital exercise: the mock buyer starts with no tokens, receives the base, sells it to the mock venue inside `onExercise`, pays the strike, ends with a profit; the hook holds no ERC-20 | I19, I3 |
 | E7 | | Same, selling into the pool itself inside the callback (the callback's swap reaches `afterSwap`), background option A. The test first asserts `owed > 0` and that the callback's sale proceeds exceed `owed`. Inside the callback the buyer reads `currencyDelta(hook, quote)` before and after its swap: both equal `-owed` (unchanged, not zero); after `exercise` returns it is zero | I19, I4 |
 | E8 | | The callback's swap crosses the cap tick of a second live series: that series is latched inside the exercise; the hook's quote delta is `-owed` before and after the nested swap | I6, I4 |
 | E9 | | A callback that does not pay: the call reverts, the right, the position and all balances are unchanged | I19 |
-| E10 | | Push neutrality (fuzz on the size of the push, any size from 1 wei, background option B): exercise now against push-then-exercise, for the full purchase and for cash-only against buying the same amount at K1; base within 2 wei, quote within `2u + 4` as I20 states | I20 |
-| E11 | | Pushing the pool under the strike before a cash-only exercise with `minClaim` makes it revert and leaves the right live; the same holder then exercises with the push-proof call `exercise(id, type(uint128).max, 0, notionalQuote, "")` paid from its own balance, buying all `base0` | I26, §1.4 item 1 |
+| E10 | `RangeCallPush.t.sol` (`testFuzz_I20_*`, `test_I20_*`; `floorBps = 0` only) | Push neutrality (fuzz on the size of the push, any size from 1 wei, background option B): exercise now against push-then-exercise, for the full purchase and for cash-only against buying the same amount at K1; base within 2 wei, quote within `2u + 4` as I20 states | I20 |
+| E11 | `RangeCallExercise.t.sol` | Pushing the pool under the strike before a cash-only exercise with `minClaim` makes it revert and leaves the right live; the same holder then exercises with the push-proof call `exercise(id, type(uint128).max, 0, notionalQuote, "")` paid from its own balance, buying all `base0`. Runs at `floorBps = 0`; with a floor the call needs `maxStrike >= strikeQuote(base0 + escrow)` | I26, §1.4 item 1 |
 | E12 | | With the price at tick +400 the holder reads `quote()`. Then a stranger swaps a small amount (two runs: base sold into the pool, base bought from it; size: the swap to tick 399 or 401 with a price limit, and separately the smallest amount the test shows changes `baseNow`). In the one-tick run, after the base sale, the call with `maxStrike = strikeForAll` reverts with `StrikeAboveMax` and the call with `minClaim = claimNow` reverts with `ClaimBelowMin` (asserted, so the test is not vacuous); in every run the push-proof call succeeds and buys exactly the new `x` | I26, §1.4 item 1 |
 | L1 | `RangeCallLatch.t.sol` | A stranger's exact-input swap past the cap tick: status `KnockedOut`, amounts of I7, position liquidity zero, claims equal `callerDelta` | I6, I7, I3 |
 | L2 | | The swap stops exactly on the cap tick price: latched. One unit short of it: not latched, phase still `Live` | I6 |
 | L3 | | Exact-output swap crossing the cap | I6, I22 |
 | L4 | | Fees pending in both currencies at the knock-out (swaps in both directions inside the range first): fees go to the LP pots, the holder gets the claim only | I7, I9 |
 | L5 | | Two live series, one swap crosses both cap ticks: both latched; gas printed | I6, I22 |
-| L6 | | Crossing and reversal: the price returns below the strike after the knock-out; `claimFunded` is unchanged and `claim` pays it | I13, I7 |
-| L7 | | The probe router reads a zero hook delta after the crossing swap; the swap's `BalanceDelta` equals the same swap with the latch disarmed (snapshot and replay) | I4, I5 |
-| L8 | | Gas: the cost of a crossing swap with and without the latch is printed; the same swap given gas between the two reverts as a whole, and the series is still `Live` at the old tick | I22 |
-| L9 | | A lapsed series is not latched; a later `close` returns the position to the LPs | I12 |
-| L10 | | A knocked-out right cannot be exercised; `claim` twice reverts; the right can be transferred before the claim and not after | I11, I21 |
+| L6 | `RangeCallExpiry.t.sol` (`test_I13_crossingAndReversal_claimUnchanged`) | Crossing and reversal: the price returns below the strike after the knock-out; `claimFunded` is unchanged and `claim` pays it | I13, I7 |
+| L7 | `RangeCallInvariants.t.sol` (`test_I4_probeRouter_hookDeltaZeroRightAfterALatchingSwap`) and `RangeCallLatch.t.sol` (`test_I5_crossingSwap_sameDeltaAsWithLatchDisarmed`) | The probe router reads a zero hook delta after the crossing swap; the swap's `BalanceDelta` equals the same swap with the latch disarmed (snapshot and replay) | I4, I5 |
+| L8 | `RangeCallLatch.t.sol` (`test_gas_crossingSwap_withLatch_vsNoHook`) and `RangeCallInvariants.t.sol` (`test_I22_tooLittleGasForTheLatch_revertsAsAWhole`) | Gas: the cost of a crossing swap with and without the latch is printed; the same swap given gas between the two reverts as a whole, and the series is still `Live` at the old tick | I22 |
+| L9 | `RangeCallLatch.t.sol` | A lapsed series is not latched; a later `close` returns the position to the LPs | I12 |
+| L10 | `RangeCallExpiry.t.sol` (`test_I11_exerciseAfterKnockOut_revertsAndTheClaimPaysOnce`) and `RangeCallRight.t.sol` (`test_knockedOutRight_transferBeforeClaim_notAfter`) | At `floorBps = 0` a knocked-out right cannot be exercised; `claim` twice reverts; the right can be transferred before the claim and not after. With a pending floor the right can be exercised for the floor before `expiry` (FL1, including `test_F_latchedExercise_floorZero_wrongPhase`) | I11, I21 |
 | X1 | `RangeCallExpiry.t.sol` | Boundary: exercise at `expiry - 1` works; at `expiry` and `expiry + 1` it reverts; `close` reverts at `expiry - 1` and works at `expiry` | I12 |
 | X2 | | In the money at expiry and not exercised: the holder gets nothing, the LPs get the whole position; `lpVsPlain == premium` | I12, I18 |
 | X3 | | `claim` works long after expiry and after every LP has redeemed | I13 |
-| R1 | `RangeCallReceipt.t.sol` | Shadow position with the same ticks and liquidity, for exercise (cash-only, partial, full), knock-out, lapse, unsold: the two amount identities of I18 and `lpVsPlain` | I18 |
-| R2 | | Curator record after one series of each outcome equals the sums of the receipts, including a negative `cumVsPlain` | I18 |
+| R1 | `RangeCallReceipt.t.sol` | Shadow position with the same ticks and liquidity, for exercise (cash-only, partial, full), knock-out, lapse, unsold: the two amount identities of I18 and `lpVsPlain`, read from the harness's copy of the former hook view; the lens receipt (through `seriesSlots`) is checked against that copy (`test_lensReceipt_equalsHarnessReceipt_beforeAndAfterExercise`) | I18 |
+| R2 | | The curator record, rebuilt from the logs by the fixture's `_tally` after one series of each outcome, equals the sums of the receipts, including a negative `cumVsPlain` (`test_I24_I25_I18_recordAndLedgers_overEveryOutcome`); the single count of a floor exercise after a knock-out is `RangeCallFloor.test_F_record_latchedFloorExercise_countsTheSeriesOnce` | I18 |
 | G1 | `RangeCallRight.t.sol` | Supply, transfer, operator and allowance rules; dead-right transfers revert; only the owner exercises | I21, I11 |
 | N1 | `RangeCallDecimals.t.sol` | Full life cycle (sale, full purchase, redemption) with a 6-decimal quote token; all formulas `assertEq` | I8–I10 |
 | W1 | `RangeCallWide.t.sol` | The wide series (K2/K1 = 1.0997): sale, knock-out, cap formula | I7, I16 |
 | C1 | `RangeCallLifecycle.t.sol` | One test through `IRangeCall` only: open, two deposits, bid, premium claim, swaps, exercise through the callback, redeem; a second series knocked out and claimed; a third lapsed | all |
-| V1 | `RangeCallInvariants.t.sol` | Stateful run with a handler (two LPs, a bidder, a holder, a swapper, a donor, the curator; actions: open, deposit, withdraw, warp, bid, swap up and down, exercise in the three modes, claim, close, redeem, claimPremium, donate claims or ERC-20 to the hook). The handler keeps a per-series ghost ledger of what enters and leaves the hook for each id (bid premium from the bidder's balance change; closure amounts from the `Exercised`, `KnockedOut` and `Closed` events and the series fields; payouts from the recipients' balance changes) and a ghost sum of donations. After every call: I3 (with the donations as the slack), I6, I16, I24 for every id, I25 for every id, and the ghost flag of rule 3 | I3, I4, I6, I16, I22, I24, I25 |
+| V1 | `RangeCallInvariants.t.sol` | Stateful run with a handler (two LPs, a bidder, a holder, a swapper, a donor, the curator; actions: open, deposit, withdraw, warp, bid, warpAndBid, swap up and down, exercise in the three modes, exerciseAfterKnockOut (the floor exercise), claim, close, redeem, redeemAfterExpiry (the floor release), claimPremium, donate claims or ERC-20 to the hook). It is instantiated as `RangeCallStatefulBase{0,1}Test` and, with a floor, as `RangeCallInvariantsFloor{2500,10000}Base{0,1}Test`. The handler checks the deposit and withdrawal amounts with the floor (F6), and after every call V1 also checks F1–F5 and F7. The handler keeps a per-series ghost ledger of what enters and leaves the hook for each id (bid premium from the bidder's balance change; closure amounts from the `Exercised`, `KnockedOut` and `Closed` events and the series fields; payouts from the recipients' balance changes) and a ghost sum of donations. After every call: I3 (with the donations as the slack), I6, I16, I24 for every id, I25 for every id, and the ghost flag of rule 3 | I3, I4, I6, I16, I22, I24, I25, F1–F7 |
 | V2 | | The deterministic handler walk of rule 3 | non-vacuity of V1 |
-| Z1 | `RangeCallScenario.t.sol` | The comparison table of §10.4 | I9, I18 |
+| V3 | `RangeCallInvariantsFloor.t.sol` | `test_V3_floorWalk_everySettlementPath`: a deterministic walk through every floor settlement path | F1–F7 |
+| FL1 | `RangeCallFloor.t.sol` (`floorBps = 2500`) | Rule-by-rule floor tests: escrow on deposit and withdraw (every order of three LPs, `maxBaseIn` one wei short), floor-inclusive auction price and cap, range-only minimum lot, live exercise of range plus floor, floor exercise after a latch inside a third party's swap (F4), partial floor exercise, `claim` forfeiting the floor, `FloorPending` then release at expiry with the claim still paid (F5), lapse, unsold and void returning the floor, a knock-out swap delta equal to a `floorBps = 0` twin, floor exercise at and after expiry and at `floorBps = 0` reverting `WrongPhase`, `NotHolder` after the floor exercise, guards off by one, reentrancy on the floor path, `InvalidFloor`, and the largest floor with a minimum lot and the widest range | F1–F7, I11, I12, I13, I19, I21, I22 |
+| FL2 | `RangeCallFloorSmoke.t.sol` | Smoke tests: deposit held as claims, live exercise of range plus floor, floor exercise (full and partial) after a latch, `claim` forfeiting the floor, `redeem` pending then released, lapse returning the floor | §0.2 rules 1, 5–9 |
+| FL3 | `RangeCallExerciseLens.t.sol` (`RangeCallExerciseLensFloor*`) | The lens on a hook with a floor: the receipt reports the escrow, the live quote covers range and floor, the quote of a floor exercise after a knock-out matches settlement, `BaseBelowMin` at the exact floor, the five-argument ABI on the floor path, stale protections, and rejection at expiry and after the claim | I18; §0.2 rules 4, 6 |
+| FL4 | `RangeCallCapacityFloor.t.sol` | The capacity planner script (`script/RangeCallCapacity.s.sol`) on a hook with a floor: every base figure counts the escrowed floor, checked against real exercises | — |
+| Z1 | `RangeCallScenario.t.sol` (`floorBps = 0`) | The comparison table of §10.4 | I9, I18 |
 
 ### 10.4 The scenario test
 
-`RangeCallScenario.t.sol` runs each path below on a fresh fixture (background option A, a single LP),
+`RangeCallScenario.t.sol` runs each path below on a fresh fixture with `floorBps = 0` (background option
+A, a single LP),
 with a **shadow position** of the same ticks and liquidity owned by a separate address, and prints one table
 row per path with `console2.log`. Amounts are printed in quote units with six decimals; base amounts are
 valued with `valueQuote` at the final pool price of the path.
@@ -1501,7 +1715,7 @@ Columns printed for every row:
 | `plain, same close` | What the shadow position returns when removed at the same pool state as the series' closure, base valued at the final price. |
 | `plain, to expiry` | What the shadow position returns if it is left in the pool until expiry. |
 | `LP minus plain` | `LP with right` − `plain, same close`. |
-| `receipt` | `lpVsPlain(id)` from the hook. |
+| `receipt` | `lpVsPlain(id)` from the test harness's copy of the former hook view; the deployable source is the lens, `receipt(hook, id).lpVsPlain`, which uses the same formula (§6.7). |
 | `holder net` | Quote received + bought base valued at the closing price − strike paid − premium. |
 | `fees` | Swap fees inside the LP pots, base valued at the final price. |
 
