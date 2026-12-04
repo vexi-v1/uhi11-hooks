@@ -30,7 +30,7 @@ WORD_MASK = 2**256 - 1
 HOOK_CONSTRUCTOR = "address,address,address,uint24,int24,uint160,bool,address,uint256,uint16"
 LENS_RECEIPT = "receipt(address,uint256)"
 SERIES_SLOTS = "seriesSlots(uint256)"
-RECEIPT_WORDS = 21
+RECEIPT_WORDS = 22
 
 
 def cast(*args):
@@ -62,7 +62,7 @@ def _int24_word(value):
 
 
 def receipt_from_slots(slots, base_is_currency0=None):
-    """Decode the hook's seriesSlots(id) into the 21 ABI words of RangeCallExerciseLens.receipt(hook, id).
+    """Decode the hook's seriesSlots(id) into the 22 ABI words of RangeCallExerciseLens.receipt(hook, id).
 
     Mirrors RangeCallReceipts.read. base_is_currency0 is a bool or a zero-argument callable; it is only
     needed, and a callable is only invoked, when the series bought base (lpVsPlain prices that base).
@@ -100,6 +100,7 @@ def receipt_from_slots(slots, base_is_currency0=None):
         _bits(slots[12], 160, 40),  # closedAt
         (premium - claim_funded - (value - strike)) & WORD_MASK,  # lpVsPlain
         _bits(slots[13], 0, 128),  # escrow
+        _bits(slots[13], 128, 128),  # floorLiquidity
     ]
 
 
@@ -111,7 +112,7 @@ def read_receipt(read, hook, series):
 def slots_from_receipt(receipt, unpaid_base=0, unpaid_quote=0):
     """Pack receipt words back into raw series slots, for offline mocks. Fields a receipt omits are zero."""
     if len(receipt) != RECEIPT_WORDS:
-        raise ValueError("Expected a 21-word receipt")
+        raise ValueError("Expected a 22-word receipt")
     tick = [w & ((1 << 24) - 1) for w in receipt[2:4]]
     return [
         receipt[1] | tick[0] << 160 | tick[1] << 184,
@@ -124,7 +125,7 @@ def slots_from_receipt(receipt, unpaid_base=0, unpaid_quote=0):
         receipt[15] | receipt[16] << 128,
         unpaid_quote,
         receipt[17] | receipt[18] << 160,
-        receipt[20],
+        receipt[20] | receipt[21] << 128,
     ]
 
 

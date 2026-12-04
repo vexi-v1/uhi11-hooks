@@ -68,7 +68,7 @@ contract RangeCallCapacity is Script {
             );
         }
         console2.log(
-            "Assumes fixed liquidity and a live right at exercise. Base counts the range plus the escrowed floor; an earlier cap touch ends delivery of the range, while the floor stays deliverable until expiry."
+            "Assumes fixed liquidity and a live right at exercise. Base counts the range plus the floor; before the sale every token is in the range and the figures are the split the sale would make. After it an earlier cap touch ends delivery of the range, while the floor stays deliverable until expiry."
         );
     }
 
@@ -89,8 +89,18 @@ contract RangeCallCapacity is Script {
             r.liquidity, TickMath.getSqrtPriceAtTick(r.tickLower), TickMath.getSqrtPriceAtTick(r.tickUpper), c.baseIs0
         );
         (c.auctionPrice,, c.currentBase,,) = hook.quote(id);
-        // `quote` counts the escrowed floor, which swaps never reach; add it to the range-only figures too.
+        // The floor is out of the range, where swaps never reach it, only from the sale on. On a live series
+        // it is the escrow and the range holds the shares less the liquidity the sale moved out. Before the
+        // sale everything is still in the range, and the figures are the split a sale would make: the same
+        // liquidity moves out and its base becomes the floor. `quote` counts the floor in both cases.
+        uint128 floorLiquidity = r.floorLiquidity;
         uint256 floor = r.escrow;
+        if (c.phase != IRangeCall.Phase.Live) {
+            uint256 floorBps = hook.floorBps();
+            floorLiquidity = uint128(uint256(r.liquidity) * floorBps / (10_000 + floorBps));
+            floor = RangeCallMath.baseOf(floorLiquidity, curve.lower, curve.upper, curve.baseIs0);
+        }
+        curve.liquidity = r.liquidity - floorLiquidity;
         c.maxLot = RangeCallMath.baseOf(curve.liquidity, curve.lower, curve.upper, curve.baseIs0) + floor;
         uint160 spot = TickMath.getSqrtPriceAtTick(stressTick);
         uint160 clamped = spot < curve.lower ? curve.lower : spot > curve.upper ? curve.upper : spot;

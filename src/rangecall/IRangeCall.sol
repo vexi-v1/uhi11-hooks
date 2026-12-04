@@ -62,6 +62,7 @@ interface IRangeCall {
         uint40 closedAt;
         int256 lpVsPlain;
         uint256 escrow;
+        uint128 floorLiquidity;
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -305,7 +306,8 @@ interface IRangeCall {
         uint128 maxBase
     ) external returns (uint256 id);
 
-    /// @notice Adds `liquidity` to the series' position; the caller pays the base and receives shares.
+    /// @notice Adds `liquidity` to the series' position; the caller pays the base and receives shares. All
+    ///         of it goes into the range: nothing is held back for the floor before the right is sold.
     /// @param id Series id.
     /// @param liquidity Liquidity units to add.
     /// @param maxBaseIn Most base the caller pays.
@@ -318,7 +320,9 @@ interface IRangeCall {
     /// @return baseOut Base paid to the caller.
     function withdraw(uint256 id, uint128 liquidity) external returns (uint256 baseOut);
 
-    /// @notice Buys the right of a series in its auction.
+    /// @notice Buys the right of a series in its auction. The same call moves the floor's share of the
+    ///         liquidity out of the range and holds its base for the holder; if the removal does not return
+    ///         exactly that base, the whole call reverts and no premium is taken.
     /// @param id Series id.
     /// @param maxPrice Most quote the caller pays.
     /// @param to Receiver of the right.
@@ -434,7 +438,8 @@ interface IRangeCall {
     /// @param id Series id.
     /// @return price Auction price now, 0 outside the auction window.
     /// @return claimNow Cash claim an exercise would pay now.
-    /// @return baseNow Base left in the range.
+    /// @return baseNow Base an exercise could buy: the base left in the range plus the floor. Before the
+    ///         sale, the base in the range, part of which the sale turns into the floor.
     /// @return strikeForAll Strike payment for `baseNow`.
     /// @return untouched Whether the series is not stale.
     function quote(uint256 id)

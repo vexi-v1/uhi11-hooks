@@ -8,11 +8,16 @@ import {RangeCallMath} from "../../src/rangecall/RangeCallMath.sol";
 import {TickMath} from "v4-core/src/libraries/TickMath.sol";
 import {StateLibrary} from "v4-core/src/libraries/StateLibrary.sol";
 
-/// The capacity planner on a hook with `floorBps = 2500`: every base figure counts the escrowed floor, a
-/// target above the floor has its boundary where the range's remainder covers the rest (checked against a
-/// real exercise one price step either side), and a target the floor alone covers stays deliverable past
-/// the cap, after the knock-out.
+/// The capacity planner on a hook with `floorBps = 2500`: every base figure counts the floor, before the
+/// sale as the split the sale would make and after it as the escrow, with the same figures either side of
+/// the sale. A target above the floor has its boundary where the range's remainder covers the rest (checked
+/// against a real exercise one price step either side), and a target the floor alone covers stays
+/// deliverable past the cap, after the knock-out.
 abstract contract RangeCallCapacityFloorTest is RangeCallFixture {
+    /// @dev LP shares deposited: the sale leaves 50,000e18 of liquidity in the range and moves 12,500e18 out.
+    uint128 private constant TOTAL = 62_500e18;
+    uint128 private constant FLOOR_LIQUIDITY = 12_500e18;
+
     RangeCallCapacity private capacity;
     uint256 private id;
     uint40 private start;
@@ -28,7 +33,7 @@ abstract contract RangeCallCapacityFloorTest is RangeCallFixture {
         (start,,) = _schedule();
         id = _open(STRIKE, CAP);
         _addBackground(key, 500_000e18);
-        _deposit(lpA, id, 50_000e18);
+        _deposit(lpA, id, TOTAL);
     }
 
     function _inspect(uint128 target, int24 docTick) private view returns (RangeCallCapacity.Capacity memory) {
@@ -39,11 +44,21 @@ abstract contract RangeCallCapacityFloorTest is RangeCallFixture {
         return hook.harnessSeries(id).escrow;
     }
 
-    function _rangeLot() private view returns (uint256) {
+    function _baseOfLiquidity(uint128 liquidity) private view returns (uint256) {
         IRangeCall.Receipt memory r = hook.receipt(id);
         return RangeCallMath.baseOf(
-            r.liquidity, TickMath.getSqrtPriceAtTick(r.tickLower), TickMath.getSqrtPriceAtTick(r.tickUpper), b0
+            liquidity, TickMath.getSqrtPriceAtTick(r.tickLower), TickMath.getSqrtPriceAtTick(r.tickUpper), b0
         );
+    }
+
+    /// @dev The base the sale leaves in the range.
+    function _rangeLot() private view returns (uint256) {
+        return _baseOfLiquidity(TOTAL - FLOOR_LIQUIDITY);
+    }
+
+    /// @dev The base the sale moves out of the range.
+    function _floor() private view returns (uint256) {
+        return _baseOfLiquidity(FLOOR_LIQUIDITY);
     }
 
     function _tryDelivery(uint160 atPrice, uint128 target, bool shouldPass) private {
@@ -62,16 +77,32 @@ abstract contract RangeCallCapacityFloorTest is RangeCallFixture {
         assertTrue(vm.revertToState(snap));
     }
 
-    function test_capacityFloor_everyBaseFigureCountsTheFloor() public view {
-        uint256 e = _escrow();
+    function test_capacityFloor_everyBaseFigureCountsTheFloor() public {
+        // Before the sale nothing is escrowed, and the planner reports the split the sale would make.
+        assertEq(_escrow(), 0, "no escrow before the sale");
+        uint256 e = _floor();
         assertGt(e, 0, "a floor");
         RangeCallCapacity.Capacity memory p = _inspect(1, STRIKE - 2000);
         assertEq(p.maxLot, _rangeLot() + e, "maxLot: range + floor");
         assertEq(p.currentBase, p.maxLot, "quote == maxLot while open");
         assertEq(p.stressedBase, p.maxLot, "below the strike: everything");
         assertEq(_inspect(1, CAP).stressedBase, e, "at the cap: the floor only");
-        p = _inspect(uint128(p.maxLot + 1), STRIKE);
-        assertEq(p.lastDeliverableSqrtPriceX96, 0, "unattainable");
+        uint160 boundaryOpen = _inspect(uint128(e + 100e18), 480).lastDeliverableSqrtPriceX96;
+        RangeCallCapacity.Capacity memory over = _inspect(uint128(p.maxLot + 1), STRIKE);
+        assertEq(over.lastDeliverableSqrtPriceX96, 0, "unattainable");
+
+        // The sale makes that split real: the same figures, now with the floor in escrow.
+        vm.warp(start);
+        _bid(holder, id, holder);
+        assertEq(_escrow(), e, "the sale escrowed the floor the planner reported");
+        RangeCallCapacity.Capacity memory q = _inspect(1, STRIKE - 2000);
+        assertEq(q.maxLot, p.maxLot, "maxLot unchanged by the sale");
+        assertEq(q.currentBase, p.currentBase, "current base unchanged by the sale");
+        assertEq(q.stressedBase, p.stressedBase, "stressed base unchanged by the sale");
+        assertEq(_inspect(1, CAP).stressedBase, e, "at the cap: the floor only");
+        assertEq(
+            _inspect(uint128(e + 100e18), 480).lastDeliverableSqrtPriceX96, boundaryOpen, "boundary unchanged by the sale"
+        );
     }
 
     function test_capacityFloor_boundaryAboveTheFloor_againstV4Removal() public {

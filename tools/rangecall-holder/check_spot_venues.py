@@ -78,7 +78,7 @@ class VenueChecks(unittest.TestCase):
                 self.assertEqual((obj["to"], *args[:2]), (venues.FACTORY, quote, base))
                 fee = args[2]
                 return packed(fee if fee in tiers else 0)
-            receipt = [0] * 21
+            receipt = [0] * 22
             receipt[0], receipt[9] = 4, 7
             return packed(
                 *{
@@ -378,7 +378,7 @@ class VenueChecks(unittest.TestCase):
                 cashPlusSpot=route,
             )
 
-            receipt = [0] * 21
+            receipt = [0] * 22
             receipt[0], receipt[4], receipt[9] = 4, 400, 7
 
             def rpc(method, obj, pin):

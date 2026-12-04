@@ -5,9 +5,11 @@ pool for the buyer, so even after public swaps sweep the range and knock it out,
 take that share physically at the strike until expiry. The swept part settles in cash. No oracle.**
 
 How it works, in one pass. A curator opens a series: a v4 sell range above the price, an auction
-window, a reserve and an expiry. LPs deposit base into the range. Each deposit also pulls `floorBps`
-of its range base into an escrow, which the hook holds as PoolManager claims outside the pool. A Dutch
-auction sells one transferable right to the whole lot. The range then keeps trading. At any time
+window, a reserve and an expiry. LPs deposit base into the range, and all of it rests there until the
+sale. A Dutch auction sells one transferable right to the whole lot. In the transaction that pays the
+premium, the hook moves the floor share (`floorBps`) out of the range into an escrow, which it holds as
+PoolManager claims outside the pool; an unsold series never sets a floor aside. The rest of the range
+then keeps trading. At any time
 before expiry the holder may:
 
 - **exercise live**: buy the range's remaining base plus the escrow at `K1`, and receive the cash claim
@@ -19,8 +21,9 @@ before expiry the holder may:
 At expiry an unexercised live right lapses, and anything left goes to the LPs. After a knock-out,
 expiry ends only the right to buy the escrow: the escrow then goes to the LPs (`redeem` releases it),
 while `claim()` has no deadline and the funded cash stays the holder's. In the test fixture a
-1,000-base lot at `floorBps = 2500` escrows 250 base, 20% of the 1,250 deposited. Normative rules:
-[SPEC §0](rangecall/SPEC.md#0-revision-3-the-escrowed-floor).
+1,250-base deposit at `floorBps = 2500` leaves a 1,000-base range and escrows 250 base at the sale, 20%
+of the deposit. Normative rules:
+[SPEC §0](rangecall/SPEC.md#0-revisions-3-and-4-the-escrowed-floor).
 
 The firm part is only the escrow, and only until expiry. The range part is a best-effort amount that
 swaps can reduce to zero.
@@ -102,13 +105,16 @@ archive), not from contract source.
 
 ## 3. The floor, in rules
 
-The full rules are in [SPEC §0](rangecall/SPEC.md#0-revision-3-the-escrowed-floor). In short:
+The full rules are in [SPEC §0](rangecall/SPEC.md#0-revisions-3-and-4-the-escrowed-floor). In short:
 
-- `floorBps` is a constructor immutable of at most 10,000. Each deposit pulls
-  `ceil(baseIn × floorBps / 10,000)` more base and holds it as claims (`escrow`). A withdrawal returns
-  its pro-rata share of the escrow, and the last LP takes the remainder.
+- `floorBps` is a constructor immutable of at most 10,000. Deposits and withdrawals move the range
+  amount only; nothing is escrowed before the sale. In one unlock the winning `bid` removes
+  `floor(liquidity × floorBps / (10,000 + floorBps))` of the position's liquidity, holds the base it
+  returns as claims (`escrow`), and then pulls the premium. The removal must return exactly that base, with no
+  quote and no fees, or the bid reverts with `UnexpectedDelta` and no premium is taken. LP shares do
+  not change: the floor is cut from every LP pro rata.
 - The auction prices the floor in: the reserve uses `notional + strikeQuote(escrow)`, and the start
-  price is capped at `capQuote(base0 + escrow)`. The minimum lot and the sale amounts stay range-only.
+  price is capped at `capQuote(base0 + escrow)`. The minimum lot and the sale amounts are those of the range the sale leaves.
 - A **live exercise** computes the claim from the range only, then adds the escrow to the deliverable
   base.
 - A **latched exercise** needs status `KnockedOut`, escrow ≠ 0, an unpaid claim and `now < expiry`.
@@ -125,18 +131,19 @@ The full rules are in [SPEC §0](rangecall/SPEC.md#0-revision-3-the-escrowed-flo
 
 | Item | Result |
 | --- | --- |
-| RangeCall suite | 446 tests in 60 suites, all passing (`FOUNDRY_PROFILE=rangecall forge test`). Against the 338 tests in 48 suites before the floor ([RESULT](rangecall/RESULT.md)), the new tests are 56 floor tests, 14 floor smoke tests, 18 lens floor tests, 12 floor invariant tests, 6 capacity floor tests and 2 lens-receipt equivalence tests, half of each in each token order. |
-| Whole repository | 695 tests in 97 suites (`forge test --offline --fuzz-seed 1203`, the CI seed). |
-| Floor invariants | F1–F7 (custody, conservation, delivery bound, the headline F4, `FloorPending`, exact deposit and withdraw amounts, no escrow once every LP leaves). They are checked after every call of a stateful fuzz (64 runs × 150 calls) at `floorBps` 2500 and 10,000 in both token orders (`RangeCallInvariantsFloor*`). The existing `floorBps = 0` run is unchanged. The handler records any call that had to succeed and failed, including every public swap, and the invariants require none. |
+| RangeCall suite | 462 tests in 60 suites, all passing (`FOUNDRY_PROFILE=rangecall forge test`). Against the 338 tests in 48 suites before the floor ([RESULT](rangecall/RESULT.md)), the new tests are 72 floor tests, 14 floor smoke tests, 18 lens floor tests, 12 floor invariant tests, 6 capacity floor tests and 2 lens-receipt equivalence tests, half of each in each token order. |
+| Whole repository | 711 tests in 97 suites (`forge test --offline --fuzz-seed 1203`, the CI seed). |
+| Floor invariants | F1–F8 (custody, conservation, delivery bound, the headline F4, `FloorPending`, exact deposit and withdraw amounts, no escrow once every LP leaves, and the floor set aside only at the sale and exactly once). They are checked after every call of a stateful fuzz (64 runs × 150 calls) at `floorBps` 2500 and 10,000 in both token orders (`RangeCallInvariantsFloor*`). The existing `floorBps = 0` run is unchanged. The handler records any call that had to succeed and failed, including every public swap, and the invariants require none. |
 | Fixes outside the hook | The curator record rebuilt from events counts a floor exercise after a knock-out once (`test_F_record_latchedFloorExercise_countsTheSeriesOnce`). The capacity script reports floor and range-only amounts separately (`RangeCallCapacityFloor`, 6 tests). The Python demo, the holder tools and the Ethereum fork scripts use the ten-argument constructor with `floorBps = 0` and read receipts from the lens or from `seriesSlots`. Re-run before this commit, they produced the same token amounts as the committed receipts, with lower gas; the committed receipts keep the pre-floor gas. Some older research scripts still use the nine-argument constructor and run only from commit `c5a04ce`. |
 | Swap neutrality | A knock-out swap returns the same `BalanceDelta`, and ends at the same price, as a twin hook with `floorBps = 0` (`test_F_knockOutSwap_sameDeltaAsAFloorZeroTwin`). The floor is never touched on the swap path. |
-| Size | `RangeCallHook` runtime 23,576 B, 1,000 B under EIP-170 (solc 0.8.26, optimizer runs 800, no via-IR). Creation code 25,371 B. `RangeCallExerciseLens` 5,179 B. |
+| Size | `RangeCallHook` runtime 23,493 B, 1,083 B under EIP-170 (solc 0.8.26, optimizer runs 800, no via-IR). Creation code 25,288 B. `RangeCallExerciseLens` 5,226 B. |
 
-The I-table changes are restated in [SPEC §0.4](rangecall/SPEC.md#04-invariants-restated-and-added), covering I3, I9, I10, I11, I12, I18, I22, I25 and I26, together with F1–F7.
+The I-table changes are restated in [SPEC §0.4](rangecall/SPEC.md#04-invariants-restated-and-added), covering I3, I9, I10, I11, I12, I18, I22, I25 and I26, together with F1–F8.
 
 ### Floor after a knock-out, on a Robinhood Chain fork
 
-This runs the current hook (23,576 B) on a local Anvil fork of chain 4663 at block 120,990,887, the
+This ran the revision 3 hook (23,576 B, floor taken at each deposit; see
+[SPEC §0.7](rangecall/SPEC.md#07-revision-4-the-floor-leaves-the-range-at-the-sale)) on a local Anvil fork of chain 4663 at block 120,990,887, the
 last block before 2026-11-23 UTC, against the official v4 PoolManager and the real NVDA, SPCX and USDG
 token contracts. NVDA is currency1 and SPCX is currency0. Per token, hook A (`floorBps = 2500`), twin
 B (`floorBps = 0`) and a hookless pool hold the same range, 200 to 690 ticks above the opening tick
@@ -313,9 +320,9 @@ underwriter's escrowed quote. Swaps match a pool without the hook.
 
 ```sh
 git submodule update --init --recursive
-FOUNDRY_PROFILE=rangecall forge test                                  # 446
+FOUNDRY_PROFILE=rangecall forge test                                  # 462
 FOUNDRY_PROFILE=rangecall forge test --match-contract 'RangeCallFloor|RangeCallInvariantsFloor|RangeCallExerciseLensFloor' -vv
-forge test --offline --fuzz-seed 1203                                 # 695
+forge test --offline --fuzz-seed 1203                                 # 711
 python3 research/rangecall-fork/offline/replay.py inventory --evidence reviewer-inventory.json
 export CHAINSTACK_RPC_4663=<archive endpoint for chain 4663>          # never written to a file
 python3 research/stock-floor/run.py --out research/stock-floor/evidence/run3

@@ -8,10 +8,17 @@ import {IRangeCall} from "../../src/rangecall/IRangeCall.sol";
 /// @title RangeCallSoldFixture
 /// @notice The default series sold to `holder`: background option A, two LPs (3/4 and 1/4 of the
 ///         liquidity), the bid at half time, then one day later. Shared by the stage 3 suites.
+///         On a hook with a floor the LPs deposit `tot`, the sale moves `flLiq` of it out of the range as
+///         the floor, and `liq = tot - flLiq` is what stays in the pool; without a floor `tot == liq`.
 abstract contract RangeCallSoldFixture is RangeCallFixture {
     uint256 internal id;
     int24 internal lo;
     int24 internal hi;
+    /// @dev All LP shares: the denominator of every pro-rata payout.
+    uint128 internal tot;
+    /// @dev Liquidity the sale moved out of the range as the floor; 0 without a floor.
+    uint128 internal flLiq;
+    /// @dev Liquidity of the position in the pool after the sale.
     uint128 internal liq;
     uint128 internal liqA;
     uint128 internal liqB;
@@ -29,9 +36,13 @@ abstract contract RangeCallSoldFixture is RangeCallFixture {
     function setUp() public virtual override {
         super.setUp();
         (lo, hi) = _range(STRIKE, CAP);
-        liq = _liquidityFor(lo, hi, 1000e18);
-        liqA = liq * 3 / 4;
-        liqB = liq - liqA;
+        // The deposit is sized so that 1,000 base stay in the range after the sale, with or without a floor.
+        uint256 f = floorBps();
+        tot = uint128(uint256(_liquidityFor(lo, hi, 1000e18)) * (10_000 + f) / 10_000);
+        flLiq = uint128(uint256(tot) * f / (10_000 + f));
+        liq = tot - flLiq;
+        liqA = tot * 3 / 4;
+        liqB = tot - liqA;
         _background();
         (start, end, expiry) = _schedule();
         id = _open(STRIKE, CAP);

@@ -17,7 +17,10 @@ import {RangeCallHook} from "../../src/rangecall/RangeCallHook.sol";
 ///            series and on a knocked-out one with its floor pending (exactly the floor at
 ///            `strikeQuote(escrowAtSale)` plus the funded claim); never after expiry or without a floor;
 ///         F5 `redeem` reverts `FloorPending` while the floor is pending before expiry;
-///         F7 no escrow once every LP left.
+///         F7 no escrow once every LP left;
+///         F8 no escrow and no floor liquidity before the sale or on an unsold series; the sale moves exactly
+///            `floor(liquidity * floorBps / (10,000 + floorBps))` out of the range, and the pool position
+///            holds the LP shares less that liquidity until the series closes.
 abstract contract RangeCallInvariantsFloorTest is RangeCallStatefulTest {
     /// Non-vacuity of the fuzzed run, per run: the floor paths that succeeded (shown with -vv).
     function afterInvariant() external view {

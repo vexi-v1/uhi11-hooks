@@ -93,7 +93,7 @@ class BudgetBuilder(unittest.TestCase):
                 "nonce()": [7],
                 builder.HASH_TX: [123],
             },
-            HOOK: {SERIES_SLOTS: slots_from_receipt([0] * 4 + [200] + [0] * 16), EXERCISE: [quantity, strike, cash]},
+            HOOK: {SERIES_SLOTS: slots_from_receipt([0] * 4 + [200] + [0] * 17), EXERCISE: [quantity, strike, cash]},
         }
         if not direct:
             read.update(
