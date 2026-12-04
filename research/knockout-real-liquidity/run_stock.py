@@ -23,6 +23,10 @@ PM = PREREG["pools"]["poolManager"]
 USDG = PREREG["pools"]["quote"].split()[1]
 CREATE2 = "0x4e59b44847b379578588920ca78fbf26c0b4956c"
 URL_VAR = os.environ.get("SD_RPC_VAR", "CHAINSTACK_RPC_4663")
+# Lot size in whole tokens (PREREG addendum2). The default, 100, is the committed lot.
+LOT_TOKENS = Fraction(os.environ.get("KR_LOT_TOKENS", "100"))
+def LOT_UNITS(dec):
+    return int(LOT_TOKENS * 10**dec)
 MAXU = (1 << 256) - 1
 MAX128 = (1 << 128) - 1
 BATCH = 250
@@ -326,7 +330,8 @@ def run_day(token, day, port, outdir, build):
         tmax = max(ticks) + 2000
         blo = (tmin // spacing) * spacing
         bhi = -((-tmax) // spacing) * spacing
-        L = int(ch.call(trader, cd("liquidityFor(int24,int24,uint256,bool)", lo, hi, 100 * 10**decS, stock0)), 16)
+        L = int(ch.call(trader, cd("liquidityFor(int24,int24,uint256,bool)", lo, hi, LOT_UNITS(decS), stock0)), 16)
+        rec["lotTokens"] = str(LOT_TOKENS)
         rec["background"] = {"liquidity": str(L_bg), "tickLower": blo, "tickUpper": bhi}
         rec["lotLiquidity"] = str(L)
         hs = []
@@ -597,7 +602,7 @@ def run_day(token, day, port, outdir, build):
         P = price_q_per_s(sp_dec, stock0)
         P_open = price_q_per_s(sp_open, stock0)
         unit = Fraction(10**decQ)
-        lot_open = Fraction(100 * 10**decS) * P_open / unit
+        lot_open = Fraction(LOT_UNITS(decS)) * P_open / unit
 
         def delta(n, a, z):
             return z[n]["stock"] - a[n]["stock"], z[n]["usdg"] - a[n]["usdg"]

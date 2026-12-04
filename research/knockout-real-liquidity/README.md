@@ -20,7 +20,8 @@ was replayed in log order. Where this replay tracks the real price, the committe
   local pools carry the 100-token lot on top of the real liquidity, which on these thin pools is 3% to 77% of the
   real in-range liquidity, so the same real order flow moves the local price less through the range. Reported as
   is; nothing was tuned. On those days this method does not reproduce the event being studied, so it says nothing
-  new about the writer after a knock-out there.
+  new about the writer after a knock-out there. A follow-up with 10-token and 1-token lots (addendum2, below)
+  turns all 4 back into knock-outs.
 
 Without the Mint/Burn replay (method `real`, the method as first pre-registered) the stock pools drift up to 1,578
 ticks, because real LPs change the liquidity profile all day (the logged post-swap liquidity equals the opening
@@ -37,6 +38,9 @@ bp, across a change of outcome class).
 - **Addendum** written 2026-12-04T08:19:08Z, after the first `committed`/`real` runs had been tabulated and before
   any `realLp` fork: the `realLp` method (the same plus every Mint/Burn), added because `real` drifted far on the
   stock pools. Its results are reported next to the other two; `real` is not dropped.
+- **Addendum2** written 2026-12-04T09:01:59Z, after all of the above and the verifier's pass, and before any fork
+  with a lot other than 100 tokens: `realLp` with 10-token and 1-token lots on the 4 changed SPCX days and two
+  controls, with the prediction that the days return to knock-out and the drift shrinks if the lot is the cause.
 
 ## Method
 
@@ -146,12 +150,70 @@ for-like figure. Either way the second driver's correction stands: SPCX's no-flo
 average over 132 days (-2.15 to -2.18 USDG a day with the like-for-like substitution), and the floor writer minus the
 no-floor writer (-8.30 USDG a day on SPCX) does not move, since the fees are the same for both writers.
 
+## Lot-size test on the 4 changed days (`PREREG.json` addendum2)
+
+Written 2026-12-04T09:01:59Z, after the three-method evidence and the verifier's pass, and before any fork with a
+lot other than 100 tokens. The method is `realLp`, unchanged; only the lot of the two writers and of the plain LP
+changes: 100 tokens (the committed files above), 10 and 1 (`KR_LOT_TOKENS`). Days: the 4 changed SPCX days and two
+controls that knock out at 100 tokens. All 12 new forks are reported (`evidence/lot10/`, `evidence/lot1/`,
+`evidence/lot-tables.md`, `evidence/lot-summary.json`). Drift is local minus real tick for the plain-LP pool; bp are
+of the lot's opening value.
+
+| day | lot (tokens) | outcome | drift at decision (ticks) | max drift | writer A vs plain (bp) | writer B vs plain (bp) | holder A - B (bp) |
+|---|---|---|---|---|---|---|---|
+| SPCX-2026-08-12 | 100 | liveExercise | -354 | 613 | -478.38 | -276.84 | +201.54 |
+| SPCX-2026-08-12 | 10 | knockOut | -138 | 326 | -434.68 | -233.14 | +201.54 |
+| SPCX-2026-08-12 | 1 | knockOut | -6 | 20 | -468.65 | -267.10 | +201.54 |
+| SPCX-2026-09-03 | 100 | liveExercise | -56 | 132 | -342.59 | -232.55 | +110.04 |
+| SPCX-2026-09-03 | 10 | knockOut | -50 | 119 | -413.36 | -303.32 | +110.04 |
+| SPCX-2026-09-03 | 1 | knockOut | -43 | 112 | -492.58 | -382.54 | +110.04 |
+| SPCX-2026-10-02 | 100 | liveExercise | -35 | 41 | -349.33 | -232.51 | +116.82 |
+| SPCX-2026-10-02 | 10 | knockOut | -13 | 14 | -351.70 | -234.88 | +116.82 |
+| SPCX-2026-10-02 | 1 | knockOut | -2 | 3 | -351.94 | -235.12 | +116.82 |
+| SPCX-2026-10-05 | 100 | liveExercise | -134 | 141 | -389.69 | -241.55 | +148.14 |
+| SPCX-2026-10-05 | 10 | knockOut | -17 | 19 | -380.82 | -232.68 | +148.14 |
+| SPCX-2026-10-05 | 1 | knockOut | -7 | 7 | -380.18 | -232.04 | +148.14 |
+| SPCX-2026-11-23 | 100 | knockOut | +9 | 15 | -21.99 | -27.34 | -5.36 |
+| SPCX-2026-11-23 | 10 | knockOut | +1 | 2 | -22.09 | -27.45 | -5.36 |
+| SPCX-2026-11-23 | 1 | knockOut | +0 | 1 | -22.28 | -27.64 | -5.36 |
+| NVDA-2026-11-23 | 100 | knockOut | +4 | 71 | -726.22 | -233.03 | +493.20 |
+| NVDA-2026-11-23 | 10 | knockOut | +0 | 8 | -724.88 | -231.68 | +493.20 |
+| NVDA-2026-11-23 | 1 | knockOut | +0 | 1 | -727.12 | -233.92 | +493.20 |
+
+- **All 4 changed days are knock-outs again at 10 tokens and at 1 token**; both controls stay knock-outs at every
+  size. The lot is what turned these days into live exercises under `realLp`.
+- **The drift shrinks with the lot on 3 of the 4 days** (decision mark: 08-12 -354 -> -138 -> -6 ticks, 10-02 -35 ->
+  -13 -> -2, 10-05 -134 -> -17 -> -7). **On SPCX 09-03 it does not** (-56 -> -50 -> -43, maximum 132 -> 119 -> 112):
+  that day knocks out again with a smaller lot, but its replay stays about 40 ticks below the real price whatever
+  the lot, so the lot is not the main source of its drift. The second half of the prediction fails on that day.
+- **With the 1-token lot the committed fee model is reproduced on 3 of the 4 days.** Writer A against the plain LP
+  is -351.94 bp on 10-02 (committed -351.85), -380.18 bp on 10-05 (-380.13) and -468.65 bp on 08-12 (-465.55); the
+  no-floor writer moves by the same amounts. On 09-03 it is -492.58 bp against -399.58 committed, on a replay that
+  is 43 ticks off at the decision mark, so that figure is not a like-for-like check. Counting the 5 days that
+  already matched, the uniform-liquidity fee model holds on the real tick map on 8 of 9 stock token-days once the
+  lot is small against the pool; SPCX 09-03 stays open.
+- At 10 tokens 08-12 is a knock-out but still 138 ticks off at the decision mark, and writer A is 30.87 bp above
+  the committed value there; the 1-token row is the like-for-like one.
+- The controls move by at most 0.29 bp (SPCX 11-23) and 2.24 bp (NVDA 11-23) across the three sizes.
+- Holder A minus B, in bp of the lot, is the same at every size on every day, also across the change of class: the
+  floor shares, the strike and the marks all scale with the lot.
+- Checks on the 12 new forks: conservation over the tracked accounts is zero in all 12; the lens quote equals the
+  execution on every exercise (the SPCX 11-23 runs have none); no run stopped at a price limit.
+- **What this does and does not say.** A 100-token writer is a large part of these SPCX pools. With the order flow
+  held fixed, that extra depth alone keeps the local price below the cap. Real flow is not fixed (arbitrage follows
+  the external price), so neither lot size is the right answer for what a 100-token writer would have seen; the
+  test only locates the cause of the class change in the lot's depth, not in the hook or the fee measurement.
+- The default lot still reproduces the committed files: SPCX 11-23 `realLp` re-run with the patched driver and no
+  `KR_LOT_TOKENS` gives the same results and drift (only addresses, transaction hashes and timings differ).
+- Not blind, and not re-run by an independent verifier.
+
 ## What is still modelled
 
 - **The lot changes depth.** All three local pools carry the writer's 100-token (10-WETH) lot in the range on top of
   the real liquidity. Replayed by amount, the real order flow therefore moves the local price less inside the range
   than it moved the real one. On ETH the lot is about 1% of the real in-range liquidity and this does not matter; on
-  the stock pools it is 3% to 77% and it decides 4 of 9 knock-outs. In reality arbitrage would trade more against a
+  the stock pools it is 3% to 77% and it decides 4 of 9 knock-outs (the lot-size test above confirms this on
+  forks). In reality arbitrage would trade more against a
   deeper pool to follow the external price; neither replay models that (the price-target replay assumes the price
   follows the real one whatever the depth, the amount replay assumes the flow is fixed).
 - **Arbitrage and routing are not re-simulated**; real swaps are replayed with the real sizes in the real order, not
@@ -179,6 +241,9 @@ no-floor writer (-8.30 USDG a day on SPCX) does not move, since the fees are the
 | Mint/Burn logs read (`lpevents.py`) | 08:19 to 08:23 |
 | `realLp` test forks of ETH 10-29 and SPCX 11-23 (output not used; same code as the final run) | 08:20:39 to 08:20:47 |
 | final run, `evidence/` (42 forks, 2 at a time) | 08:23:07 to 08:26:59 |
+| `PREREG.json` addendum2 (lot size) written | 09:01:59 |
+| a first lot-size launch that stopped before any fork (shell argument error) | about 09:02 |
+| lot-size run, `evidence/lot10/` and `evidence/lot1/` (12 forks, 2 at a time) | 09:02:25 to 09:03:37 |
 
 Every Anvil was stopped by its driver (SIGTERM to the recorded PID, `anvilPid` in each day file); one test Anvil
 whose driver had died was stopped by its PID. None was left running.
@@ -208,13 +273,18 @@ One day and method: `python3 $D/run_stock.py SPCX:2026-11-23 --method realLp --p
 or `python3 $D/run_eth.py 2026-09-11 --method realLp --port 18992 --out <dir> --build <out>`. Run at most 3 at once;
 the 4663 endpoint rate-limits (`tickmap.py` reads it in batches of 8).
 
+Lot-size test: `KR_LOT_TOKENS=10 python3 $D/run_stock.py SPCX:2026-08-12 --method realLp --port 18994 --out
+<dir>/lot10 --build <out>` for each of the six days and for `KR_LOT_TOKENS=1` into `<dir>/lot1`; copy the day files
+to `$D/evidence/lot10` and `$D/evidence/lot1`, then `python3 $D/lot_report.py`.
+
 ## Files
 
-- `PREREG.json` - days, methods, report, no tuning; `addendum` for `realLp`.
+- `PREREG.json` - days, methods, report, no tuning; `addendum` for `realLp`, `addendum2` for the lot-size test.
 - `tickmap.py`, `lpevents.py` - archive reads; `realmethod.py` - background segments, grid, packed replay operations.
 - `run_stock.py`, `run_eth.py`, `sol/KRActor.sol` - the copied drivers with the background and replay changed.
 - `run_all.sh`, `report.py`; `evidence/{committed,real,realLp}/` (42 day files), `evidence/summary.json`,
   `evidence/tables.md`.
+- `lot_report.py`; `evidence/{lot10,lot1}/` (12 day files), `evidence/lot-summary.json`, `evidence/lot-tables.md`.
 
 ## Verifier's notes
 

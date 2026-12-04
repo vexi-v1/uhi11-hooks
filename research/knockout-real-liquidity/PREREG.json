@@ -1,53 +1,71 @@
 {
- "title": "Knock-out days of the RangeCall escrowed floor replayed against the real pool's tick map with the real swap sizes (14 days: 9 stock token-days on Robinhood Chain 4663, 5 ETH days on Ethereum mainnet)",
- "writtenUtc": "2026-12-04T07:51:09Z",
- "writtenUtcSource": "output of `date -u` immediately before writing this file; written before any fork was started and before this folder read anything from an archive endpoint",
- "repoCommit": "fcfbc0b (branch docs/real-liquidity-fees, cut from main); hook source src/rangecall unchanged",
- "whatThisIs": "NOT a blind test. The outcome class, holder results and writer-vs-plain results of every day below are already known from research/stock-floor-second-driver/evidence/run1 (stock) and research/eth-floor-everyday/evidence/run1 (ETH), and the author has read those READMEs, including their per-day tables. What is new is the background liquidity (the real v3 tick map instead of a uniform copy) and the replay (each real swap's real input amount and direction instead of its end price), which changes the fee income every LP earns and therefore writer vs plain LP.",
- "whyNow": "Every verifier of the two drivers recorded the same standing limit: fee income, and so writer vs plain LP after a knock-out (when the hook has removed the writer's range and a plain LP keeps earning), is modelled on a uniform copy of the opening liquidity, not measured.",
- "days": {
-  "stock_4663": [
-   "SPCX 2026-08-04",
-   "SPCX 2026-08-07",
-   "SPCX 2026-08-12",
-   "SPCX 2026-09-03",
-   "SPCX 2026-10-02",
-   "SPCX 2026-10-05",
-   "SPCX 2026-10-20",
-   "SPCX 2026-11-23",
-   "NVDA 2026-11-23"
-  ],
-  "eth_1": [
-   "ETH 2026-09-11",
-   "ETH 2026-09-18",
-   "ETH 2026-10-29",
-   "ETH 2026-10-31",
-   "ETH 2026-11-04"
-  ],
-  "order": "SPCX and NVDA first, then ETH. If the ~75 minute budget runs short, the README states which days did not run.",
-  "note": "These are all the knock-out token-days of the committed histories (9 of 336 stock token-days, 5 of 90 ETH days). No other day is run."
- },
- "driverBase": "run_stock.py and run_eth.py are copies of research/stock-floor-second-driver/run.py and research/eth-floor-everyday/run.py (the originals are not edited), and sol/KRActor.sol is a copy of their SDActor.sol. Everything except the background and the replay (boundaries, range, lot, schedule, bid, holder rule, exits, metrics) is kept. The archive paths (every Swap event of the day with amounts, boundaries, opening/bid/decision slot0) are the two folders' archive.py outputs, re-used from their caches when present (copied into this folder's cache/, gitignored) and re-read otherwise.",
- "methods": {
-  "committed": "The method of the two committed drivers, run inside this folder's code: background = the real pool's liquidity() at the opening, uniform over [min path tick - 2000, max path tick + 2000]; replay = every real swap that moved the price, as a price target on each of the three local pools.",
-  "real": {
-   "background": "Read the real v3 pool's tick map at the opening block: tickSpacing(); every tickBitmap word of the whole tick range; ticks(t).liquidityNet of every initialized tick. Check 1: the sum of liquidityNet over all initialized ticks <= the opening tick equals liquidity() at the opening (exact). Seed each of the three local pools with one background position per segment between consecutive initialized ticks inside the span [min(path ticks, range ticks) - 4000, max(path ticks, range ticks) + 4000] (span edges rounded outward to the real spacing), with that segment's liquidity, so the local active-liquidity profile equals the real one tick range by tick range inside the span; zero outside it. Check 2: local liquidity() at the opening equals the real liquidity(). Tick spacing: the real pools' spacing is read; if the local spacing divides it, every real initialized tick is a valid local tick and the mapping is exact; otherwise segment edges are rounded outward to the local spacing and the README says so.",
-   "replay": "Every real Swap event of the day in blocks (opening, decision], in (block, logIndex) order, replayed as ONE exact-input swap per local pool with the real input amount (the positive one of amount0/amount1 in the log, which includes the pool fee) and the real direction (zeroForOne iff amount0 > 0), with no price limit beyond the TickMath bounds. Swaps with no positive amount are skipped and counted. Swaps of blocks <= bid block run before the bid. After every replayed swap the local tick of each pool is compared with the real post-swap tick from the log (drift in ticks); max |drift|, mean |drift| and the drift at the bid and decision marks are recorded per pool.",
-   "drift": "Drift is expected (the three local pools hold the writer's lot in addition to the background, real LPs mint and burn during the day and are not replayed, and the local fee tier is 500 while the real pools' fee is not re-read where fee() reverts). The method is not tuned to reduce it. If drift changes a day's outcome class from the committed evidence, the README reports it plainly."
+  "title": "Knock-out days of the RangeCall escrowed floor replayed against the real pool's tick map with the real swap sizes (14 days: 9 stock token-days on Robinhood Chain 4663, 5 ETH days on Ethereum mainnet)",
+  "writtenUtc": "2026-12-04T07:51:09Z",
+  "writtenUtcSource": "output of `date -u` immediately before writing this file; written before any fork was started and before this folder read anything from an archive endpoint",
+  "repoCommit": "fcfbc0b (branch docs/real-liquidity-fees, cut from main); hook source src/rangecall unchanged",
+  "whatThisIs": "NOT a blind test. The outcome class, holder results and writer-vs-plain results of every day below are already known from research/stock-floor-second-driver/evidence/run1 (stock) and research/eth-floor-everyday/evidence/run1 (ETH), and the author has read those READMEs, including their per-day tables. What is new is the background liquidity (the real v3 tick map instead of a uniform copy) and the replay (each real swap's real input amount and direction instead of its end price), which changes the fee income every LP earns and therefore writer vs plain LP.",
+  "whyNow": "Every verifier of the two drivers recorded the same standing limit: fee income, and so writer vs plain LP after a knock-out (when the hook has removed the writer's range and a plain LP keeps earning), is modelled on a uniform copy of the opening liquidity, not measured.",
+  "days": {
+    "stock_4663": [
+      "SPCX 2026-08-04",
+      "SPCX 2026-08-07",
+      "SPCX 2026-08-12",
+      "SPCX 2026-09-03",
+      "SPCX 2026-10-02",
+      "SPCX 2026-10-05",
+      "SPCX 2026-10-20",
+      "SPCX 2026-11-23",
+      "NVDA 2026-11-23"
+    ],
+    "eth_1": [
+      "ETH 2026-09-11",
+      "ETH 2026-09-18",
+      "ETH 2026-10-29",
+      "ETH 2026-10-31",
+      "ETH 2026-11-04"
+    ],
+    "order": "SPCX and NVDA first, then ETH. If the ~75 minute budget runs short, the README states which days did not run.",
+    "note": "These are all the knock-out token-days of the committed histories (9 of 336 stock token-days, 5 of 90 ETH days). No other day is run."
   },
-  "unchangedRule": "The holder acts on the REAL decision price (above or below the strike), exactly as committed, whatever the local price is; holder net and writer vs plain LP are valued at the real decision price, as committed. A second valuation at the local plain pool's decision price is recorded for reference only.",
-  "feeMeasurement": "Fee income of a position = L x (feeGrowthInside(lo, hi) at the end of the window - at its start) / 2^128 for each token, read from the local PoolManager with StateLibrary.getFeeGrowthInside, valued at the real decision price. Windows: deposit -> knock-out swap (the first replayed swap after which hook A's phase reads KnockedOut; snapshot taken inside the replay transaction) and knock-out -> decision mark. Writer A in hook A's pool, writer B in twin B's pool, the plain LP in the plain pool. After the knock-out the writers' position liquidity is 0 (read and recorded), so their post-knock-out fee is 0 by construction."
- },
- "report": "Per day and per method: outcome class; holder net A and B; writer A and B vs plain LP; fee income of writer A, writer B and the plain LP before and after the knock-out; max and final price drift in ticks (per pool); conservation (sum of token deltas over every tracked account = 0); lens quote = execution. Then the per-day differences real - committed, and the full-history writer-vs-plain means with the real-method value substituted on these knock-out days, the same way research/stock-floor-everyday-full/README.md substituted the second driver's values (stock: NVDA 135 and SPCX 132 token-days; ETH: 90 days).",
- "likeForLike": "Both methods run in the same code on the same fork block, the same day and the same lot; only the background and the replay differ. The committed method run here is also compared with the committed evidence files (it should reproduce them except for CREATE2-salt-dependent fields).",
- "noTuning": "No parameter of the real method (span margin, batching, valuation price, holder rule) is changed after a result is seen. A bug found is fixed, the day re-run, and the fix stated in the README.",
- "security": "RPC URLs are read from the environment only and never printed or written; Anvil runs with --silent and output to /dev/null; no transaction is sent to any public network; every Anvil is stopped by its recorded PID.",
- "addendum": {
-  "writtenUtc": "2026-12-04T08:19:08Z",
-  "writtenUtcSource": "date -u, written AFTER evidence/committed and evidence/real had run and been tabulated (08:15:28-08:17:00 UTC) and BEFORE any realLp fork",
-  "why": "The 'real' method's local price drifted far from the real price on several stock days (max |drift| up to 1,578 ticks on SPCX 2026-09-03), and the real pools' logged post-swap liquidity equals the profile seeded at the opening on only 0.002% to 13% of swaps: real LPs mint and burn during the day. The chain data holds those events, so a third method replays them.",
-  "method_realLp": "Identical to 'real' (tick-map background at the opening, every swap by its real input amount and direction), plus every real Mint and Burn event of the pool in blocks (opening, decision], interleaved with the swaps in (block, logIndex) order, applied to all three local pools as liquidity changes owned by the replay actor. To make a burn of a position that existed before the opening removable, the background is seeded on an elementary grid: the edges are every initialized tick at the opening and every Mint/Burn edge of the day inside the span, and each Mint/Burn of [a, b) with amount L adds or removes L on each elementary segment inside [a, b) clipped to the span. Burns of amount 0 (fee pokes) are skipped. Everything else (lot, holder rule, valuation at the real decision price, fee windows, drift records) is as in 'real'.",
-  "noTuning": "Same rule as above: the realLp method is run once as written here; its results are reported next to the other two whatever they are, and the 'real' results are not dropped.",
-  "reportAddition": "Per-day table and full-history substitution also for realLp."
- }
+  "driverBase": "run_stock.py and run_eth.py are copies of research/stock-floor-second-driver/run.py and research/eth-floor-everyday/run.py (the originals are not edited), and sol/KRActor.sol is a copy of their SDActor.sol. Everything except the background and the replay (boundaries, range, lot, schedule, bid, holder rule, exits, metrics) is kept. The archive paths (every Swap event of the day with amounts, boundaries, opening/bid/decision slot0) are the two folders' archive.py outputs, re-used from their caches when present (copied into this folder's cache/, gitignored) and re-read otherwise.",
+  "methods": {
+    "committed": "The method of the two committed drivers, run inside this folder's code: background = the real pool's liquidity() at the opening, uniform over [min path tick - 2000, max path tick + 2000]; replay = every real swap that moved the price, as a price target on each of the three local pools.",
+    "real": {
+      "background": "Read the real v3 pool's tick map at the opening block: tickSpacing(); every tickBitmap word of the whole tick range; ticks(t).liquidityNet of every initialized tick. Check 1: the sum of liquidityNet over all initialized ticks <= the opening tick equals liquidity() at the opening (exact). Seed each of the three local pools with one background position per segment between consecutive initialized ticks inside the span [min(path ticks, range ticks) - 4000, max(path ticks, range ticks) + 4000] (span edges rounded outward to the real spacing), with that segment's liquidity, so the local active-liquidity profile equals the real one tick range by tick range inside the span; zero outside it. Check 2: local liquidity() at the opening equals the real liquidity(). Tick spacing: the real pools' spacing is read; if the local spacing divides it, every real initialized tick is a valid local tick and the mapping is exact; otherwise segment edges are rounded outward to the local spacing and the README says so.",
+      "replay": "Every real Swap event of the day in blocks (opening, decision], in (block, logIndex) order, replayed as ONE exact-input swap per local pool with the real input amount (the positive one of amount0/amount1 in the log, which includes the pool fee) and the real direction (zeroForOne iff amount0 > 0), with no price limit beyond the TickMath bounds. Swaps with no positive amount are skipped and counted. Swaps of blocks <= bid block run before the bid. After every replayed swap the local tick of each pool is compared with the real post-swap tick from the log (drift in ticks); max |drift|, mean |drift| and the drift at the bid and decision marks are recorded per pool.",
+      "drift": "Drift is expected (the three local pools hold the writer's lot in addition to the background, real LPs mint and burn during the day and are not replayed, and the local fee tier is 500 while the real pools' fee is not re-read where fee() reverts). The method is not tuned to reduce it. If drift changes a day's outcome class from the committed evidence, the README reports it plainly."
+    },
+    "unchangedRule": "The holder acts on the REAL decision price (above or below the strike), exactly as committed, whatever the local price is; holder net and writer vs plain LP are valued at the real decision price, as committed. A second valuation at the local plain pool's decision price is recorded for reference only.",
+    "feeMeasurement": "Fee income of a position = L x (feeGrowthInside(lo, hi) at the end of the window - at its start) / 2^128 for each token, read from the local PoolManager with StateLibrary.getFeeGrowthInside, valued at the real decision price. Windows: deposit -> knock-out swap (the first replayed swap after which hook A's phase reads KnockedOut; snapshot taken inside the replay transaction) and knock-out -> decision mark. Writer A in hook A's pool, writer B in twin B's pool, the plain LP in the plain pool. After the knock-out the writers' position liquidity is 0 (read and recorded), so their post-knock-out fee is 0 by construction."
+  },
+  "report": "Per day and per method: outcome class; holder net A and B; writer A and B vs plain LP; fee income of writer A, writer B and the plain LP before and after the knock-out; max and final price drift in ticks (per pool); conservation (sum of token deltas over every tracked account = 0); lens quote = execution. Then the per-day differences real - committed, and the full-history writer-vs-plain means with the real-method value substituted on these knock-out days, the same way research/stock-floor-everyday-full/README.md substituted the second driver's values (stock: NVDA 135 and SPCX 132 token-days; ETH: 90 days).",
+  "likeForLike": "Both methods run in the same code on the same fork block, the same day and the same lot; only the background and the replay differ. The committed method run here is also compared with the committed evidence files (it should reproduce them except for CREATE2-salt-dependent fields).",
+  "noTuning": "No parameter of the real method (span margin, batching, valuation price, holder rule) is changed after a result is seen. A bug found is fixed, the day re-run, and the fix stated in the README.",
+  "security": "RPC URLs are read from the environment only and never printed or written; Anvil runs with --silent and output to /dev/null; no transaction is sent to any public network; every Anvil is stopped by its recorded PID.",
+  "addendum": {
+    "writtenUtc": "2026-12-04T08:19:08Z",
+    "writtenUtcSource": "date -u, written AFTER evidence/committed and evidence/real had run and been tabulated (08:15:28-08:17:00 UTC) and BEFORE any realLp fork",
+    "why": "The 'real' method's local price drifted far from the real price on several stock days (max |drift| up to 1,578 ticks on SPCX 2026-09-03), and the real pools' logged post-swap liquidity equals the profile seeded at the opening on only 0.002% to 13% of swaps: real LPs mint and burn during the day. The chain data holds those events, so a third method replays them.",
+    "method_realLp": "Identical to 'real' (tick-map background at the opening, every swap by its real input amount and direction), plus every real Mint and Burn event of the pool in blocks (opening, decision], interleaved with the swaps in (block, logIndex) order, applied to all three local pools as liquidity changes owned by the replay actor. To make a burn of a position that existed before the opening removable, the background is seeded on an elementary grid: the edges are every initialized tick at the opening and every Mint/Burn edge of the day inside the span, and each Mint/Burn of [a, b) with amount L adds or removes L on each elementary segment inside [a, b) clipped to the span. Burns of amount 0 (fee pokes) are skipped. Everything else (lot, holder rule, valuation at the real decision price, fee windows, drift records) is as in 'real'.",
+    "noTuning": "Same rule as above: the realLp method is run once as written here; its results are reported next to the other two whatever they are, and the 'real' results are not dropped.",
+    "reportAddition": "Per-day table and full-history substitution also for realLp."
+  },
+  "addendum2": {
+    "writtenUtc": "2026-12-04T09:01:59Z",
+    "writtenUtcSource": "date -u, written AFTER the three-method evidence and the verifier's pass, and BEFORE any fork with a lot other than 100 tokens",
+    "why": "Under realLp, 4 SPCX days (2026-08-12, 09-03, 10-02, 10-05) change from knock-out to live exercise, and the verifier's offline replay attributes this to the writer's 100-token lot, which is 3% to 77% of the real in-range liquidity on those pools. This addendum tests that attribution on forks by changing only the lot size.",
+    "method_lotSize": "realLp, unchanged, with the writers' and the plain LP's lot set to 10 tokens and to 1 token (KR_LOT_TOKENS; default 100 reproduces the committed files). Every other input is identical: tick map, swaps, Mint/Burn events, range, reserve, holder rule, valuation.",
+    "days": [
+      "SPCX:2026-08-12",
+      "SPCX:2026-09-03",
+      "SPCX:2026-10-02",
+      "SPCX:2026-10-05",
+      "SPCX:2026-11-23 (control: a knock-out at 100 tokens)",
+      "NVDA:2026-11-23 (control: a knock-out at 100 tokens)"
+    ],
+    "report": "Per day and lot: outcome class, local-minus-real tick at the decision mark and its maximum, writer A and writer B versus plain LP in bp of the lot's opening value, holder A minus B in bp. All 12 runs are reported whatever they show.",
+    "prediction": "If the lot is the cause, the 4 changed days return to knock-out as the lot shrinks, and the drift shrinks with it. If they do not, the attribution is wrong and that is reported.",
+    "noTuning": "Lot sizes 10 and 1 are fixed here. No other size is run unless a run fails for a mechanical reason (for example a minimum premium), in which case the failure is reported and the nearest working size is named as such.",
+    "notBlind": "The 100-token outcomes and the verifier's offline no-lot replay were known before this was written."
+  }
 }
