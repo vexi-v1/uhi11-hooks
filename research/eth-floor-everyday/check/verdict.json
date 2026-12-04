@@ -1,0 +1,102 @@
+{
+ "verifier": "adversarial check of research/eth-floor-everyday (README.md, DAYS.md, evidence/)",
+ "timesUtc": {
+  "firstArchiveReadByVerifier": "2026-12-04T07:32:25Z",
+  "archiveBatch": "2026-12-04T07:34:30Z",
+  "reruns": [
+   "2026-12-04T07:37:20Z",
+   "2026-12-04T07:37:35Z"
+  ]
+ },
+ "scripts": {
+  "recompute.py": "every count/mean/median/share and every DAYS.md row from evidence/run1 integer token deltas",
+  "rawclass.py": "own boundaries (header bisection), own eth_getLogs of the v3 pool, own classification; 20 days",
+  "compare_raw.py": "raw classification vs fork vs model",
+  "chainfacts.py": "token order, decimals, pool, v4 hookless pool ids",
+  "makepath.py": "run.py-format path files from the verifier's own archive reads",
+  "rerun_compare.py": "own Anvil re-run vs run1 field by field; conservation and lens=execution from raw receipts",
+  "v4swaps.py": "PoolManager Swap events of A, B and plain compared swap by swap from raw receipts"
+ },
+ "rawClassifiedDays": {
+  "seed": 9907,
+  "random10": [
+   "2026-09-04",
+   "2026-09-15",
+   "2026-09-25",
+   "2026-09-26",
+   "2026-10-07",
+   "2026-10-20",
+   "2026-10-24",
+   "2026-11-05",
+   "2026-11-15",
+   "2026-11-23"
+  ],
+  "knockOut": [
+   "2026-09-11",
+   "2026-09-18",
+   "2026-10-29",
+   "2026-10-31",
+   "2026-11-04"
+  ],
+  "voidAndExercise": [
+   "2026-09-21",
+   "2026-10-13",
+   "2026-10-30",
+   "2026-11-21",
+   "2026-11-22"
+  ],
+  "agreement": "20/20 outcome, blocks, swap list, cap block"
+ },
+ "rerunDays": [
+  "2026-09-04",
+  "2026-09-18",
+  "2026-09-21",
+  "2026-10-29",
+  "2026-11-04",
+  "2026-11-21"
+ ],
+ "rerunResult": "0 non-salt field differences on 6/6; conservation from Transfer logs: every tracked account's net transfer equals its balance delta, no flow to untracked accounts; lens=execution 4/4 holder transactions; A and B Swap events identical on every swap, A vs plain first difference at the recorded index",
+ "readmeCorrections": [
+  {
+   "says": "Ethereum's 12-second slots put it [the bid block] at 01:59:00 to 01:59:11",
+   "evidence": "bounds.bidTs: 01:59:11 on 89 days, 01:59:23 on 2026-10-31; mainnet slot times end in :11/:23/:35/:47/:59, so 01:59:00 never occurs",
+   "correct": "at 01:59:11 (01:59:23 on 2026-10-31, an empty slot)"
+  },
+  {
+   "says": "`PREREG.json` written 2026-12-04T07:15:57Z",
+   "evidence": "PREREG.json filesystem birth and modification time 07:16:37Z; 07:15:57 is the `date -u` reading taken 40 s before the file was created",
+   "correct": "timestamp taken 07:15:57Z, file created 07:16:37Z and not modified since; both before the first archive read"
+  },
+  {
+   "says": "archive reads 07:17:51 to 07:24:18",
+   "evidence": "cache/ts-ETH-2026-09-11.json created 07:17:38, cache/path-ETH-2026-09-11.json 07:17:44 (before the recorded batch start 07:17:51)",
+   "correct": "archive reads 07:17:38 to 07:24:18"
+  },
+  {
+   "says": "evidence/run1 ... 6-13 s per day; timeline lists run1 and run2 only",
+   "evidence": "finishedUtc - startedUtc: 6 to 15 s (13 days took 14-15 s); an unlisted test fork of 2026-09-11 ran 07:19:03-07:19:15 before run1",
+   "correct": "6-15 s per day; one test fork (2026-09-11) ran 07:19:03-07:19:15, output not used"
+  },
+  {
+   "says": "driven by every real price move of the deepest WETH/USDC pool",
+   "evidence": "PREREG and floor-curator eth-provenance.json select the pool by USDC volume; liquidity() of the 0.3% pool 0x8ad5... exceeded the 0.05% pool's at 3 of 4 sampled blocks",
+   "correct": "the highest-USDC-volume USDC/WETH pool"
+  },
+  {
+   "says": "the largest single day ... is -0.91 of the 90-day sum (it offsets 91% of the negative total)",
+   "evidence": "sum -300.16, the day +274.45, the other 89 days -574.61: it offsets 48% of their negative total",
+   "correct": "its size equals 91% of the 90-day net sum, with the opposite sign"
+  },
+  {
+   "says": "On exercise days A's holder receives exactly 2.5 WETH more",
+   "evidence": "difference 2499999999999999907 wei = ceil(9999999999999999625 x 2500 / 10000)",
+   "correct": "2.5 WETH less 93 wei (the floor escrow) more"
+  },
+  {
+   "says": "replaying every one of the 593,542 real swaps of the USDC/WETH 0.05% pool in those days",
+   "evidence": "the count is swaps in (opening, decision]; swaps after the 23:59 decision block to midnight are excluded by design (model swapsInTerm, opening to expiry, is larger)",
+   "correct": "every real swap in each day's term, opening block to the 23:58:59 decision block"
+  }
+ ],
+ "confirmedClaims": "90 days = terms.csv ETH rows; classes 79/5/4/2 and 90/90 agreement; all holder/premium/A-B tolerances and maxima; all stats-table means, medians, shares, means-without; per-class and per-day tables; DAYS.md 90 rows; 593,542 swaps / 593,537 moves; lot 16,193-27,763; tick spacing 5 (hookless spacing-10 USDC/WETH v4 pool initialised, 5/2/1 not); USDC token0 6 dp, WETH token1 18 dp, pool = factory getPool(USDC,WETH,500); writer+holder integer zero-sum on 85 non-KO days; KO remainders; first A-vs-plain difference blocks; failed-path probes; repeatability; seed draw; rule copied verbatim; no URL, key or absolute path in the folder"
+}

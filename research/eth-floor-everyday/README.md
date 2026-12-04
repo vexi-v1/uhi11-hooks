@@ -3,7 +3,7 @@
 **Headline.** The current hook (A: `floorBps` 2500, twin B: `floorBps` 0, plus a hookless plain pool) was run on an
 Anvil fork of Ethereum mainnet for each of the 90 ETH days of the floor-curator model (2026-09-04 to 2026-12-02),
 on the official v4 PoolManager with real USDC and real WETH, replaying **every one of the 593,542 real swaps** of the
-USDC/WETH 0.05% pool in those days. **All 90 days ran. The outcome class agrees with the model on 90/90 days (79
+USDC/WETH 0.05% pool in each day's term (opening block to the decision block at 23:58:59; swaps in the last minute of the day are outside the term by design). **All 90 days ran. The outcome class agrees with the model on 90/90 days (79
 lapse, 5 knock-out, 4 live exercise, 2 void), and holder A minus B agrees on 90/90 days; the largest difference from
 the model in any holder or premium field is 2.0e-6 bp of the lot.** Token conservation holds exactly on every day,
 the lens quote equals execution on all 11 exercise transactions, and a re-run of 6 pre-drawn days is identical
@@ -19,11 +19,11 @@ What the floor did for the holder on ETH over these 90 days, per 10-WETH lot (16
 
 The floor costs its 25% extra premium on every sold day and paid off on 5 days (the three knock-out days that ended
 above the strike, and the two exercise days that ended well above it). Its mean is set by those few days: the largest single day (2026-09-18,
-+274.45 USDC) is -0.91 of the 90-day sum (it offsets 91% of the negative total), and without it the mean is -6.46
++274.45 USDC) has a size equal to 91% of the net 90-day sum, with the opposite sign (it offsets 48% of the other 89 days' negative total), and without it the mean is -6.46
 USDC; without the largest three days (09-18, 11-04, 11-21) it is -10.23 USDC. **This is an executed confirmation of a
 model whose outcomes were already known, not a blind test** (see `PREREG.json`, `whatThisIs`).
 
-## What was fixed in advance (`PREREG.json`, written 2026-12-04T07:15:57Z by `date -u`, before any fork or archive read)
+## What was fixed in advance (`PREREG.json`, timestamp 2026-12-04T07:15:57Z by `date -u`, file created 07:16:37Z and unchanged since, both before any fork or archive read)
 
 - **Rule.** The every-day rule of `research/stock-floor-everyday/PREREG.json` is copied verbatim
   (`everydayRuleVerbatim`), with only these changes (`adaptations`): asset (stock -> WETH, USDG -> USDC), chain and
@@ -44,7 +44,7 @@ model whose outcomes were already known, not a blind test** (see `PREREG.json`, 
 ## Method (`archive.py`, `run.py`, `sol/SDActor.sol`, adapted from `research/stock-floor-second-driver`)
 
 - **Boundaries.** Opening = last block before D 00:00:00 UTC (the fork block); bid = first block at or after
-  01:59:00 (Ethereum's 12-second slots put it at 01:59:00 to 01:59:11); decision = last block before 23:59:00. Found
+  01:59:00 (on mainnet's 12-second slots that is 01:59:11 on 89 days and 01:59:23 on 2026-10-31, an empty slot); decision = last block before 23:59:00 (23:58:59, except 23:58:47 on 2026-09-04). Found
   by interpolated bisection on archive headers and checked against both neighbouring headers. **90/90 equal to the
   model's opening, bid and decision blocks.**
 - **Path.** Every Swap event of the real v3 pool in blocks (opening, decision], read with `eth_getLogs` in 2,000-block
@@ -95,7 +95,7 @@ USDC per day, class means. Knock-out and exercise days:
 | 2026-11-22 | liveExercise | 5212 | 16829 | 44.71 | 35.77 | exercise/exercise | 12.274882 | 9.774882 | -21.50 | -17.24 | -4.26 (-2.53 bp) | 21.50 | 17.24 | 1720.07 |
 
 On 10-29 and 10-31 the decision price was below the strike after the knock-out, so holder A rationally claimed instead
-of taking the floor, and A - B is minus the extra premium. On exercise days A's holder receives exactly 2.5 WETH more
+of taking the floor, and A - B is minus the extra premium. On exercise days A's holder receives 2.5 WETH less 93 wei (the floor escrow) more
 (the floor), paid for at the strike.
 
 ### Statistics (`evidence/stats-run1.json`; all 90 days, no-sale days count 0 for the holder)
@@ -192,7 +192,7 @@ income the plain LP earned after the knock-out on the uniform background copy. I
 ## What is and is not shown
 
 Shown: the current hook source, executed against Ethereum mainnet state (official v4 PoolManager, real WETH and USDC
-contracts) on every one of the model's 90 ETH days, driven by every real price move of the deepest WETH/USDC pool,
+contracts) on every one of the model's 90 ETH days, driven by every real price move of the highest-USDC-volume USDC/WETH pool (chosen by volume; the 0.3% pool had more in-range liquidity at most blocks the verifier sampled),
 gives the model's outcome and the model's holder results to about 1e-6 bp, conserves tokens exactly, and repeats.
 
 Not shown:
@@ -213,9 +213,9 @@ Not shown:
 
 | step | UTC |
 |---|---|
-| `PREREG.json` written | 07:15:57 |
-| archive reads (3 processes, ~4 `eth_getLogs` + ~40 headers + 10 calls per day) | 07:17:51 to 07:24:18 |
-| `evidence/run1`, 90 forks (3 at a time, ports 18890-18892, 6-13 s per day) | 07:19:29 to 07:25:20 |
+| `PREREG.json` written (timestamp 07:15:57, file created 07:16:37) | 07:16:37 |
+| archive reads (3 processes, ~4 `eth_getLogs` + ~40 headers + 10 calls per day) | 07:17:38 to 07:24:18 |
+| `evidence/run1`, 90 forks (3 at a time, ports 18890-18892, 6-15 s per day; one test fork of 09-11 ran 07:19:03 to 07:19:15 before it, output not used) | 07:19:29 to 07:25:20 |
 | `evidence/run2`, 6 forks | 07:25:35 to 07:25:49 |
 
 Every Anvil was stopped by the driver (SIGTERM to the recorded PID, `anvilPid` in each day file); none was left running.
@@ -246,3 +246,13 @@ twice. Run at most 3 processes at once (the endpoint rate-limits). `report.py ev
   (the originals are unchanged); `report.py` - per-day table, model comparison, statistics.
 - `evidence/run1/ETH-<day>.json` (90), `evidence/run2/` (6), `evidence/comparison-run1.json`,
   `evidence/stats-run1.json`, `evidence/repeatability.json`; `DAYS.md` - one row per day.
+
+## Verifier's notes
+
+An independent verifier recomputed every count, mean, median and share and all 90 `DAYS.md` rows from the evidence
+with its own code, classified 20 days from raw archive logs (10 drawn at random, all 5 knock-out days, 2 void days
+and 3 more exercise days), and re-ran 6 days on its own forks with its own archive data, 3 of them knock-out days.
+Every number held, and conservation and lens quote = execution held on the raw receipts. It corrected eight
+descriptive statements in this README (the bid-block time, "deepest pool", three timeline entries, the scope of the
+swap count, one concentration sentence, and "exactly 2.5 WETH"); they are fixed above. Its scripts and outputs are in
+`check/`.
