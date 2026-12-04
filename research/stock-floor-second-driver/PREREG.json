@@ -1,0 +1,67 @@
+{
+  "title": "A second, independently written fork driver for the RangeCall escrowed floor (hook A floorBps 2500, twin B floorBps 0) on 15 token-days of Robinhood Chain (4663)",
+  "writtenUtc": "2026-12-04T06:03:46Z",
+  "writtenUtcSource": "output of `date -u` on the machine that wrote this file, at the time of writing",
+  "why": "The verifier of research/stock-floor-everyday and research/stock-floor-everyday-full objects that the fork driver, the floor-curator model and the verifier's re-run all share one term setup (run.py, path.py, forklib.py), so an error common to that setup passes every check. This folder writes a second driver from the rule text only and compares its per-day results with the committed evidence afterwards.",
+  "notRead": "When this file was written the author had read only: research/stock-floor-everyday/PREREG.json, the intro, Method, Checks, What ran and Rerun sections of research/stock-floor-everyday/README.md, research/stock-floor-everyday-full/PREREG.json, docs/rangecall/SPEC.md section 0, and src/rangecall/*.sol (IRangeCall, RangeCallHook, RangeCallExerciseLens, the list of RangeCallMath functions). The author had NOT opened run.py, path.py, forklib.py, report.py, stats.py, compare.py of research/stock-floor-everyday, run_full.py, compare_full.py, report_full.py of research/stock-floor-everyday-full, any code of research/floor-curator, nor any evidence file of either folder, nor the result tables of either README. Three addresses (v4 PoolManager 0x8366a39cc670b4001a1121b8f6a443a643e40951, the CREATE2 deployer 0x4e59b44847b379578588920ca78fbf26c0b4956c, and that the old driver used PoolSwapTest/PoolModifyLiquidityTest routers) were read from the 'to'/'name' address fields of one research/stock-floor-ant evidence file to find the full PoolManager address; no value or result of that file was read. Known in general from the -full PREREG: the floor-curator model's knock-out dates (the 8 SPCX dates and NVDA 2026-11-23 listed below).",
+  "pools": {
+    "NVDA": {"pool": "0xd4eb21209c4d6093f80b5b84f5c45cc093ea14a3", "stock": "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec", "stockIsCurrency0": false},
+    "SPCX": {"pool": "0xc61284332117c3fb23a2a56cceffd07f7af60029", "stock": "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea", "stockIsCurrency0": true},
+    "QQQ": {"pool": "0xd60a5d14db690b7afad71f76b108071d7175597d", "stock": "0xd5f3879160bc7c32ebb4dc785f8a4f505888de68", "stockIsCurrency0": false},
+    "quote": "USDG 0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+    "poolManager": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+    "note": "Pool and token addresses copied from the two PREREG files. stockIsCurrency0 is re-read from each pool's token0() on the archive before use; a mismatch stops the run."
+  },
+  "days": {
+    "knockOutDates": {
+      "SPCX": ["2026-08-04", "2026-08-07", "2026-08-12", "2026-09-03", "2026-10-02", "2026-10-05", "2026-10-20", "2026-11-23"],
+      "NVDA": ["2026-11-23"]
+    },
+    "seededDraw": {
+      "seed": 5402346,
+      "code": "rng = random.Random(5402346); N = sorted((set(everyday.days.list) | set(full.days.list.NVDA)) - {'2026-11-23'}); S = sorted((set(everyday.days.list) | set(full.days.list.SPCX)) - set(SPCX knock-out dates)); Q = sorted(full.days.list.QQQ); NVDA = sorted(rng.sample(N, 2)); SPCX = sorted(rng.sample(S, 2)); QQQ = sorted(rng.sample(Q, 2)) (Python 3 random, in that order, one rng)",
+      "pools": {"N": 134, "S": 125, "Q": 68},
+      "NVDA": ["2026-09-02", "2026-10-13"],
+      "SPCX": ["2026-08-06", "2026-11-05"],
+      "QQQ": ["2026-10-07", "2026-10-09"],
+      "drawNote": "The draw was first executed with an operator-precedence slip (set(a) | set(b) - {...}) that left 2026-11-23 in the NVDA pool; it was re-executed with the parentheses above. Both executions returned the same six days."
+    },
+    "list": [
+      "SPCX 2026-08-04", "SPCX 2026-08-07", "SPCX 2026-08-12", "SPCX 2026-09-03", "SPCX 2026-10-02", "SPCX 2026-10-05", "SPCX 2026-10-20", "SPCX 2026-11-23",
+      "NVDA 2026-11-23",
+      "NVDA 2026-09-02", "NVDA 2026-10-13", "SPCX 2026-08-06", "SPCX 2026-11-05", "QQQ 2026-10-07", "QQQ 2026-10-09"
+    ],
+    "priority": "If the wall-time budget (about 60 minutes in all) runs short, the 9 knock-out token-days run first and the README states which of the 6 drawn days were cut."
+  },
+  "termRuleAsUnderstood": {
+    "dayBoundaries": {
+      "opening": "last block with timestamp < D 00:00:00 UTC; the Anvil fork is pinned at this block",
+      "bid": "first block with timestamp >= D 01:59:00 UTC",
+      "decision": "last block with timestamp < D 23:59:00 UTC",
+      "how": "found by bisection on eth_getBlockByNumber timestamps of the archive, each checked against the neighbouring block header"
+    },
+    "range": "u = tick if the stock is currency0, else u = -tick, with tick = the real pool's slot0 tick at the opening block; center = ceil(u_open / 10) * 10; strike edge u = center + 200; cap u = center + 690 (width 490). In pool ticks: stock currency0 -> [tickLower, tickUpper] = [center+200, center+690]; stock currency1 -> [-(center+690), -(center+200)].",
+    "pools": "Three v4 pools on the official PoolManager, all initialized at the real pool's opening sqrtPriceX96, fee 500, one common tick spacing = the first of 10, 5, 2, 1 for which the hookless pool (same currencies, fee 500, no hook) is not yet initialized on 4663 at the opening block: hook A (floorBps 2500), twin hook B (floorBps 0), and the hookless plain pool. The hooks are deployed by CREATE2 to addresses whose low 14 bits are 0x2040 (beforeInitialize | afterSwap); the hook's constructor initializes its own pool.",
+    "background": "Every pool gets the same background liquidity L_bg = the real v3 pool's liquidity() at the opening block, spread uniformly over [min path tick - 2000, max path tick + 2000] rounded outward to the spacing, where the path is the replayed path of this driver (every real swap of the day, see path).",
+    "lot": "Writer liquidity L = the largest liquidity whose range base (RangeCallMath.baseOf at the range edges) is at most 100 stock tokens (100 * 10^decimals), computed with v4 LiquidityAmounts.getLiquidityForAmount0/1 on the range edges. Writer A deposits L into hook A and pays the floor ceil(base x 2500 / 10000) on top; writer B deposits L into twin B; a plain LP adds L over the same ticks to the hookless pool.",
+    "schedule": "openSeries at the opening (local time = opening block timestamp + 1 s): auctionStart D 01:00:00, auctionEnd D 02:00:00, expiry D+1 00:00:00, reserveBps 20, maxBase 1000 tokens. minLotQuote of both hooks = 1 USDG (1e6 wei), the hook's floor value.",
+    "bid": "One bidder per hook (two EOAs, holder A and holder B, standing in for the one Safe of the old driver; economically identical), each bids once with maxPrice = uint256 max, both in the same local block whose timestamp is the real bid block's timestamp (first block >= 01:59:00), after every real swap of blocks up to and including the bid block has been replayed. Outcome by the bid: AuctionVoid -> void; any other revert (TooCloseToStrike, RangeTraded, LotTooSmall, ...) -> unsold; success -> sold.",
+    "outcomeClasses": "void, unsold, knockOut (a replayed swap latched the series: status KnockedOut on both hooks), liveExercise (live at the decision mark and the decision price of the stock is above the strike price K1 = price at the strike edge), lapse (live at the decision mark and the price is at or below K1)",
+    "holderRule": "At the decision mark (local block timestamp = real decision block timestamp, after every real swap of blocks up to and including the decision block): liveExercise -> on both hooks, call RangeCallExerciseLens.prepareExercise(hook, id, type(uint128).max, toleranceBps 0, '') and send the returned calldata; lapse -> nothing; knockOut -> hook B claim(); hook A exerciseWithMinBase for the whole escrow (lens prepareExerciseWithMinBase with minBaseBought = escrow) if the decision price is above K1, else claim(). No sale -> the holder does nothing.",
+    "exits": "No swap after the decision mark. One block at expiry (D+1 00:00:00); then close() any Void or Lapsed series, each writer calls claimPremium() if the series was sold and redeem(); the plain LP removes its whole position; all at the decision price.",
+    "metrics": "Price P = stock price in USDG at the decision mark (the decision block's real sqrtPriceX96). Holder net = P x stock received + USDG received - USDG paid (premium and strike), per hook. Writer A vs plain = (writer A's final token holdings valued at P) - (plain LP's final holdings valued at P + the floor tokens writer A escrowed, held, valued at P); writer B vs plain = writer B final - plain final; all deltas from the same starting balances. bp figures divide by the lot value at the open = 100 tokens x the opening price."
+  },
+  "pathRule": {
+    "rule": "Replay EVERY real Swap event of the real v3 pool in blocks (opening, decision] in (block, logIndex) order: for each swap whose post-swap sqrtPriceX96 differs from the previous one, one constructed swap per pool (A, B, plain) with sqrtPriceLimitX96 = that post-swap price and an exact-input amount large enough to reach it. Swaps of blocks <= bid block run before the bid, the others after it. Swaps after the decision block are not replayed.",
+    "batching": "Swaps are sent in batches through one router contract (one unlock per batch, deltas settled at the end of the batch). Local block timestamps of batches are the real timestamps of the batch's last block, clamped below the bid and decision timestamps; the hook's behaviour on a swap depends on time only through the expiry, which no replayed swap reaches.",
+    "source": "eth_getLogs on the archive endpoint (Chainstack, 10,000-block windows), cached under this folder's cache/ (gitignored). The research/stock-replay swap cache is NOT used. The decision-block end state is checked: the last replayed post-swap price must equal the archive slot0 sqrtPriceX96 at the decision block, and the local tick at the end of the replay must equal the archive slot0 tick (or be the boundary-equivalent tick)."
+  },
+  "record": "per token-day: blocks and timestamps of the boundaries, number of real swaps and of replayed price moves, outcome class, premium A and B, tokens delivered to and paid by each holder, holder net A and B and A - B, writer vs plain A and B, lens quote vs execution (each field), conservation (sum over every account that held a token of the token deltas from the first funded state to the end, which must be 0 for each token since no token is minted or burned after funding; plus each holder transaction's token deltas equal to the hook's reported amounts), equality of the BalanceDeltas of A, B and plain at every replayed swap until a knock-out, gas of focal transactions.",
+  "comparison": {
+    "when": "Only after this folder's evidence is written, the committed evidence research/stock-floor-everyday/evidence/run1 and research/stock-floor-everyday-full/evidence/run1 is opened and compared per token-day.",
+    "fields": ["outcome class", "premium A and B", "stock and USDG delivered to the holder on A and B", "holder net A and B", "holder A - B", "writer vs plain A and B"],
+    "tolerance": "Outcome class must be identical. A USDG field agrees if |mine - old| <= max(0.01 USDG, 0.1 bp of the lot value at the open); a token field agrees if |mine - old| <= 1e-6 x 100 tokens. Fields that depend on the volume replayed between marks (writer vs plain, any fee-bearing amount) are expected to differ because this driver replays every swap; those differences are reported with their size and attributed, not counted as disagreements, if the README can show the cause. Every other difference is reported in USDG and bp and explained by reading the old driver after the fact.",
+    "noTuning": "The driver is not changed to match the old evidence after the comparison. A bug found in this driver is fixed, the day re-run, and the fix stated in the README."
+  },
+  "notClaims": "Same hook source (src/rangecall), same archive endpoint and same rule text as the old driver, so this is independent only in the driver code and in the path construction. Local chain id 31337, local timestamps and gas, one bidder per hook, no competing demand, background liquidity is a uniform copy, not the real tick map."
+}

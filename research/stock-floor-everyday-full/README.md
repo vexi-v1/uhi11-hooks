@@ -254,6 +254,9 @@ python3 $D/report_full.py $D/evidence/run1 $D/evidence/summary.json $D/DAYS.md  
   forked, here or in `research/stock-floor-everyday`.
 - **Local gas only.** L1 data fees are not modelled.
 
+
+**Writer vs plain LP on knock-out days (added 2026-12-04).** `research/stock-floor-second-driver` replayed every real swap on 15 of these token-days instead of the sampled marks used here. Holder results agree. Writer vs plain LP agrees on days without a knock-out, but on all 9 knock-out days the sampled path here omits fee income the plain LP earns after the knock-out (0.2 to 166 bp under the same uniform-liquidity model), so the writer figures in this folder favour the writer on knock-out days; on SPCX 2026-08-04 and 2026-11-23 the sign changes from writer ahead to writer behind. Writer means that include knock-out days should be read with that in mind.
+
 ## Verifier's notes
 
 An independent verifier recomputed every count, mean, median and concentration share in this README from the evidence
