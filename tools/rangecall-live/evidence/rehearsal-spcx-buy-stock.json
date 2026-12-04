@@ -1,0 +1,558 @@
+{
+ "tool": "tools/rangecall-live/run.py",
+ "mode": "rehearse",
+ "token": "SPCX",
+ "startedUtc": "2026-12-04T09:58:33Z",
+ "fork": {
+  "chainId": 4663,
+  "block": 129733977,
+  "note": "local Anvil fork at the latest block; contract size limit and block gas limit left on"
+ },
+ "funding": "rehearsal only: USDG balance slots written on the fork (writer 1.05 x the cost of 1.26 lots, buyer 2 lots' worth); the stock is bought from the forked real pool",
+ "baseFeeWeiAtStart": "20008000",
+ "leadSeconds": 300,
+ "market": {
+  "referencePool": "0xc61284332117c3fb23a2a56cceffd07f7af60029",
+  "sqrtPriceX96": "919839747165595827306080",
+  "tick": -227285,
+  "priceUSDG": 134.792329,
+  "stockIsCurrency0": true,
+  "decimals": {
+   "stock": 18,
+   "usdg": 6
+  }
+ },
+ "range": {
+  "tickLower": -227080,
+  "tickUpper": -226590,
+  "lotStockWei": "50000000000000000"
+ },
+ "transactions": [
+  {
+   "label": "deploy swapper",
+   "role": "writer",
+   "from": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+   "tx": "0x9215e1fad30f76cb4e270400ac34a7392012899e5fcaf2c03f78a6929219e8cf",
+   "ok": true,
+   "block": 129733978,
+   "timestamp": 1796378316,
+   "gasUsed": 1413910,
+   "effectiveGasPrice": 17507002
+  },
+  {
+   "label": "deploy lens",
+   "role": "writer",
+   "from": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+   "tx": "0xa6f475bd67cc6640a219e01e61af7af6f046368073888266ee3f2f8d682fc64d",
+   "ok": true,
+   "block": 129733979,
+   "timestamp": 1796378317,
+   "gasUsed": 1172694,
+   "effectiveGasPrice": 15318627
+  },
+  {
+   "label": "deploy hook (CREATE2)",
+   "role": "writer",
+   "from": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+   "tx": "0x2e9475476a66d6574b04c1504c261e29e4cf80b17ff32f7a88da0590af7de094",
+   "ok": true,
+   "block": 129733980,
+   "timestamp": 1796378317,
+   "gasUsed": 5232335,
+   "effectiveGasPrice": 13403799
+  },
+  {
+   "label": "approve USDG -> swapper",
+   "role": "writer",
+   "from": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+   "tx": "0x1f991a71be30d33d5340904a9c7452c24536b1f98e9633e424f90c12b85c948d",
+   "ok": true,
+   "block": 129733981,
+   "timestamp": 1796378317,
+   "gasUsed": 57976,
+   "effectiveGasPrice": 11728325
+  },
+  {
+   "label": "buy stock from the real pool",
+   "role": "writer",
+   "from": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+   "tx": "0x9b2aa1dbc3af2f7c10edf9a10b0eeee6408ed5dbf79640627b2d39f8c1fa2bc5",
+   "ok": true,
+   "block": 129733982,
+   "timestamp": 1796378318,
+   "gasUsed": 186284,
+   "effectiveGasPrice": 10262285
+  },
+  {
+   "label": "approve stock -> hook",
+   "role": "writer",
+   "from": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+   "tx": "0x92824640b70b3152aa875a4ec6286e8993ebfc38691a10672555b1157fb301a8",
+   "ok": true,
+   "block": 129733983,
+   "timestamp": 1796378319,
+   "gasUsed": 63625,
+   "effectiveGasPrice": 8979500
+  },
+  {
+   "label": "openSeries",
+   "role": "writer",
+   "from": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+   "tx": "0x2ed61336be6622d6c0026e8e66b33e425c62bdf594e7ee55f06553979252765e",
+   "ok": true,
+   "block": 129733984,
+   "timestamp": 1796378319,
+   "gasUsed": 126073,
+   "effectiveGasPrice": 7857063
+  },
+  {
+   "label": "deposit",
+   "role": "writer",
+   "from": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+   "tx": "0x3e5a525f905fb3e00e56180d331f7711516c52ec23b693d3db938e6aaebbc49c",
+   "ok": true,
+   "block": 129733985,
+   "timestamp": 1796378320,
+   "gasUsed": 313726,
+   "effectiveGasPrice": 6874931
+  },
+  {
+   "label": "approve USDG -> hook",
+   "role": "buyer",
+   "from": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+   "tx": "0xd66d795bf252ab315611b64ba06253b46a984c1f97ca3f466e5d64ebd48b2064",
+   "ok": true,
+   "block": 129733987,
+   "timestamp": 1796378619,
+   "gasUsed": 57976,
+   "effectiveGasPrice": 5263620
+  },
+  {
+   "label": "bid",
+   "role": "buyer",
+   "from": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+   "tx": "0x7a0cb828cc4aedfd70bb9112d696c0a22cf908b2a08bb0b33e6fad49c1d4cbdd",
+   "ok": true,
+   "block": 129733988,
+   "timestamp": 1796378620,
+   "gasUsed": 250879,
+   "effectiveGasPrice": 4605668
+  },
+  {
+   "label": "approve USDG -> swapper",
+   "role": "buyer",
+   "from": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+   "tx": "0x099dba836848b63fa835dc078ef731a97d3cbe62f592fad7e1d69496bebe08da",
+   "ok": true,
+   "block": 129733989,
+   "timestamp": 1796378620,
+   "gasUsed": 57976,
+   "effectiveGasPrice": 4029960
+  },
+  {
+   "label": "swap through the range",
+   "role": "buyer",
+   "from": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+   "tx": "0xb01c8026ced3bfb29b315d8fbd5c09dc225f66d9a93633e29d56a26a4d26ffb0",
+   "ok": true,
+   "block": 129733990,
+   "timestamp": 1796378620,
+   "gasUsed": 371781,
+   "effectiveGasPrice": 3526216
+  },
+  {
+   "label": "approve USDG -> hook",
+   "role": "buyer",
+   "from": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+   "tx": "0x035dd7a9a0c7d64613dd299b96928c1dfca8000a0601c9a5b57c2e27a7d000b5",
+   "ok": true,
+   "block": 129733991,
+   "timestamp": 1796378620,
+   "gasUsed": 40876,
+   "effectiveGasPrice": 3085440
+  },
+  {
+   "label": "exercise the floor",
+   "role": "buyer",
+   "from": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+   "tx": "0x9643e06f810a3e7151643858a6077e9f320dc07997455874abb5bf8aa162728e",
+   "ok": true,
+   "block": 129733992,
+   "timestamp": 1796378620,
+   "gasUsed": 219636,
+   "effectiveGasPrice": 2699761
+  },
+  {
+   "label": "redeem",
+   "role": "writer",
+   "from": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+   "tx": "0xcdc7655de9ff5d7a2656ba48302bfa48d455dda11e248e9107765d5462bd9564",
+   "ok": true,
+   "block": 129733993,
+   "timestamp": 1796378620,
+   "gasUsed": 85039,
+   "effectiveGasPrice": 2362292
+  },
+  {
+   "label": "reset allowance",
+   "role": "buyer",
+   "from": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+   "tx": "0xc84b305390a9c52d52f63da5f4bd77a517075cd8aaea06a9a766e71a24e57d69",
+   "ok": true,
+   "block": 129733994,
+   "timestamp": 1796378620,
+   "gasUsed": 36040,
+   "effectiveGasPrice": 2067006
+  },
+  {
+   "label": "reset allowance",
+   "role": "writer",
+   "from": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+   "tx": "0x2306cb0ab0e423950b59b8febdc5e5e676898ef58c3b1a5f8bd4c3a7e9f3c82b",
+   "ok": true,
+   "block": 129733995,
+   "timestamp": 1796378621,
+   "gasUsed": 41653,
+   "effectiveGasPrice": 1808631
+  },
+  {
+   "label": "reset allowance",
+   "role": "writer",
+   "from": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+   "tx": "0x1d7e9782a574bd2a23158d46dabc512e262c571ae7512faa1a90b8ca7d38e68b",
+   "ok": true,
+   "block": 129733996,
+   "timestamp": 1796378621,
+   "gasUsed": 36040,
+   "effectiveGasPrice": 1582553
+  }
+ ],
+ "addresses": {
+  "writer": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+  "buyer": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+  "hook": "0x428D462D18051916230aca87E47Adc73AB7b2040",
+  "lens": "0xc9d18d86f1c101dc87a09e683875004a02a67607",
+  "swapper": "0x9505e8b8546cc9015b2c015826d25821cc48c153",
+  "poolManager": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+  "stock": "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea",
+  "usdg": "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+ },
+ "hook": {
+  "runtimeBytes": 23576,
+  "eip170Limit": 24576,
+  "salt": "0x8921baab566ff891cd26cf6f4135b5cfbbd0785e5b0ab812d057a05f92bc36bf",
+  "floorBps": 2500,
+  "fee": 500,
+  "tickSpacing": 10,
+  "minLotQuote": "1000000",
+  "curator": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266"
+ },
+ "buyStock": {
+  "tx": "0x9b2aa1dbc3af2f7c10edf9a10b0eeee6408ed5dbf79640627b2d39f8c1fa2bc5",
+  "pool": "0xc61284332117c3fb23a2a56cceffd07f7af60029",
+  "stockBoughtWei": "63000000000000000",
+  "usdgPaid": "8496178",
+  "maxUsdg": "8746675",
+  "averagePriceUSDG": 134.859968
+ },
+ "series": {
+  "id": "1",
+  "auctionStart": 1796378619,
+  "auctionEnd": 1796379219,
+  "expiry": 1796379819,
+  "reserveBps": 20,
+  "liquidity": "24232688487906",
+  "floorEscrowStockWei": "12499999999999841",
+  "strikeUSDG": 137.573241,
+  "capUSDG": 144.481864
+ },
+ "phaseAfterBid": "Live",
+ "knockOut": {
+  "tx": "0xb01c8026ced3bfb29b315d8fbd5c09dc225f66d9a93633e29d56a26a4d26ffb0",
+  "phaseAfter": "KnockedOut",
+  "poolTickAfter": -226570,
+  "priceAfterUSDG": 144.771102,
+  "swapperStockBought": "49999999999999361",
+  "swapperUsdgPaid": "7052790",
+  "events": [
+   {
+    "event": "KnockedOut",
+    "id": "1",
+    "claimFunded": "170599",
+    "sqrtPriceX96": "953280093989635841891478"
+   }
+  ]
+ },
+ "exercise": {
+  "tx": "0x9643e06f810a3e7151643858a6077e9f320dc07997455874abb5bf8aa162728e",
+  "lensQuote": {
+   "baseBought": "12499999999999841",
+   "claimAmount": "170599",
+   "strikePaid": "1719666",
+   "quoteDue": "1549067",
+   "quoteReceived": "0",
+   "minClaim": "170599",
+   "maxStrike": "1719666"
+  },
+  "buyerStockDelta": "12499999999999841",
+  "buyerUsdgDelta": "-1549067",
+  "phaseAfter": "KnockedOut",
+  "events": [
+   {
+    "event": "Transfer",
+    "caller": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+    "from": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+    "to": "0x0000000000000000000000000000000000000000",
+    "id": "1",
+    "amount": "1"
+   },
+   {
+    "event": "FloorSettled",
+    "id": "1",
+    "baseBought": "12499999999999841",
+    "toLps": "0"
+   },
+   {
+    "event": "Exercised",
+    "id": "1",
+    "holder": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+    "baseBought": "12499999999999841",
+    "strikePaid": "1719666",
+    "claimAmount": "170599",
+    "sqrtPriceX96": "953280093989635841891478"
+   }
+  ]
+ },
+ "redeem": {
+  "tx": "0xcdc7655de9ff5d7a2656ba48302bfa48d455dda11e248e9107765d5462bd9564",
+  "waitedForExpiry": false,
+  "events": [
+   {
+    "event": "Redeemed",
+    "id": "1",
+    "lp": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+    "baseOut": "0",
+    "quoteOut": "8670558"
+   }
+  ],
+  "phaseAfter": "KnockedOut"
+ },
+ "events": {
+  "openSeries": [
+   {
+    "event": "SeriesOpened",
+    "id": "1",
+    "curator": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+    "tickLower": "-227080",
+    "tickUpper": "-226590",
+    "auctionStart": "1796378619",
+    "auctionEnd": "1796379219",
+    "expiry": "1796379819",
+    "reserveBps": "20",
+    "maxBase": "100000000000000000"
+   }
+  ],
+  "deposit": [
+   {
+    "event": "Deposited",
+    "id": "1",
+    "lp": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+    "liquidity": "24232688487906",
+    "baseIn": "62499999999999203"
+   }
+  ],
+  "bid": [
+   {
+    "event": "Transfer",
+    "caller": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+    "from": "0x0000000000000000000000000000000000000000",
+    "to": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+    "id": "1",
+    "amount": "1"
+   },
+   {
+    "event": "Sold",
+    "id": "1",
+    "bidder": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+    "to": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+    "premium": "68703",
+    "base0": "49999999999999361",
+    "notionalQuote": "6878663"
+   }
+  ],
+  "swap": [
+   {
+    "event": "KnockedOut",
+    "id": "1",
+    "claimFunded": "170599",
+    "sqrtPriceX96": "953280093989635841891478"
+   }
+  ],
+  "exercise": [
+   {
+    "event": "Transfer",
+    "caller": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+    "from": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+    "to": "0x0000000000000000000000000000000000000000",
+    "id": "1",
+    "amount": "1"
+   },
+   {
+    "event": "FloorSettled",
+    "id": "1",
+    "baseBought": "12499999999999841",
+    "toLps": "0"
+   },
+   {
+    "event": "Exercised",
+    "id": "1",
+    "holder": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+    "baseBought": "12499999999999841",
+    "strikePaid": "1719666",
+    "claimAmount": "170599",
+    "sqrtPriceX96": "953280093989635841891478"
+   }
+  ],
+  "redeem": [
+   {
+    "event": "Redeemed",
+    "id": "1",
+    "lp": "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266",
+    "baseOut": "0",
+    "quoteOut": "8670558"
+   }
+  ]
+ },
+ "balances": {
+  "start": {
+   "writer": {
+    "stock": "0",
+    "usdg": "8916512",
+    "eth": "10000000000000000000000"
+   },
+   "buyer": {
+    "stock": "0",
+    "usdg": "13479232",
+    "eth": "10000000000000000000000"
+   },
+   "PoolManager": {
+    "stock": "14327574782527526069003",
+    "usdg": "15761166263971",
+    "eth": "22461406673516140392112"
+   },
+   "stockPool": {
+    "stock": "6134480508027483424588",
+    "usdg": "319813970334",
+    "eth": "0"
+   }
+  },
+  "end": {
+   "writer": {
+    "stock": "500000000000797",
+    "usdg": "9090892",
+    "eth": "9999999880505799460681"
+   },
+   "buyer": {
+    "stock": "62499999999999202",
+    "usdg": "4808672",
+    "eth": "9999999996201169864376"
+   },
+   "PoolManager": {
+    "stock": "14327574782527526069004",
+    "usdg": "15761166263973",
+    "eth": "22461406673516140392112"
+   },
+   "stockPool": {
+    "stock": "6134417508027483424588",
+    "usdg": "319822466512",
+    "eth": "0"
+   },
+   "hook": {
+    "stock": "0",
+    "usdg": "0",
+    "eth": "0"
+   },
+   "swapper": {
+    "stock": "0",
+    "usdg": "0",
+    "eth": "0"
+   },
+   "lens": {
+    "stock": "0",
+    "usdg": "0",
+    "eth": "0"
+   }
+  }
+ },
+ "tokenDeltas": {
+  "writer": {
+   "stock": "500000000000797",
+   "usdg": "174380"
+  },
+  "buyer": {
+   "stock": "62499999999999202",
+   "usdg": "-8670560"
+  },
+  "PoolManager": {
+   "stock": "1",
+   "usdg": "2"
+  },
+  "stockPool": {
+   "stock": "-63000000000000000",
+   "usdg": "8496178"
+  },
+  "hook": {
+   "stock": "0",
+   "usdg": "0"
+  },
+  "swapper": {
+   "stock": "0",
+   "usdg": "0"
+  },
+  "lens": {
+   "stock": "0",
+   "usdg": "0"
+  }
+ },
+ "gas": {
+  "writer": {
+   "transactions": 11,
+   "gasUsed": 8729355,
+   "eth": 0.000119494200539319
+  },
+  "buyer": {
+   "transactions": 7,
+   "gasUsed": 1035164,
+   "eth": 3.798830135624e-06
+  }
+ },
+ "peakTokenNeed": {
+  "writer": {
+   "stock": "0",
+   "usdg": "8496178"
+  },
+  "buyer": {
+   "stock": "0",
+   "usdg": "8670560"
+  }
+ },
+ "hookResidualClaims": {
+  "stock": "0",
+  "usdg": "0"
+ },
+ "checks": {
+  "hookFlags0x2040": true,
+  "hookFitsEip170": true,
+  "soldInAuction": true,
+  "knockedOutInsideTheSwap": true,
+  "claimFundedInThatSwap": true,
+  "floorDeliveredAfterKnockOut": true,
+  "claimPaidEqualsFunded": true,
+  "lensQuoteEqualsExecution": true,
+  "tokensConservedOverTrackedAccounts": true,
+  "swapperAndLensHoldNothing": true,
+  "allTransactionsSucceeded": true,
+  "stockBoughtFromTheRealPool": true
+ },
+ "finishedUtc": "2026-12-04T09:58:43Z"
+}

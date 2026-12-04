@@ -11,6 +11,7 @@ latest block. Running it for real spends real funds and is the wallet owner's de
 | Step | Who | Transaction |
 | --- | --- | --- |
 | 1 | writer | Deploy `LiveSwapper`, `RangeCallExerciseLens` and `RangeCallHook` (CREATE2, flags `0x2040`) |
+| 1b | writer | Optional, `--buy-stock`: buy the stock to deposit (1.26 lots) from the real stock pool with USDG |
 | 2 | writer | Approve the stock token, then `openSeries`: a range above the price, the same shape as the fork drivers (center + 200 to + 690 ticks) |
 | 3 | writer | `deposit`: 0.05 stock tokens in the range, plus a quarter of that as the escrowed floor |
 | 4 | buyer | `bid` at the auction start (`--lead`, 300 s after `openSeries` by default; the script waits for it) |
@@ -20,9 +21,11 @@ latest block. Running it for real spends real funds and is the wallet owner's de
 | 8 | both | Reset the allowances the run granted |
 
 The hook's pool is new and holds only the writer's deposit, so step 5 does not trade against anyone else's
-liquidity. The price in the real stock pool is only read, to place the range.
+liquidity. The price in the real stock pool is only read, to place the range. The one exception is
+`--buy-stock`: step 1b is an ordinary purchase from the real pool (0.063 stock tokens, at most 3% above the
+pool price), so that a wallet holding only USDG and ETH can run everything.
 
-After the last step the script checks eleven things and writes one JSON file: the hook has the `0x2040`
+After the last step the script checks eleven things (twelve with `--buy-stock`) and writes one JSON file: the hook has the `0x2040`
 flags and fits EIP-170, the right was sold in the auction, the series was knocked out inside the swap and
 its claim was funded there, the floor was delivered after the knock-out, the claim paid equals the claim
 funded, the lens quote equals the execution, tokens are conserved over every tracked account, the swapper
@@ -39,6 +42,7 @@ FOUNDRY_OUT=<scratch>/out FOUNDRY_CACHE_PATH=<scratch>/cache forge build \
 python3 tools/rangecall-live/run.py rehearse --build <scratch>/out --out <file.json>
 python3 tools/rangecall-live/run.py rehearse --build <scratch>/out --out <file.json> --token SPCX
 python3 tools/rangecall-live/run.py rehearse --build <scratch>/out --out <file.json> --one-account
+python3 tools/rangecall-live/run.py rehearse --build <scratch>/out --out <file.json> --one-account --buy-stock
 ```
 
 A rehearsal uses Anvil's default accounts, writes their token balances into the fork's storage and moves
@@ -46,28 +50,30 @@ the fork's clock instead of waiting. It takes under ten seconds.
 
 ## Rehearsal results
 
-Three rehearsals on 2026-12-04, each on a fork of the chain's latest block. All eleven checks passed in
-each. Evidence: [`evidence/`](evidence).
+Five rehearsals on 2026-12-04, each on a fork of the chain's latest block. Every check passed in each.
+Evidence: [`evidence/`](evidence).
 
-| | NVDA, two accounts | NVDA, one account | SPCX, two accounts |
-| --- | --- | --- | --- |
-| Fork block | 129722811 | 129722884 | 129722957 |
-| Stock is | currency1 | currency1 | currency0 |
-| Pool price (USDG) | 144.870694 | 144.870694 | 134.893264 |
-| Strike / cap (USDG) | 147.843287 / 155.267648 | 147.843287 / 155.267648 | 137.710877 / 144.626411 |
-| Writer deposits (stock) | 0.062499999999998503 | 0.062499999999998503 | 0.062499999999998840 |
-| Premium paid in the auction (USDG) | 0.073924 | 0.073924 | 0.068770 |
-| Swap through the range: USDG paid for 0.05 stock | 7.579290 | 7.579290 | 7.059845 |
-| Claim funded in that swap (USDG) | 0.183334 | 0.183334 | 0.170770 |
-| Floor delivered after the knock-out (stock) | 0.012499999999999701 | 0.012499999999999701 | 0.012499999999999768 |
-| Strike paid / claim received (USDG) | 1.848042 / 0.183334 | 1.848042 / 0.183334 | 1.721386 / 0.170770 |
-| Writer redeems (USDG) | 9.317920 | 9.317920 | 8.679229 |
-| Gas, 15 transactions | 9,159,295 | 9,125,095 | 9,148,663 |
+| | NVDA, two accounts | NVDA, one account | SPCX, two accounts | NVDA, one account, `--buy-stock` | SPCX, two accounts, `--buy-stock` |
+| --- | --- | --- | --- | --- | --- |
+| Fork block | 129733675 | 129733755 | 129733822 | 129733896 | 129733977 |
+| Stock is | currency1 | currency1 | currency0 | currency1 | currency0 |
+| Pool price (USDG) | 144.338920 | 144.338920 | 134.718610 | 144.338920 | 134.792329 |
+| Strike / cap (USDG) | 147.400444 / 154.802567 | 147.400444 / 154.802567 | 137.435744 / 144.337461 | 147.400444 / 154.802567 | 137.573241 / 144.481864 |
+| Stock bought from the real pool | no | no | no | 0.063 for 9.097923 USDG | 0.063 for 8.496178 USDG |
+| Writer deposits (stock) | 0.062499999999997815 | 0.062499999999997815 | 0.062499999999998312 | 0.062499999999997815 | 0.062499999999999203 |
+| Premium paid in the auction (USDG) | 0.073612 | 0.073612 | 0.068720 | 0.073704 | 0.068703 |
+| Knock-out swap: USDG paid for 0.05 stock | 7.556588 | 7.556588 | 7.045740 | 7.556588 | 7.052790 |
+| Claim funded in that swap (USDG) | 0.182785 | 0.182785 | 0.170428 | 0.182785 | 0.170599 |
+| Floor delivered after the knock-out (stock) | 0.012499999999999563 | 0.012499999999999563 | 0.012499999999999663 | 0.012499999999999563 | 0.012499999999999841 |
+| Strike paid / claim received (USDG) | 1.842506 / 0.182785 | 1.842506 / 0.182785 | 1.717947 / 0.170428 | 1.842506 / 0.182785 | 1.719666 / 0.170599 |
+| Writer redeems (USDG) | 9.289919 | 9.289919 | 8.661977 | 9.290011 | 8.670558 |
+| Transactions / gas | 15 / 9,500,283 | 15 / 9,466,083 | 15 / 9,513,467 | 17 / 9,701,963 | 18 / 9,764,519 |
 
 In the two-account runs the buyer ends with every stock token the writer deposited, less one wei, and the
 writer ends with the buyer's USDG, less two units; that dust stays in the PoolManager. The hook, the swapper
 and the lens end with nothing. In the one-account run the same address is on both sides, so its balance
-changes only by that dust and by gas.
+changes only by that dust and by gas. With `--buy-stock` the one account ends with the 0.063 stock tokens
+it bought and 9.097925 USDG less; at most it had 18.387936 USDG committed.
 
 The writer could redeem straight after the exercise: the floor was gone, so nothing was pending and the
 script did not wait for expiry.
@@ -90,6 +96,14 @@ passed as `--keystore <file> --password-file <file>`, with `--lead 120`. It took
 [`evidence/rehearsal-nvda-keystore.json`](evidence/rehearsal-nvda-keystore.json). The keystores held test
 accounts and were deleted afterwards.
 
+A sixth rehearsal is the smallest real setup: one keystore-signed wallet, `--buy-stock`, and nothing but
+19.651743 USDG (exactly what the funding check asks for) and ETH. It took 2 minutes 33 seconds, 17
+transactions and 9,689,663 gas, and passed all twelve checks:
+[`evidence/rehearsal-nvda-keystore-buy-stock.json`](evidence/rehearsal-nvda-keystore-buy-stock.json).
+
+The fourth and fifth rehearsals were made before `buyV3` was added to the swapper; the transactions they
+send are unchanged.
+
 ## Run it for real
 
 Not done. What it would take:
@@ -98,9 +112,13 @@ Not done. What it would take:
 | --- | --- | --- |
 | Writer | 0.065 stock tokens (about 9.4 USDG of NVDA) | 0.0625 deposited, the rest is margin |
 | Buyer | 1.4 × the lot's value in USDG (about 10.1 USDG for NVDA) | 9.32 spent in the rehearsal, the rest is margin |
-| Both | ETH for gas | 9.16M gas in all. At the chain's base fee on 2026-12-04 (0.02 gwei, no tip) that is about 0.0002 ETH. The script asks for twice that |
+| Both | ETH for gas | 9.5M gas in all (9.7M with `--buy-stock`). At the chain's base fee on 2026-12-04 (0.02 gwei, no tip) that is about 0.0002 ETH. The script asks for twice that |
 
 With `--one-account` (or with no `--buyer-signer`) one wallet holds all of it.
+
+With `--buy-stock` the writer needs no stock. It needs 1.05 × the price of 1.26 lots in USDG instead (about
+9.6 USDG for NVDA). One wallet with `--buy-stock` therefore needs about 19.7 USDG and the gas, and ends
+holding the 0.063 stock tokens it bought.
 
 Keys never pass through the script. `live` takes `cast` wallet options and `cast` signs. Use a keystore
 account made with `cast wallet import`, with its password in a file outside the repository, so the fifteen
@@ -116,7 +134,7 @@ On the real network the script refuses a `--private-key` or a `--mnemonic` on th
 
 Without `--yes-spend-real-funds` this only checks: the endpoint is chain 4663, the PoolManager and the
 CREATE2 deployer have code, the lot is above the hook's minimum and each wallet holds enough. It then stops
-with `Nothing was sent`. Adding `--yes-spend-real-funds` sends the fifteen transactions. Real time is about
+with `Nothing was sent`. Adding `--yes-spend-real-funds` sends the fifteen transactions (seventeen with one wallet and `--buy-stock`). Real time is about
 six minutes: five waiting for the auction to start, then one transaction after another.
 
 `openSeries` and `deposit` must both confirm before the auction starts (`--lead`, 300 s). The bid has the
@@ -150,6 +168,11 @@ swapper can use them, each only for its own caller.
   set by that range. If someone else added liquidity inside it before the swap, the swap budget (the cap
   value of the lot plus 1%, about 7.8 USDG for NVDA) could run out before the cap. The buyer would hold the
   stock that budget bought, at prices up to the cap, and the run would stop without a knock-out.
+- **`--buy-stock` is a real purchase.** It trades against the real stock pool, pays that pool's fee and
+  price impact (capped at 3% above the pool price, otherwise it reverts), and needs a v3-style pool that
+  calls `uniswapV3SwapCallback`. `buyV3` was added after the independent review and has not been reviewed
+  by anyone else. It can only pull from the account that calls it, only while that call runs, and only up to
+  the stated maximum.
 - **`rehearse` passes the RPC URL to `anvil` as an argument**, so it is visible in the local process
   list while the rehearsal runs. `live` passes it only through the environment.
 - **Not tested with a password prompt or a hardware wallet.** Keystore signing was rehearsed with a
@@ -172,5 +195,5 @@ an outside buyer would pay for the right, or what a writer earns. For that see
 | File | What |
 | --- | --- |
 | [`run.py`](run.py) | The runner: `rehearse` and `live` |
-| [`sol/LiveSwapper.sol`](sol/LiveSwapper.sol) | A minimal router: one exact-input swap toward a price limit, paid by and delivered to the caller. No owner, holds nothing between calls |
-| [`evidence/`](evidence) | The five rehearsals above |
+| [`sol/LiveSwapper.sol`](sol/LiveSwapper.sol) | A minimal router: one exact-input v4 swap toward a price limit, and one exact-output buy from a v3-style pool, each paid by and delivered to the caller. No owner, holds nothing between calls |
+| [`evidence/`](evidence) | The eight rehearsal files above |

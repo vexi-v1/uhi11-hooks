@@ -247,6 +247,8 @@ def lifecycle(net, a, rec, art, abi):
     rec["range"] = {"tickLower": lo, "tickUpper": hi, "lotStockWei": str(lot)}
 
     tracked = {"writer": W, "buyer": B, "PoolManager": PM}
+    if a.buy_stock:
+        tracked["stockPool"] = cfg["pool"]  # the real pool the writer buys its stock from
     snaps = []
 
     def snap(label):
@@ -287,6 +289,20 @@ def lifecycle(net, a, rec, art, abi):
         v = int(net.call(PM, cd("extsload(bytes32)", slot)), 16)
         t = (v >> 160) & 0xFFFFFF
         return v & ((1 << 160) - 1), t - (1 << 24) if t >> 23 else t
+
+    # 1b. optional: the writer buys the stock it will deposit from the real stock pool, paying USDG
+    if a.buy_stock:
+        want = lot * 126 // 100  # the lot, its 25% floor and a little dust
+        cap_in = math.ceil(want * price_q_per_s(sp_now, stock0) * Fraction(103, 100))
+        net.send("writer", USDG, cd("approve(address,uint256)", swapper, cap_in), "approve USDG -> swapper")
+        s_before, q_before = bal(net, stock, W), bal(net, USDG, W)
+        r = net.send("writer", swapper, cd("buyV3(address,address,uint256,uint256)", cfg["pool"], stock, want, cap_in),
+                     "buy stock from the real pool")
+        got, paid = bal(net, stock, W) - s_before, q_before - bal(net, USDG, W)
+        rec["buyStock"] = {"tx": r["transactionHash"], "pool": cfg["pool"], "stockBoughtWei": str(got), "usdgPaid": str(paid),
+                           "maxUsdg": str(cap_in), "averagePriceUSDG": round(float(Fraction(paid, got) * unit), 6) if got else None}
+        assert got == want and 0 < paid <= cap_in, "the stock purchase did not deliver the exact amount"
+        snap("after buying stock")
 
     # 2. series and deposit
     L = int(net.call(swapper, cd("liquidityFor(int24,int24,uint256,bool)", lo, hi, lot, stock0)), 16)
@@ -372,7 +388,8 @@ def lifecycle(net, a, rec, art, abi):
     rec["redeem"] = {"tx": r["transactionHash"], "waitedForExpiry": waited, "events": ev["redeem"], "phaseAfter": phase()}
 
     # leave no allowance behind
-    for role, token, spender in (("buyer", USDG, swapper), ("buyer", USDG, hook), ("writer", stock, hook)):
+    for role, token, spender in (("buyer", USDG, swapper), ("buyer", USDG, hook), ("writer", stock, hook),
+                                 ("writer", USDG, swapper)):
         left = int(net.call(token, cd("allowance(address,address)", net.addr[role], spender)), 16)
         if left:
             net.send(role, token, cd("approve(address,uint256)", spender, 0), "reset allowance")
@@ -419,6 +436,8 @@ def lifecycle(net, a, rec, art, abi):
         "swapperAndLensHoldNothing": all(end[n][k] == 0 for n in ("swapper", "lens") for k in ("stock", "usdg")),
         "allTransactionsSucceeded": all(t["ok"] for t in net.txs),
     }
+    if a.buy_stock:
+        rec["checks"]["stockBoughtFromTheRealPool"] = int(rec["buyStock"]["stockBoughtWei"]) == lot * 126 // 100
     rec["transactions"] = net.txs
     return all(rec["checks"].values())
 
@@ -433,6 +452,8 @@ def main():
     ap.add_argument("--lead", type=int, default=300, help="seconds from openSeries to the auction start (120 to 3600)")
     ap.add_argument("--port", type=int, default=18996)
     ap.add_argument("--one-account", action="store_true", help="the writer also buys (one signer)")
+    ap.add_argument("--buy-stock", action="store_true",
+                    help="the writer first buys the stock it deposits from the real stock pool, so it needs only USDG and ETH")
     ap.add_argument("--writer-signer", help='live: cast wallet options, e.g. "--account writer"')
     ap.add_argument("--buyer-signer", help="live: cast wallet options for the buyer; omit to use the writer")
     ap.add_argument("--yes-spend-real-funds", action="store_true")
@@ -473,9 +494,16 @@ def main():
             lot = int(Fraction(a.lot) * 10**decS)
             sp = words(net.call(cfg["pool"], cd("slot0()")))[0]
             usd = lot * price_q_per_s(sp, cfg["stockIsCurrency0"])
-            deal(net, cfg["stock"], net.addr["writer"], lot * 13 // 10)
-            deal(net, USDG, net.addr["buyer"], int(usd * 2))
-            rec["funding"] = "rehearsal only: balance slots written on the fork (writer 1.3 lots of stock, buyer 2 lots' worth of USDG)"
+            fund = {net.addr["buyer"]: int(usd * 2)}
+            if a.buy_stock:
+                fund[net.addr["writer"]] = fund.get(net.addr["writer"], 0) + int(usd * Fraction(126, 100) * Fraction(105, 100))
+                rec["funding"] = ("rehearsal only: USDG balance slots written on the fork (writer 1.05 x the cost of 1.26 lots, "
+                                  "buyer 2 lots' worth); the stock is bought from the forked real pool")
+            else:
+                deal(net, cfg["stock"], net.addr["writer"], lot * 13 // 10)
+                rec["funding"] = "rehearsal only: balance slots written on the fork (writer 1.3 lots of stock, buyer 2 lots' worth of USDG)"
+            for who, amount in fund.items():
+                deal(net, USDG, who, amount)
         else:
             if not a.writer_signer:
                 raise SystemExit("live needs --writer-signer")
@@ -503,7 +531,9 @@ def main():
             sp = words(net.call(cfg["pool"], cd("slot0()")))[0]
             usd = lot * price_q_per_s(sp, cfg["stockIsCurrency0"])
             gp = int(net.rpc("eth_gasPrice", []), 16)
-            need = {"writer": {"stock": lot * 13 // 10, "usdg": 0, "eth": 9_000_000 * gp * 2},
+            need = {"writer": {"stock": 0 if a.buy_stock else lot * 13 // 10,
+                               "usdg": int(usd * Fraction(126, 100) * Fraction(105, 100)) if a.buy_stock else 0,
+                               "eth": 9_500_000 * gp * 2},
                     "buyer": {"stock": 0, "usdg": int(usd * Fraction(14, 10)), "eth": 1_500_000 * gp * 2}}
             if addr["buyer"] == addr["writer"]:
                 need["writer"] = {k: need["writer"][k] + need["buyer"][k] for k in need["writer"]}

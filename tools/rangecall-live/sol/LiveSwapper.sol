@@ -16,9 +16,19 @@ interface IERC20Min {
     function transferFrom(address from, address to, uint256 amount) external returns (bool);
 }
 
+interface IV3PoolMin {
+    function token0() external view returns (address);
+    function token1() external view returns (address);
+    function swap(address recipient, bool zeroForOne, int256 amountSpecified, uint160 sqrtPriceLimitX96, bytes calldata data)
+        external
+        returns (int256 amount0, int256 amount1);
+}
+
 /// @notice The smallest swap router the live run needs: one exact-input swap toward a price limit, paid by
 ///         the caller from its own allowance and delivered to the caller. It holds no funds between calls,
 ///         has no owner and can only pull tokens from the account that calls it.
+///         `buyV3` buys an exact amount from a v3-style pool the same way, so one account holding only the quote
+///         currency can obtain the stock it deposits.
 contract LiveSwapper is IUnlockCallback {
     using PoolIdLibrary for PoolKey;
     using StateLibrary for IPoolManager;
@@ -27,6 +37,14 @@ contract LiveSwapper is IUnlockCallback {
 
     error NotManager();
     error TransferFailed();
+    error NotActivePool();
+    error CostAboveMax();
+    error OutputShort();
+
+    /// @dev The v3 pool being swapped on and the account paying, set only for the duration of `buyV3`.
+    address private _v3Pool;
+    address private _v3Payer;
+    uint256 private _v3MaxIn;
 
     constructor(IPoolManager m) {
         manager = m;
@@ -65,6 +83,36 @@ contract LiveSwapper is IUnlockCallback {
         } else if (delta > 0) {
             manager.take(c, payer, uint256(uint128(delta)));
         }
+    }
+
+    /// @notice Buys exactly `amountOut` of `tokenOut` from a v3-style `pool`, paid by the caller, at most `maxIn`
+    ///         of the other token. The output goes to the caller.
+    function buyV3(address pool, address tokenOut, uint256 amountOut, uint256 maxIn) external returns (uint256 paid) {
+        bool zeroForOne = IV3PoolMin(pool).token1() == tokenOut;
+        if (!zeroForOne && IV3PoolMin(pool).token0() != tokenOut) revert NotActivePool();
+        (_v3Pool, _v3Payer, _v3MaxIn) = (pool, msg.sender, maxIn);
+        (int256 a0, int256 a1) = IV3PoolMin(pool).swap(
+            msg.sender,
+            zeroForOne,
+            -int256(amountOut),
+            zeroForOne ? TickMath.MIN_SQRT_PRICE + 1 : TickMath.MAX_SQRT_PRICE - 1,
+            ""
+        );
+        (_v3Pool, _v3Payer, _v3MaxIn) = (address(0), address(0), 0);
+        if (uint256(-(zeroForOne ? a1 : a0)) < amountOut) revert OutputShort();
+        paid = uint256(zeroForOne ? a0 : a1);
+    }
+
+    /// @notice The v3 pool asks for its input here. Only the pool `buyV3` is swapping on may call, and only the
+    ///         account that called `buyV3` pays.
+    function uniswapV3SwapCallback(int256 amount0Delta, int256 amount1Delta, bytes calldata) external {
+        if (msg.sender != _v3Pool || msg.sender == address(0)) revert NotActivePool();
+        (address token, uint256 owed) = amount0Delta > 0
+            ? (IV3PoolMin(msg.sender).token0(), uint256(amount0Delta))
+            : (IV3PoolMin(msg.sender).token1(), uint256(amount1Delta));
+        if (owed > _v3MaxIn) revert CostAboveMax();
+        (bool ok, bytes memory ret) = token.call(abi.encodeCall(IERC20Min.transferFrom, (_v3Payer, msg.sender, owed)));
+        if (!ok || (ret.length != 0 && !abi.decode(ret, (bool)))) revert TransferFailed();
     }
 
     /// @notice The largest liquidity whose single-sided range amount is at most `amount` of the base.
