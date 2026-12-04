@@ -1,0 +1,451 @@
+{
+ "token": "SPCX",
+ "day": "2026-08-12",
+ "method": "realLp",
+ "driver": "research/knockout-real-liquidity/run_stock.py",
+ "copiedFrom": "research/stock-floor-second-driver/run.py",
+ "startedUtc": "2026-12-04T08:25:45Z",
+ "bounds": {
+  "opening": 34077486,
+  "openingTs": 1786492799,
+  "bid": 34149430,
+  "bidTs": 1786499940,
+  "decision": 34942233,
+  "decisionTs": 1786579139,
+  "expiry": 1786579200
+ },
+ "archiveChecks": {
+  "bidSlot0Equal": true,
+  "decisionSlot0Equal": true,
+  "firstSwapAfterOpening": 34077647
+ },
+ "realSwaps": 11598,
+ "range": {
+  "uOpen": -227423,
+  "center": -227420,
+  "tickLower": -227220,
+  "tickUpper": -226730,
+  "strikeTick": -227220
+ },
+ "lpEvents": {
+  "mints": 156,
+  "burns": 263,
+  "skippedZeroAmount": 131,
+  "outsideSpan": 0,
+  "segmentOps": 25610
+ },
+ "skippedNoInput": 0,
+ "replayedMoves": {
+  "preBid": 210,
+  "postBid": 36998
+ },
+ "anvilPid": 23876,
+ "tickSpacing": 2,
+ "addresses": {
+  "hookA": "0x3A353e37FFaA7443A4236Fb033Dc22985f632040",
+  "hookB": "0xd5D6deCc9a30d828be02415729e091390e2F2040",
+  "lens": "0xa182157fde9f4cb0b8c7dbab6aba59c05faa016a",
+  "trader": "0x6e4553b6b90a19111807a196c3399dc374652dda",
+  "bgLP": "0x4052359a172cff156e732304a9486754eed793eb",
+  "plainLP": "0xff7a27d4167b951c7b5d0cf48869baddae073865",
+  "writerA": "0x48dd394dc75d365992c2b59b297c9fbf6b1cb435",
+  "writerB": "0xe0f5742619149ad7f054c1681be0125331d42028",
+  "holderA": "0x1e7c0036e46203a9b1f0b13fae4a4bf432c84314",
+  "holderB": "0x12b68c855e3c37a80ff88c1880537821d7f68bfe"
+ },
+ "funding": "storage write of the balance slot found by tracing balanceOf (anvil_dealERC20 found no slot)",
+ "background": {
+  "kind": "real tick map",
+  "positions": 246,
+  "spanLo": -231490,
+  "spanHi": -222170,
+  "realSpacing": 10,
+  "localSpacing": 2,
+  "localDividesReal": true,
+  "map": "exact: every real initialized tick is a multiple of the local spacing",
+  "realInitializedTicks": 202,
+  "tickMapCheck": {
+   "sumNetAtOrBelowTick": "182063656052840836",
+   "equalsLiquidity": true,
+   "sumNetAll": "0",
+   "sumNetAllZero": true
+  },
+  "profileAtOpeningTick": "182063656052840836",
+  "logLiquidityCheck": {
+   "swaps": 11598,
+   "equal": 602,
+   "firstDifferent": {
+    "index": 602,
+    "block": 34223442
+   }
+  },
+  "zeroSlotsPrewritten": 4497
+ },
+ "lotLiquidity": "48127320816392016",
+ "localLiquidityAtOpening": {
+  "A": "182063656052840836",
+  "B": "182063656052840836",
+  "plain": "182063656052840836"
+ },
+ "deposit": {
+  "writerA_stockPaid": "124999999999999999624",
+  "writerB_stockPaid": "99999999999999999699",
+  "plain_stockPaid": "99999999999999999699",
+  "floorA_expected": "24999999999999999925",
+  "floorA_actual": "24999999999999999925"
+ },
+ "replaySecondsPreBid": 0.0,
+ "bidMark": {
+  "localSqrtPriceX96": "911062989772855577808878",
+  "realSqrtPriceX96": "911062989773574516180947",
+  "equal": false,
+  "localTick": -227476,
+  "realTick": -227476,
+  "tickDrift": {
+   "A": 0,
+   "B": 0,
+   "plain": 0
+  }
+ },
+ "bidLocalTs": 1786499940,
+ "bid": {
+  "A": {
+   "ok": true,
+   "gas": 251299,
+   "tx": "0xf5776b0f0f8ae6702eea3faceff78e9c483ea574981fc20228debbf5c4ac7cd4"
+  },
+  "B": {
+   "ok": true,
+   "gas": 251267,
+   "tx": "0x63035dff56b14cc12a0ba856b689de461b455086969a6c30615c4c28624df2ba"
+  }
+ },
+ "premium": {
+  "A": "35610943",
+  "B": "28488755"
+ },
+ "replaySecondsPostBid": 2.3,
+ "replayGas": 2852117749,
+ "replayCounters": {
+  "swapsReplayed": 11598,
+  "mismatchAB": 0,
+  "mismatchAP": 0,
+  "firstMismatchAP": 0,
+  "offTarget": 0
+ },
+ "drift": {
+  "amountSwaps": 11598,
+  "lpOps": 25610,
+  "A": {
+   "maxAbs": 613,
+   "sumAbs": 2205751,
+   "last": -354,
+   "atPriceLimit": 0
+  },
+  "B": {
+   "maxAbs": 613,
+   "sumAbs": 2205751,
+   "last": -354,
+   "atPriceLimit": 0
+  },
+  "plain": {
+   "maxAbs": 613,
+   "sumAbs": 2205751,
+   "last": -354,
+   "atPriceLimit": 0
+  }
+ },
+ "knockOutMove": {
+  "A": 0,
+  "B": 0
+ },
+ "writerPositionLiquidityAtDecision": {
+  "A": "48127320816392016",
+  "B": "48127320816392016"
+ },
+ "decisionMark": {
+  "localSqrtPriceX96": "942662147601355144465945",
+  "realSqrtPriceX96": "959486877661418006817451",
+  "equal": false,
+  "localTick": -226795,
+  "realTick": -226441,
+  "plainEqual": false,
+  "hookBEqual": false,
+  "tickDrift": {
+   "A": -354,
+   "B": -354,
+   "plain": -354
+  },
+  "localSqrtPriceX96All": {
+   "A": "942662147601355144465945",
+   "B": "942662147601355144465945",
+   "plain": "942662147601355144465945"
+  }
+ },
+ "phaseAtDecision": {
+  "A": "Live",
+  "B": "Live"
+ },
+ "decisionAboveStrike": true,
+ "strikeMarginRel": 0.03975826238020545,
+ "outcome": "liveExercise",
+ "holderLocalTs": 1786579139,
+ "holderActions": {
+  "A": "exercise",
+  "B": "exercise"
+ },
+ "holderTx": {
+  "A": {
+   "tx": "0xbe935f2b03b9dde786e0a670cac8f4cf97d03c37dd729861c81bec08f8529c78",
+   "gas": 437968,
+   "ok": true
+  },
+  "B": {
+   "tx": "0x40324978cd07272323b5fa894fe4f2e388f55b35960cb4062213f98d3075e109",
+   "gas": 452055,
+   "ok": true
+  }
+ },
+ "lensQuote": {
+  "A": {
+   "baseBought": "37928146641772253670",
+   "claimAmount": "254269650",
+   "strikePaid": "5145360080",
+   "quoteDue": "4891090430",
+   "quoteReceived": "0",
+   "minClaim": "254269650",
+   "maxStrike": "5145360080"
+  },
+  "B": {
+   "baseBought": "12928146641772253745",
+   "claimAmount": "254269650",
+   "strikePaid": "1753841818",
+   "quoteDue": "1499572168",
+   "quoteReceived": "0",
+   "minClaim": "254269650",
+   "maxStrike": "1753841818"
+  }
+ },
+ "lensVsExecution": {
+  "A": {
+   "stockDelta": "37928146641772253670",
+   "usdgDelta": "-4891090430",
+   "baseBoughtEqual": true,
+   "netQuoteEqual": true
+  },
+  "B": {
+   "stockDelta": "12928146641772253745",
+   "usdgDelta": "-1499572168",
+   "baseBoughtEqual": true,
+   "netQuoteEqual": true
+  }
+ },
+ "closes": {},
+ "hookResidualClaims": {
+  "A": {
+   "stock": "0",
+   "usdg": "0"
+  },
+  "B": {
+   "stock": "0",
+   "usdg": "0"
+  }
+ },
+ "results": {
+  "holderA": {
+   "stockDelta": "37928146641772253670",
+   "usdgDelta": "-4926701373",
+   "net_USDG": 635.933229244259,
+   "net_bp": 478.37914573311235
+  },
+  "holderB": {
+   "stockDelta": "12928146641772253745",
+   "usdgDelta": "-1528060923",
+   "net_USDG": 368.01263238978504,
+   "net_bp": 276.8365617736881
+  },
+  "writerA": {
+   "stockDelta": "-124474150195211371756",
+   "usdgDelta": "17072231841",
+   "value_USDG": -1183.4509768430091,
+   "vsPlain_USDG": -635.933229244259,
+   "vsPlain_bp": -478.37914573311235
+  },
+  "writerB": {
+   "stockDelta": "-99474150195211371831",
+   "usdgDelta": "13673591391",
+   "value_USDG": -915.5303799885352,
+   "vsPlain_USDG": -368.01263238978504,
+   "vsPlain_bp": -276.8365617736881
+  },
+  "plainLP": {
+   "stockDelta": "-86546003553439118086",
+   "usdgDelta": "12145530468",
+   "value_USDG": -547.5177475987501
+  },
+  "holderAminusB_USDG": 267.92059685447396,
+  "holderAminusB_bp": 201.54258395942423,
+  "premiumA_USDG": 35.610943,
+  "premiumB_USDG": 28.488755,
+  "lotValueOpen_USDG": 13293.498157610868,
+  "decisionPrice_USDG": 146.66244187417897,
+  "fees_valuedAtRealDecisionPrice": {
+   "A": {
+    "preKnockOut": {
+     "stock": "525849804788627868",
+     "quote": "79029586",
+     "value": 156.1520024293605,
+     "source": "direct read (pools not identical through the latching move)"
+    },
+    "postKnockOut": null,
+    "note": "no knock-out on this pool",
+    "preKnockOut_directRead": {
+     "stock": "525849804788627868",
+     "quote": "79029586",
+     "value": 156.1520024293605,
+     "source": "direct read (pools not identical through the latching move)"
+    }
+   },
+   "B": {
+    "preKnockOut": {
+     "stock": "525849804788627868",
+     "quote": "79029586",
+     "value": 156.1520024293605,
+     "source": "direct read (pools not identical through the latching move)"
+    },
+    "postKnockOut": null,
+    "note": "no knock-out on this pool",
+    "preKnockOut_directRead": {
+     "stock": "525849804788627868",
+     "quote": "79029586",
+     "value": 156.1520024293605,
+     "source": "direct read (pools not identical through the latching move)"
+    }
+   },
+   "plain": {
+    "preKnockOut": {
+     "stock": "525849804788627868",
+     "quote": "79029586",
+     "value": 156.1520024293605
+    },
+    "postKnockOut": null,
+    "note": "no knock-out on this pool"
+   }
+  },
+  "atLocalPlainPrice": {
+   "decisionPrice": 141.5640469089289,
+   "writerA_vsPlain": -442.5605573645814,
+   "holderA": 442.5605573645814,
+   "writerB_vsPlain": -302.09983464135894,
+   "holderB": 302.09983464135894
+  }
+ },
+ "conservation": {
+  "sumOfDeltasOverTrackedAccounts": {
+   "stock": "0",
+   "usdg": "0"
+  },
+  "zero": true,
+  "balancesStart": {
+   "PoolManager": {
+    "stock": "4457413566027548532490",
+    "usdg": "11580137000304"
+   },
+   "hookA": {
+    "stock": "0",
+    "usdg": "0"
+   },
+   "hookB": {
+    "stock": "0",
+    "usdg": "0"
+   },
+   "lens": {
+    "stock": "0",
+    "usdg": "0"
+   },
+   "trader": {
+    "stock": "1000000000000000000000000000",
+    "usdg": "1000000000000000000"
+   },
+   "bgLP": {
+    "stock": "1000000000000000000000000000",
+    "usdg": "1000000000000000000"
+   },
+   "plainLP": {
+    "stock": "1000000000000000000000",
+    "usdg": "0"
+   },
+   "writerA": {
+    "stock": "1000000000000000000000",
+    "usdg": "0"
+   },
+   "writerB": {
+    "stock": "1000000000000000000000",
+    "usdg": "0"
+   },
+   "holderA": {
+    "stock": "0",
+    "usdg": "1000000000000000"
+   },
+   "holderB": {
+    "stock": "0",
+    "usdg": "1000000000000000"
+   },
+   "deployer": {
+    "stock": "0",
+    "usdg": "0"
+   }
+  },
+  "balancesEnd": {
+   "PoolManager": {
+    "stock": "5889925176490307689912",
+    "usdg": "12197711764743"
+   },
+   "hookA": {
+    "stock": "0",
+    "usdg": "0"
+   },
+   "hookB": {
+    "stock": "0",
+    "usdg": "0"
+   },
+   "lens": {
+    "stock": "0",
+    "usdg": "0"
+   },
+   "trader": {
+    "stock": "999998827126400197558196836",
+    "usdg": "999999345988644157"
+   },
+   "bgLP": {
+    "stock": "1000000000000000000000000000",
+    "usdg": "1000000000000000000"
+   },
+   "plainLP": {
+    "stock": "913453996446560881914",
+    "usdg": "12145530468"
+   },
+   "writerA": {
+    "stock": "875525849804788628244",
+    "usdg": "17072231841"
+   },
+   "writerB": {
+    "stock": "900525849804788628169",
+    "usdg": "13673591391"
+   },
+   "holderA": {
+    "stock": "37928146641772253670",
+    "usdg": "999995073298627"
+   },
+   "holderB": {
+    "stock": "12928146641772253745",
+    "usdg": "999998471939077"
+   },
+   "deployer": {
+    "stock": "0",
+    "usdg": "0"
+   }
+  }
+ },
+ "finishedUtc": "2026-12-04T08:25:52Z"
+}
