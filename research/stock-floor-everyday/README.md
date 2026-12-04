@@ -314,6 +314,9 @@ python3 $D/report.py $D/evidence/run3 $D/evidence/summary-run3.json   # tables a
   30 days is a short window. NVDA fell from 208.20 to 149.99 over it (−28%); SPCX went from 140.98 to 138.80.
 - **Repeat coverage.** The repeated subset contains no knock-out day.
 
+
+**Writer vs plain LP on knock-out days (added 2026-12-04).** `research/stock-floor-second-driver` replayed every real swap on 15 of these token-days instead of the sampled marks used here. Holder results agree. Writer vs plain LP agrees on days without a knock-out, but on all 9 knock-out days the sampled path here omits fee income the plain LP earns after the knock-out (0.2 to 166 bp under the same uniform-liquidity model), so the writer figures in this folder favour the writer on knock-out days; on SPCX 2026-08-04 and 2026-11-23 the sign changes from writer ahead to writer behind. Writer means that include knock-out days should be read with that in mind.
+
 ## Verifier's notes
 
 A separate verifier checked this folder (`check/`, see `check/README.md`).

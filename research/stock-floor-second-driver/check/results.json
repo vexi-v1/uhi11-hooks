@@ -1,0 +1,152 @@
+{
+ "writtenUtc": "2026-12-04T06:29:23Z",
+ "what": "Adversarial verifier's results for research/stock-floor-second-driver (scripts in this folder; Anvil output and receipt dumps kept in scratch, not committed).",
+ "rerun": {
+  "days": [
+   "SPCX 2026-08-04 (knockOut)",
+   "SPCX 2026-11-23 (knockOut)",
+   "NVDA 2026-11-23 (knockOut)",
+   "SPCX 2026-08-06 (liveExercise)"
+  ],
+  "how": "instrumented copy of run.py (make_instrumented.py), own forge build of the same sources, own Anvil forks on two ports, every Anvil stopped by its recorded PID",
+  "fieldByField": "identical to evidence/run1 on every field except hook addresses, the bid/holder transaction hashes, wall-clock fields and anvilPid; on SPCX 2026-08-06 replayGas also differs (+1020 gas), because the replay calldata carries the CREATE2-mined hook addresses (zero bytes cost less)"
+ },
+ "receipts": {
+  "SPCX-2026-08-04": {
+   "transactions": 114,
+   "failed": 0,
+   "snapshotDeltaVsTransferLogMismatches": 0,
+   "untrackedAddressesWithNonzeroTransferFlow": 0,
+   "lensQuoteEqualsTransferLogs": {},
+   "knockOut": {
+    "A": {
+     "realBlock": 27807684,
+     "claimFunded": 291335859,
+     "koSqrtPriceX96": "880011436848579674460055"
+    },
+    "B": {
+     "realBlock": 27807684,
+     "claimFunded": 291335859,
+     "koSqrtPriceX96": "880011436848579674460055"
+    }
+   }
+  },
+  "SPCX-2026-11-23": {
+   "transactions": 82,
+   "failed": 0,
+   "snapshotDeltaVsTransferLogMismatches": 0,
+   "untrackedAddressesWithNonzeroTransferFlow": 0,
+   "lensQuoteEqualsTransferLogs": {},
+   "knockOut": {
+    "A": {
+     "realBlock": 121479555,
+     "claimFunded": 332443579,
+     "koSqrtPriceX96": "940061208441516851132368"
+    },
+    "B": {
+     "realBlock": 121479555,
+     "claimFunded": 332443579,
+     "koSqrtPriceX96": "940061208441516851132368"
+    }
+   }
+  },
+  "NVDA-2026-11-23": {
+   "transactions": 239,
+   "failed": 0,
+   "snapshotDeltaVsTransferLogMismatches": 0,
+   "untrackedAddressesWithNonzeroTransferFlow": 0,
+   "lensQuoteEqualsTransferLogs": {
+    "A": true
+   },
+   "knockOut": {
+    "A": {
+     "realBlock": 121457952,
+     "claimFunded": 342910202,
+     "koSqrtPriceX96": "6574585571113436347803890915519180"
+    },
+    "B": {
+     "realBlock": 121457952,
+     "claimFunded": 342910202,
+     "koSqrtPriceX96": "6574585571113436347803890915519180"
+    }
+   }
+  },
+  "SPCX-2026-08-06": {
+   "transactions": 113,
+   "failed": 0,
+   "snapshotDeltaVsTransferLogMismatches": 0,
+   "untrackedAddressesWithNonzeroTransferFlow": 0,
+   "lensQuoteEqualsTransferLogs": {
+    "A": true,
+    "B": true
+   },
+   "knockOut": {}
+  }
+ },
+ "archiveKnockOut": [
+  {
+   "day": "NVDA:2026-11-23",
+   "headersOk": true,
+   "range": [
+    226540,
+    227030
+   ],
+   "rangeMatchesEvidence": true,
+   "liqMatches": true,
+   "nSwaps": 52499,
+   "cacheIdentical": true,
+   "knockOut": {
+    "block": 121457952,
+    "logIndex": 116,
+    "sqrtPriceX96": "6574585571113436347803890915519180",
+    "tick": 226539
+   },
+   "strikeReachedBeforeBid": 0,
+   "lastSwapEqualsDecisionReal": true
+  },
+  {
+   "day": "SPCX:2026-08-04",
+   "headersOk": true,
+   "range": [
+    -228660,
+    -228170
+   ],
+   "rangeMatchesEvidence": true,
+   "liqMatches": true,
+   "nSwaps": 21105,
+   "cacheIdentical": true,
+   "knockOut": {
+    "block": 27807684,
+    "logIndex": 87,
+    "sqrtPriceX96": "880011436848579674460055",
+    "tick": -228170
+   },
+   "strikeReachedBeforeBid": 0,
+   "lastSwapEqualsDecisionReal": true
+  },
+  {
+   "day": "SPCX:2026-11-23",
+   "headersOk": true,
+   "range": [
+    -227340,
+    -226850
+   ],
+   "rangeMatchesEvidence": true,
+   "liqMatches": true,
+   "nSwaps": 13264,
+   "cacheIdentical": true,
+   "knockOut": {
+    "block": 121479555,
+    "logIndex": 114,
+    "sqrtPriceX96": "940061208441516851132368",
+    "tick": -226850
+   },
+   "strikeReachedBeforeBid": 0,
+   "lastSwapEqualsDecisionReal": true
+  }
+ ],
+ "knockOutAgreement": "the first post-bid real swap reaching the cap edge (independent archive read) is the swap whose target latched both local hooks in the re-run (KnockedOut event inside the replay batch) and is the old evidence's knockOut.realBlock/realLogIndex, on all three days; claimFunded and the latch sqrtPriceX96 equal the old evidence",
+ "dealERC20Test": "Anvil 1.3.5 fork at SPCX 2026-08-04 opening: anvil_dealERC20 set SPCX 1e20 and 1e27, NVDA 1e27 and USDG 1e9 and 1e18 wei correctly (balanceOf equal); it failed with 'no slot found' only for USDG 1e21 wei (above 64 bits)",
+ "firstMismatchAPAfterKnockOut": "on all 9 knock-out days the first A-vs-plain BalanceDelta mismatch is a later move than the old evidence's knock-out swap",
+ "secretScan": "no URL other than 127.0.0.1, no RPC host or key, no absolute local path in any file of the folder (cache included)"
+}
