@@ -1,0 +1,315 @@
+{
+ "token": "ETH",
+ "day": "2026-09-24",
+ "driver": "research/eth-floor-everyday/run.py",
+ "startedUtc": "2026-12-04T07:24:09Z",
+ "bounds": {
+  "opening": 26043610,
+  "openingTs": 1790207999,
+  "bid": 26044201,
+  "bidTs": 1790215151,
+  "decision": 26050743,
+  "decisionTs": 1790294339,
+  "expiry": 1790294400
+ },
+ "archiveChecks": {
+  "bidSlot0Equal": true,
+  "decisionSlot0Equal": true,
+  "firstSwapAfterOpening": 26043612,
+  "modelBlocksEqual": {
+   "opening": true,
+   "bid": true,
+   "decision": true
+  }
+ },
+ "realSwaps": 9313,
+ "replayBatchSize": 250,
+ "range": {
+  "uOpen": -197370,
+  "center": -197370,
+  "tickLower": 196680,
+  "tickUpper": 197170,
+  "strikeTick": 197170
+ },
+ "replayedMoves": {
+  "preBid": 422,
+  "postBid": 8891
+ },
+ "anvilPid": 50335,
+ "tickSpacing": 5,
+ "addresses": {
+  "hookA": "0x3a63660218Ee43ee18eCBdfCCc958cD938a82040",
+  "hookB": "0x92787BF215cFE92428924FC520Aa3538910d2040",
+  "lens": "0xa182157fde9f4cb0b8c7dbab6aba59c05faa016a",
+  "trader": "0x6e4553b6b90a19111807a196c3399dc374652dda",
+  "bgLP": "0x4052359a172cff156e732304a9486754eed793eb",
+  "plainLP": "0xff7a27d4167b951c7b5d0cf48869baddae073865",
+  "writerA": "0x48dd394dc75d365992c2b59b297c9fbf6b1cb435",
+  "writerB": "0xe0f5742619149ad7f054c1681be0125331d42028",
+  "holderA": "0x1e7c0036e46203a9b1f0b13fae4a4bf432c84314",
+  "holderB": "0x12b68c855e3c37a80ff88c1880537821d7f68bfe"
+ },
+ "funding": "storage write of the balance slot found by tracing balanceOf, verified by balanceOf",
+ "background": {
+  "liquidity": "2886000653205042929",
+  "tickLower": 195280,
+  "tickUpper": 199595
+ },
+ "lotLiquidity": "21621534879991921",
+ "deposit": {
+  "writerA_wethPaid": "12499999999999999874",
+  "writerB_wethPaid": "9999999999999999899",
+  "plain_wethPaid": "9999999999999999899",
+  "floorA_expected": "2499999999999999975",
+  "floorA_actual": "2499999999999999975"
+ },
+ "replaySecondsPreBid": 0.1,
+ "bidMark": {
+  "localSqrtPriceX96": "1531670389054897695807958622052055",
+  "realSqrtPriceX96": "1531670389054897695807958622052055",
+  "equal": true,
+  "localTick": 197400,
+  "realTick": 197400
+ },
+ "bidLocalTs": 1790215151,
+ "bid": {
+  "A": {
+   "ok": true,
+   "gas": 248132,
+   "tx": "0x309a3da7738dc6cb4c78ab5659ead4e35ddffc68529474bc8778ed986ee10bcf"
+  },
+  "B": {
+   "ok": true,
+   "gas": 248100,
+   "tx": "0xa9b026c12a9d41f386579044ae92f1ebd78278a8b805762bb4b857c7190575fa"
+  }
+ },
+ "premium": {
+  "A": "71246745",
+  "B": "56997396"
+ },
+ "replaySecondsPostBid": 0.7,
+ "replayGas": 595140434,
+ "replayCounters": {
+  "swapsReplayed": 9313,
+  "mismatchAB": 0,
+  "mismatchAP": 0,
+  "firstMismatchAP": 0,
+  "offTarget": 0
+ },
+ "decisionMark": {
+  "localSqrtPriceX96": "1528090808338743779852864309671445",
+  "realSqrtPriceX96": "1528090808338743779852864309671445",
+  "equal": true,
+  "localTick": 197353,
+  "realTick": 197353,
+  "plainEqual": true,
+  "hookBEqual": true
+ },
+ "phaseAtDecision": {
+  "A": "Live",
+  "B": "Live"
+ },
+ "decisionAboveStrike": false,
+ "strikeMarginRel": 0.009233110300357074,
+ "outcome": "lapse",
+ "holderLocalTs": 1790294339,
+ "holderActions": {
+  "A": "none",
+  "B": "none"
+ },
+ "holderTx": {},
+ "lensQuote": {},
+ "lensVsExecution": {},
+ "failedPath": {
+  "atDecision": {
+   "A": {
+    "call": "exercise(id, 1 wei, 0, max, '') by the holder (eth_call, not sent)",
+    "result": "ok",
+    "reason": null,
+    "phase": "Live"
+   },
+   "B": {
+    "call": "exercise(id, 1 wei, 0, max, '') by the holder (eth_call, not sent)",
+    "result": "ok",
+    "reason": null,
+    "phase": "Live"
+   }
+  },
+  "atExpiry": {
+   "A": {
+    "call": "exercise(id, 1 wei, 0, max, '') by the holder (eth_call, not sent)",
+    "result": "revert",
+    "reason": "WrongPhase(Lapsed)",
+    "phase": "Lapsed"
+   },
+   "B": {
+    "call": "exercise(id, 1 wei, 0, max, '') by the holder (eth_call, not sent)",
+    "result": "revert",
+    "reason": "WrongPhase(Lapsed)",
+    "phase": "Lapsed"
+   }
+  }
+ },
+ "closes": {
+  "closeA": true,
+  "closeB": true
+ },
+ "hookResidualClaims": {
+  "A": {
+   "usdc": "0",
+   "weth": "0"
+  },
+  "B": {
+   "usdc": "0",
+   "weth": "0"
+  }
+ },
+ "results": {
+  "holderA": {
+   "wethDelta": "0",
+   "usdcDelta": "-71246745",
+   "net_USDC": -71.246745,
+   "net_bp": -26.546798425418906
+  },
+  "holderB": {
+   "wethDelta": "0",
+   "usdcDelta": "-56997396",
+   "net_USDC": -56.997396,
+   "net_bp": -21.237438740335126
+  },
+  "writerA": {
+   "wethDelta": "-1",
+   "usdcDelta": "71246745",
+   "value_USDC": 71.246745,
+   "vsPlain_USDC": 71.246745,
+   "vsPlain_bp": 26.546798425418906
+  },
+  "writerB": {
+   "wethDelta": "-1",
+   "usdcDelta": "56997396",
+   "value_USDC": 56.997395999999995,
+   "vsPlain_USDC": 56.997396,
+   "vsPlain_bp": 21.237438740335126
+  },
+  "plainLP": {
+   "wethDelta": "-1",
+   "usdcDelta": "0",
+   "value_USDC": -2.6881954439213493e-15
+  },
+  "holderAminusB_USDC": -14.249349000000002,
+  "holderAminusB_bp": -5.3093596850837805,
+  "premiumA_USDC": 71.246745,
+  "premiumB_USDC": 56.997396,
+  "lotValueOpen_USDC": 26838.168527237664,
+  "decisionPrice_USDC": 2688.1954439213496
+ },
+ "conservation": {
+  "sumOfDeltasOverTrackedAccounts": {
+   "weth": "0",
+   "usdc": "0"
+  },
+  "zero": true,
+  "balancesStart": {
+   "PoolManager": {
+    "weth": "1028064689667814431767",
+    "usdc": "80588727264235"
+   },
+   "hookA": {
+    "weth": "0",
+    "usdc": "0"
+   },
+   "hookB": {
+    "weth": "0",
+    "usdc": "0"
+   },
+   "lens": {
+    "weth": "0",
+    "usdc": "0"
+   },
+   "trader": {
+    "weth": "1000000000000000000000000000",
+    "usdc": "1000000000000000000"
+   },
+   "bgLP": {
+    "weth": "1000000000000000000000000000",
+    "usdc": "1000000000000000000"
+   },
+   "plainLP": {
+    "weth": "100000000000000000000",
+    "usdc": "0"
+   },
+   "writerA": {
+    "weth": "100000000000000000000",
+    "usdc": "0"
+   },
+   "writerB": {
+    "weth": "100000000000000000000",
+    "usdc": "0"
+   },
+   "holderA": {
+    "weth": "0",
+    "usdc": "1000000000000000"
+   },
+   "holderB": {
+    "weth": "0",
+    "usdc": "1000000000000000"
+   },
+   "deployer": {
+    "weth": "0",
+    "usdc": "0"
+   }
+  },
+  "balancesEnd": {
+   "PoolManager": {
+    "weth": "17491336562447149443506",
+    "usdc": "128217152395756"
+   },
+   "hookA": {
+    "weth": "0",
+    "usdc": "0"
+   },
+   "hookB": {
+    "weth": "0",
+    "usdc": "0"
+   },
+   "lens": {
+    "weth": "0",
+    "usdc": "0"
+   },
+   "trader": {
+    "weth": "1000000119898277574518388514",
+    "usdc": "999999590553381289"
+   },
+   "bgLP": {
+    "weth": "999983416829849646146599750",
+    "usdc": "999952781021487190"
+   },
+   "plainLP": {
+    "weth": "99999999999999999999",
+    "usdc": "0"
+   },
+   "writerA": {
+    "weth": "99999999999999999999",
+    "usdc": "71246745"
+   },
+   "writerB": {
+    "weth": "99999999999999999999",
+    "usdc": "56997396"
+   },
+   "holderA": {
+    "weth": "0",
+    "usdc": "999999928753255"
+   },
+   "holderB": {
+    "weth": "0",
+    "usdc": "999999943002604"
+   },
+   "deployer": {
+    "weth": "0",
+    "usdc": "0"
+   }
+  }
+ },
+ "finishedUtc": "2026-12-04T07:24:19Z"
+}

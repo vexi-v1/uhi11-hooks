@@ -1,0 +1,237 @@
+{
+ "title": "RangeCall escrowed floor (hook A floorBps 2500, twin B floorBps 0, hookless plain pool) replayed on every ETH day of the floor-curator model, on Anvil forks of Ethereum mainnet (chain 1)",
+ "writtenUtc": "2026-12-04T07:15:57Z",
+ "writtenUtcSource": "output of `date -u` on the machine that wrote this file, immediately before writing it; written before any fork was started and before this folder read anything from the archive endpoint",
+ "hookSource": {
+  "repoCommit": "e6fb8bb672a78ac73abe3c28bbfe160873db12c5",
+  "files": "src/rangecall/RangeCallHook.sol, RangeCallExerciseLens.sol (unchanged since commit 301e441 of research/stock-floor-second-driver)"
+ },
+ "whatThisIs": "An executed confirmation, NOT a blind test. The outcome of every one of the 90 days is already known from the floor-curator model (research/floor-curator/results/terms.csv, rows with asset ETH: 79 lapse, 5 knockOut, 4 exercise, 2 void), and the author read those rows (outcome, blocks, strike, cap, decision price) before writing this file. The holderBp_* and premiumBp_* columns were present in the same file. What is new is that every day is executed on a fork of Ethereum mainnet with the current hook, the official v4 PoolManager, real WETH and real USDC, replaying every real swap of the day, and that the executed values are compared with the model under the tolerance below.",
+ "notRead": "Before writing this file the author had read: research/stock-floor-everyday/PREREG.json, research/stock-floor-second-driver/{PREREG.json, README.md, run.py, archive.py, repeat.py, report.py, sol/SDActor.sol}, research/floor-curator/README.md (Headline and ETH pool sections), research/floor-curator/curator.py lines 36-195 (the model's term, holder and tolerance functions), research/floor-curator/results/terms.csv (ETH rows), research/floor-curator/results/eth-provenance.json (pool candidates) and the first two entries of research/floor-curator/cache/eth/days-ETH.json. Nothing was forked or fetched by this folder before this file was written.",
+ "chain": {
+  "chainId": 1,
+  "name": "Ethereum mainnet",
+  "blockTime": "12 s slots (some slots empty); day boundaries are found from block headers, not from a block rate"
+ },
+ "pool": {
+  "venue": "Uniswap v3 USDC/WETH, fee 500 (0.05%), the highest-USDC-volume WETH/USDC pool of 2026-09-04..2026-12-02 by the floor-curator pool rule",
+  "pool": "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640",
+  "base": "WETH 0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2 (18 decimals)",
+  "quote": "USDC 0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48 (6 decimals)",
+  "order": "Token order is fixed by address: USDC (0xa0b8...) < WETH (0xc02a...), so USDC is currency0 and the base WETH is currency1 (baseIsCurrency0 = false, u = -tick), on the real v3 pool and on all three local v4 pools. Re-read from the pool's token0() at each opening block; a mismatch stops the run.",
+  "poolManager": "0x000000000004444c5dc75cb358380d2e3de08a90 (official Uniswap v4 PoolManager on Ethereum mainnet, as recorded in research/floor-curator/results/eth-provenance.json)",
+  "create2Deployer": "0x4e59b44847b379578588920ca78fbf26c0b4956c"
+ },
+ "everydayRuleVerbatim": {
+  "dayBoundaries": {
+   "opening": "last block with timestamp < D 00:00:00 UTC; the fork is pinned at this block",
+   "hours": "for h = 1..23: the first block with timestamp >= D 00:00:00 + h hours",
+   "bid": "the first block with timestamp >= D 01:59:00 UTC",
+   "decision": "the last block with timestamp < D 23:59:00 UTC",
+   "crossCheck": "where research/stock-replay/results/01-days.json has the same day, its opening, bid and decision blocks must be equal; a mismatch is reported and the blocks found here are used"
+  },
+  "termGeometry": {
+   "source": "research/stock-floor-ant (unchanged), with the stock-replay orientation rule for a stock that is currency0",
+   "range": "u = tick if the stock is currency0, else -tick; center = ceil(u_open / 10) * 10; strike edge u = center + 200; cap u = center + 690; width 490 ticks",
+   "schedule": "auction 01:00 to 02:00 UTC, reserve 20 bp, Dutch start by the hook's rule, one late bid in the block after the 01:59 bid mark's swaps, expiry D+1 00:00:00 UTC",
+   "lot": "liquidity sized for 100 stock tokens of range base; hook A floorBps 2500 escrows ceil(base x 2500 / 10000); twin hook B floorBps 0; a hookless plain pool gets the same range and liquidity",
+   "pools": "three v4 pools on the official PoolManager at the real opening sqrtPriceX96, fee 500, tick spacing = the first of 10, 5, 2, 1 whose hookless pool id is free; background liquidity = the real pool's active liquidity at the opening block, uniform over [min path tick - 2000, max path tick + 2000]"
+  },
+  "outcomeClasses": {
+   "void": "the series is Void at the bid (the range was entered before the sale); no right is sold",
+   "unsold": "the bid reverts for another reason (for example TooCloseToStrike); no right is sold",
+   "knockOut": "a sampled-path swap latches the series (KnockedOut on both hooks)",
+   "liveExercise": "live at the decision mark and the mark is above the strike price",
+   "lapse": "live at the decision mark and the mark is at or below the strike price"
+  },
+  "holderRule": {
+   "principle": "The holder acts rationally at the decision mark: it exercises only when that is worth more at the mark than the alternative (lapse when live, claim() after a knock-out).",
+   "liveExercise": "exercise everything on both hooks at the decision mark with the lens calldata: A takes range remainder + floor, B the remainder",
+   "lapse": "no exercise; the right lapses; the floor returns to writer A at close",
+   "knockOut": "hook B: claim(). Hook A: exerciseWithMinBase for the whole escrow if the decision mark is above the strike price, otherwise claim(). The full floor proof of research/stock-floor-ant runs on every knock-out day as branches from the decision parent; only the rational branch enters the summary",
+   "noSale": "the holder pays and receives nothing"
+  },
+  "recordPerDay": [
+   "outcome class",
+   "premium paid on hook A and on twin B",
+   "holder net on A and on B after premiums: value at the decision mark of what the right delivered minus the premium",
+   "writer vs a plain LP on A and on B: writer A minus (plain LP + held floor), writer B minus plain LP, at the decision mark after expiry",
+   "on exercise and knock-out days: focal transaction hash and gas (live exercise on A and B; knock-out swap on A, focal exerciseWithMinBase on A)",
+   "lens quote equals execution (exercise and knock-out days)",
+   "token conservation (each holder transaction and the whole lifecycle)"
+  ]
+ },
+ "adaptations": {
+  "asset": "stock token -> WETH (the base); USDG -> USDC (the quote). 'stock' in the verbatim rule reads as WETH, 'USDG' as USDC.",
+  "chainAndPool": "Robinhood Chain 4663 Uniswap v3 stock/USDG pools -> Ethereum mainnet Uniswap v3 USDC/WETH 0.05% (pool above). The Anvil fork is pinned at the opening block of each day on Ethereum mainnet; the v4 pools are created on the official mainnet PoolManager.",
+  "lot": "'liquidity sized for 100 stock tokens of range base' -> liquidity sized for 10 WETH of range base: the largest liquidity whose range base (v4 LiquidityAmounts.getLiquidityForAmount1 on the range edges, exact TickMath) is at most 10 * 10^18 wei. In value: 100 NVDA tokens were about 18,000-20,000 USDG in Nov 2026; 10 WETH is about 16,200 to 28,000 USDC over this window (opening prices 1,619 to 2,776 USDC per WETH in terms.csv). Hook A escrows ceil(base x 2500 / 10000) WETH; twin B none; the plain pool gets the same range and liquidity.",
+  "maxBaseAndMinLot": "openSeries maxBase = 100 WETH (10x the lot, as 1000 tokens was 10x the stock lot); minLotQuote of both hooks = 1 USDC (1e6 wei), the hook's floor value.",
+  "dayList": "the stock rule's 'most recent 30 complete UTC days' -> every ETH day in research/floor-curator/results/terms.csv (90 days, listed below, none dropped)",
+  "dayBoundariesCrossCheck": "the stock rule's cross-check against research/stock-replay/results/01-days.json -> the opening, bid and decision blocks found here must equal openingBlock, bidBlock, decisionBlock of the ETH row of terms.csv; a mismatch is reported and the blocks found here are used",
+  "path": "the stock rule's sampled path (hourly marks plus two swap marks) -> EVERY real Swap event of the real v3 pool in blocks (opening, decision], in (block, logIndex) order, as in research/stock-floor-second-driver: one constructed swap per pool (A, B, plain) per swap whose post-swap sqrtPriceX96 differs from the previous one, with sqrtPriceLimitX96 = that post-swap price. Swaps of blocks <= the bid block run before the bid, later ones after it; nothing after the decision block. Swaps are sent in batches of 250 targets per transaction (one PoolManager unlock per batch); no swap is dropped or merged. Source: eth_getLogs on the archive endpoint in 2,000-block windows, cached in this folder's cache/ (gitignored); the floor-curator swap cache is not used for the replay. Check: the last replayed post-swap price must equal the archive slot0 at the bid and decision blocks.",
+  "background": "every pool gets the real v3 pool's liquidity() at the opening block, uniform over [min path tick - 2000, max path tick + 2000] rounded outward to the spacing, where the path is every real swap of the day (opening tick included).",
+  "bid": "one bidder per hook (two EOAs, holder A and holder B), maxPrice = uint256 max, in a local block whose timestamp is the real bid block's timestamp, after every real swap of blocks up to the bid block. AuctionVoid -> void, other reverts -> unsold.",
+  "decision": "the holder's transactions are in a local block whose timestamp is the real decision block's timestamp, after every real swap up to and including the decision block.",
+  "exits": "No swap after the decision mark. One block at expiry; close() any Void or Lapsed series; each writer claimPremium() if sold and redeem(); the plain LP removes its whole range; all at the decision price.",
+  "floorProofBranches": "The stock rule's side branches of the floor proof on knock-out days are not run (only the rational branch, as in research/stock-floor-second-driver). In their place each day records a failed-path state (below).",
+  "funding": "balances are written into the token's balance slot found by tracing balanceOf (last SLOAD), verified by balanceOf; anvil_dealERC20 is not relied on.",
+  "time": "Ethereum has 12-second slots, so the bid block is the first block at or after 01:59:00 (usually 01:59:00 to 01:59:11) and the decision block the last block before 23:59:00; the hook's Dutch price is read at the bid block's own timestamp, the same clock the model uses."
+ },
+ "failedPath": "Recorded where the rule has a reverting branch: void or unsold days -> the bid's revert reason on both hooks, the phase of both series after it, and that the reverted bid moved no token of the holder; knock-out days -> an eth_call of exercise(id, 1 wei, 0, max, '') by each holder at the decision mark (the hook must refuse a remainder exercise after a knock-out) with its revert reason; lapse days -> the same eth_call at the decision mark (live but rationally not exercised: it must succeed as a call, and is not sent) and again at expiry (must revert); live exercise days -> the same eth_call after the full exercise (must revert).",
+ "days": {
+  "rule": "Every ETH day in research/floor-curator/results/terms.csv: 2026-09-04 through 2026-12-02 inclusive, 90 days. No day is dropped for its outcome, weekday, volume or price move.",
+  "list": [
+   "2026-09-04",
+   "2026-09-05",
+   "2026-09-06",
+   "2026-09-07",
+   "2026-09-08",
+   "2026-09-09",
+   "2026-09-10",
+   "2026-09-11",
+   "2026-09-12",
+   "2026-09-13",
+   "2026-09-14",
+   "2026-09-15",
+   "2026-09-16",
+   "2026-09-17",
+   "2026-09-18",
+   "2026-09-19",
+   "2026-09-20",
+   "2026-09-21",
+   "2026-09-22",
+   "2026-09-23",
+   "2026-09-24",
+   "2026-09-25",
+   "2026-09-26",
+   "2026-09-27",
+   "2026-09-28",
+   "2026-09-29",
+   "2026-09-30",
+   "2026-10-01",
+   "2026-10-02",
+   "2026-10-03",
+   "2026-10-04",
+   "2026-10-05",
+   "2026-10-06",
+   "2026-10-07",
+   "2026-10-08",
+   "2026-10-09",
+   "2026-10-10",
+   "2026-10-11",
+   "2026-10-12",
+   "2026-10-13",
+   "2026-10-14",
+   "2026-10-15",
+   "2026-10-16",
+   "2026-10-17",
+   "2026-10-18",
+   "2026-10-19",
+   "2026-10-20",
+   "2026-10-21",
+   "2026-10-22",
+   "2026-10-23",
+   "2026-10-24",
+   "2026-10-25",
+   "2026-10-26",
+   "2026-10-27",
+   "2026-10-28",
+   "2026-10-29",
+   "2026-10-30",
+   "2026-10-31",
+   "2026-11-01",
+   "2026-11-02",
+   "2026-11-03",
+   "2026-11-04",
+   "2026-11-05",
+   "2026-11-06",
+   "2026-11-07",
+   "2026-11-08",
+   "2026-11-09",
+   "2026-11-10",
+   "2026-11-11",
+   "2026-11-12",
+   "2026-11-13",
+   "2026-11-14",
+   "2026-11-15",
+   "2026-11-16",
+   "2026-11-17",
+   "2026-11-18",
+   "2026-11-19",
+   "2026-11-20",
+   "2026-11-21",
+   "2026-11-22",
+   "2026-11-23",
+   "2026-11-24",
+   "2026-11-25",
+   "2026-11-26",
+   "2026-11-27",
+   "2026-11-28",
+   "2026-11-29",
+   "2026-11-30",
+   "2026-12-01",
+   "2026-12-02"
+  ],
+  "modelClasses": {
+   "knockOut": [
+    "2026-09-11",
+    "2026-09-18",
+    "2026-10-29",
+    "2026-10-31",
+    "2026-11-04"
+   ],
+   "exercise": [
+    "2026-10-13",
+    "2026-11-15",
+    "2026-11-21",
+    "2026-11-22"
+   ],
+   "void": [
+    "2026-09-21",
+    "2026-10-30"
+   ],
+   "lapse": "the other 79"
+  },
+  "notForkedOnlyIf": "A day is reported as notForked, and still listed, only if the fork or the archive read fails after retries; the README names every such day."
+ },
+ "timeBudget": {
+  "rule": "About 75 minutes of wall time in all. Order: the 5 model knock-out days and the 4 model exercise days first, then the 2 void days, then the other days in date order from the most recent (2026-12-02 backwards). If time runs out the README states exactly which days did not run.",
+  "parallel": "at most 3 Anvil forks at a time (the endpoint rate-limits)"
+ },
+ "comparisonWithModel": {
+  "modelFields": "terms.csv ETH row: outcome (exercise = liveExercise), holderBp_f2500 (hook A), holderBp_f0 (twin B), premiumBp_f2500, premiumBp_f0; all in bp of the lot's opening value",
+  "forkFields": "outcome class; holder A - B in bp of the lot's value at the open (10 WETH range base x opening price); also holder A, holder B, premium A, premium B in bp",
+  "tolerance": "Outcome class must be identical. A bp field agrees if |fork - model| <= max(0.10 bp, 0.2% of |fork|) (the floor-curator model's own fork tolerance, curator.py tol()). Every disagreement is listed with its size and cause.",
+  "notCompared": "Writer vs plain LP is reported but not counted against the model: the model's writer is the mirror of the holder against a plain LP removed at the same moment, with no fees, while the fork's writer vs plain includes swap fees on a uniform copy of real liquidity, and the plain LP keeps its range after a knock-out."
+ },
+ "statistics": {
+  "series": [
+   "premiumA_USDC",
+   "premiumB_USDC",
+   "holderA_USDC",
+   "holderB_USDC",
+   "holderAminusB_USDC",
+   "writerA_vsPlain_USDC",
+   "writerB_vsPlain_USDC",
+   "and the same in bp of the lot's value at the open"
+  ],
+  "over": "all 90 days (no-sale days count 0 for the holder) and over sold days",
+  "summary": "count per outcome class, mean, median, the share of the mean due to the single largest day (largest |x_i|: x_max / sum x_i) and due to the largest three days (sum of the three largest |x_i| days' x_i / sum x_i), and the mean without them"
+ },
+ "repeatability": {
+  "rule": "run1 runs every day once. run2 re-runs 6 days: 2 drawn from the model's 5 knock-out days and 4 from the other 85. Passes only if every field is identical except fields that depend on the CREATE2 salt (hook addresses, transaction hashes, replay gas) and wall-clock fields.",
+  "seed": 20261204,
+  "draw": "rng = random.Random(20261204); KO = sorted(rng.sample(modelKnockOutDays, 2)); OTHER = sorted(rng.sample([d for d in days.list if d not in modelKnockOutDays], 4)) (Python 3 random, one rng, in that order)",
+  "knockOut": [
+   "2026-09-11",
+   "2026-10-31"
+  ],
+  "other": [
+   "2026-09-15",
+   "2026-09-28",
+   "2026-10-02",
+   "2026-10-21"
+  ]
+ },
+ "notClaims": "Local chain id 31337, local timestamps and gas; one bidder per hook at the hook's own falling Dutch price, no competing demand; background liquidity is a uniform copy of the real pool's active liquidity at the opening, not the real tick map, so every fee figure (writer vs plain) depends on that copy; outcomes are known in advance from the model."
+}
