@@ -14,6 +14,7 @@ import {LiquidityAmounts} from "v4-periphery/src/libraries/LiquidityAmounts.sol"
 
 interface IERC20Min {
     function transferFrom(address from, address to, uint256 amount) external returns (bool);
+    function balanceOf(address who) external view returns (uint256);
 }
 
 interface IV3PoolMin {
@@ -91,6 +92,7 @@ contract LiveSwapper is IUnlockCallback {
         bool zeroForOne = IV3PoolMin(pool).token1() == tokenOut;
         if (!zeroForOne && IV3PoolMin(pool).token0() != tokenOut) revert NotActivePool();
         (_v3Pool, _v3Payer, _v3MaxIn) = (pool, msg.sender, maxIn);
+        uint256 before = IERC20Min(tokenOut).balanceOf(msg.sender);
         (int256 a0, int256 a1) = IV3PoolMin(pool).swap(
             msg.sender,
             zeroForOne,
@@ -99,8 +101,10 @@ contract LiveSwapper is IUnlockCallback {
             ""
         );
         (_v3Pool, _v3Payer, _v3MaxIn) = (address(0), address(0), 0);
-        if (uint256(-(zeroForOne ? a1 : a0)) < amountOut) revert OutputShort();
-        paid = uint256(zeroForOne ? a0 : a1);
+        // Judged by what the caller actually received, not by what the pool reports.
+        if (IERC20Min(tokenOut).balanceOf(msg.sender) < before + amountOut) revert OutputShort();
+        int256 cost = zeroForOne ? a0 : a1;
+        paid = cost > 0 ? uint256(cost) : 0;
     }
 
     /// @notice The v3 pool asks for its input here. Only the pool `buyV3` is swapping on may call, and only the
@@ -111,6 +115,7 @@ contract LiveSwapper is IUnlockCallback {
             ? (IV3PoolMin(msg.sender).token0(), uint256(amount0Delta))
             : (IV3PoolMin(msg.sender).token1(), uint256(amount1Delta));
         if (owed > _v3MaxIn) revert CostAboveMax();
+        _v3MaxIn -= owed; // the maximum is for the whole call, however many times the pool calls back
         (bool ok, bytes memory ret) = token.call(abi.encodeCall(IERC20Min.transferFrom, (_v3Payer, msg.sender, owed)));
         if (!ok || (ret.length != 0 && !abi.decode(ret, (bool)))) revert TransferFailed();
     }

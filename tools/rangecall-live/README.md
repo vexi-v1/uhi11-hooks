@@ -28,8 +28,8 @@ pool price), so that a wallet holding only USDG and ETH can run everything.
 After the last step the script checks eleven things (twelve with `--buy-stock`) and writes one JSON file: the hook has the `0x2040`
 flags and fits EIP-170, the right was sold in the auction, the series was knocked out inside the swap and
 its claim was funded there, the floor was delivered after the knock-out, the claim paid equals the claim
-funded, the lens quote equals the execution, tokens are conserved over every tracked account, the swapper
-and the lens hold nothing, and every transaction succeeded.
+funded, the lens quote equals the execution, every token that left or entered our accounts is matched by a
+transfer in our own transactions, the swapper and the lens hold nothing, and every transaction succeeded.
 
 ## Rehearse (spends nothing)
 
@@ -55,25 +55,25 @@ Evidence: [`evidence/`](evidence).
 
 | | NVDA, two accounts | NVDA, one account | SPCX, two accounts | NVDA, one account, `--buy-stock` | SPCX, two accounts, `--buy-stock` |
 | --- | --- | --- | --- | --- | --- |
-| Fork block | 129733675 | 129733755 | 129733822 | 129733896 | 129733977 |
+| Fork block | 129740303 | 129740400 | 129740493 | 129740568 | 129740647 |
 | Stock is | currency1 | currency1 | currency0 | currency1 | currency0 |
-| Pool price (USDG) | 144.338920 | 144.338920 | 134.718610 | 144.338920 | 134.792329 |
-| Strike / cap (USDG) | 147.400444 / 154.802567 | 147.400444 / 154.802567 | 137.435744 / 144.337461 | 147.400444 / 154.802567 | 137.573241 / 144.481864 |
-| Stock bought from the real pool | no | no | no | 0.063 for 9.097923 USDG | 0.063 for 8.496178 USDG |
-| Writer deposits (stock) | 0.062499999999997815 | 0.062499999999997815 | 0.062499999999998312 | 0.062499999999997815 | 0.062499999999999203 |
-| Premium paid in the auction (USDG) | 0.073612 | 0.073612 | 0.068720 | 0.073704 | 0.068703 |
-| Knock-out swap: USDG paid for 0.05 stock | 7.556588 | 7.556588 | 7.045740 | 7.556588 | 7.052790 |
-| Claim funded in that swap (USDG) | 0.182785 | 0.182785 | 0.170428 | 0.182785 | 0.170599 |
-| Floor delivered after the knock-out (stock) | 0.012499999999999563 | 0.012499999999999563 | 0.012499999999999663 | 0.012499999999999563 | 0.012499999999999841 |
-| Strike paid / claim received (USDG) | 1.842506 / 0.182785 | 1.842506 / 0.182785 | 1.717947 / 0.170428 | 1.842506 / 0.182785 | 1.719666 / 0.170599 |
-| Writer redeems (USDG) | 9.289919 | 9.289919 | 8.661977 | 9.290011 | 8.670558 |
-| Transactions / gas | 15 / 9,500,283 | 15 / 9,466,083 | 15 / 9,513,467 | 17 / 9,701,963 | 18 / 9,764,519 |
+| Pool price (USDG) | 144.929450 | 144.929450 | 135.355620 | 144.929450 | 135.355620 |
+| Strike / cap (USDG) | 147.991197 / 155.422986 | 147.991197 / 155.422986 | 138.124609 / 145.060920 | 147.991197 / 155.422986 | 138.124609 / 145.060920 |
+| Stock bought from the real pool | no | no | no | 0.063 for 9.135145 USDG | 0.063 for 8.531682 USDG |
+| Writer deposits (stock) | 0.062499999999999062 | 0.062499999999999062 | 0.062499999999999335 | 0.062499999999999062 | 0.062499999999999335 |
+| Premium paid in the auction (USDG) | 0.073904 | 0.073996 | 0.068978 | 0.073904 | 0.069064 |
+| Knock-out swap: USDG paid for 0.05 stock | 7.586873 | 7.586873 | 7.081056 | 7.586873 | 7.081056 |
+| Claim funded in that swap (USDG) | 0.183518 | 0.183518 | 0.171283 | 0.183518 | 0.171283 |
+| Floor delivered after the knock-out (stock) | 0.012499999999999813 | 0.012499999999999813 | 0.012499999999999867 | 0.012499999999999813 | 0.012499999999999867 |
+| Strike paid / claim received (USDG) | 1.849890 / 0.183518 | 1.849890 / 0.183518 | 1.726558 / 0.171283 | 1.849890 / 0.183518 | 1.726558 / 0.171283 |
+| Writer redeems (USDG) | 9.327147 | 9.327239 | 8.705307 | 9.327147 | 8.705393 |
+| Transactions / gas | 15 / 9,560,384 | 15 / 9,538,496 | 15 / 9,561,055 | 17 / 9,754,416 | 18 / 9,839,452 |
 
 In the two-account runs the buyer ends with every stock token the writer deposited, less one wei, and the
 writer ends with the buyer's USDG, less two units; that dust stays in the PoolManager. The hook, the swapper
 and the lens end with nothing. In the one-account run the same address is on both sides, so its balance
 changes only by that dust and by gas. With `--buy-stock` the one account ends with the 0.063 stock tokens
-it bought and 9.097925 USDG less; at most it had 18.387936 USDG committed.
+it bought and 9.135147 USDG less; at most it had 18.462294 USDG committed.
 
 The writer could redeem straight after the exercise: the floor was gone, so nothing was pending and the
 script did not wait for expiry.
@@ -96,13 +96,16 @@ passed as `--keystore <file> --password-file <file>`, with `--lead 120`. It took
 [`evidence/rehearsal-nvda-keystore.json`](evidence/rehearsal-nvda-keystore.json). The keystores held test
 accounts and were deleted afterwards.
 
-A sixth rehearsal is the smallest real setup: one keystore-signed wallet, `--buy-stock`, and nothing but
-19.651743 USDG (exactly what the funding check asks for) and ETH. It took 2 minutes 33 seconds, 17
-transactions and 9,689,663 gas, and passed all twelve checks:
+A sixth rehearsal is the smallest real setup: one keystore-signed wallet, `--buy-stock --max-price 160`, and
+nothing but 19.728279 USDG (exactly what the funding check asks for) and ETH. It took 2 minutes 31 seconds,
+17 transactions and 9,761,199 gas, and passed all twelve checks:
 [`evidence/rehearsal-nvda-keystore-buy-stock.json`](evidence/rehearsal-nvda-keystore-buy-stock.json).
+`verify.py` then re-derived the run from that fork's receipts and passed 14 of 14:
+[`evidence/rehearsal-nvda-keystore-buy-stock.verify.json`](evidence/rehearsal-nvda-keystore-buy-stock.verify.json).
 
-The fourth and fifth rehearsals were made before `buyV3` was added to the swapper; the transactions they
-send are unchanged.
+The fourth and fifth rehearsals were made before `buyV3` and the transfer-based conservation check were
+added. The transactions they send are unchanged; their files name the conservation check
+`tokensConservedOverTrackedAccounts`.
 
 ## Run it for real
 
@@ -129,6 +132,17 @@ python3 tools/rangecall-live/run.py live --build <scratch>/out --out <new file.j
     --writer-signer "--account <writer keystore> --password-file <file>" \
     --buyer-signer "--account <buyer keystore> --password-file <file>"
 ```
+
+One wallet holding only USDG and ETH:
+
+```
+python3 tools/rangecall-live/run.py live --one-account --buy-stock --max-price <USDG per token> \
+    --build <scratch>/out --out <new file.json> --writer-signer "--account <keystore> --password-file <file>"
+```
+
+`--max-price` is required with `--buy-stock` on the real network. It is an absolute ceiling on what the
+purchase may pay per token: the run stops before sending anything if the pool price is above it. Take it
+from an independent quote of the stock, not from this pool.
 
 On the real network the script refuses a `--private-key` or a `--mnemonic` on the command line.
 
@@ -170,14 +184,34 @@ swapper can use them, each only for its own caller.
   stock that budget bought, at prices up to the cap, and the run would stop without a knock-out.
 - **`--buy-stock` is a real purchase.** It trades against the real stock pool, pays that pool's fee and
   price impact (capped at 3% above the pool price, otherwise it reverts), and needs a v3-style pool that
-  calls `uniswapV3SwapCallback`. `buyV3` was added after the independent review and has not been reviewed
-  by anyone else. It can only pull from the account that calls it, only while that call runs, and only up to
-  the stated maximum.
+  calls `uniswapV3SwapCallback`. A second read-only review covered `buyV3` with mock-pool tests: only the
+  caller of `buyV3` can be made to pay, only while that call runs, and at most the stated maximum over the
+  whole call. Its findings are fixed: the maximum is counted across callbacks, the output is judged by the
+  caller's balance, the price ceiling is absolute (`--max-price`), and the conservation check no longer
+  depends on the balances of shared contracts. The wallet ends holding the stock it bought; nothing sells it.
 - **`rehearse` passes the RPC URL to `anvil` as an argument**, so it is visible in the local process
   list while the rehearsal runs. `live` passes it only through the environment.
 - **Not tested with a password prompt or a hardware wallet.** Keystore signing was rehearsed with a
   password file. Typing the password at a prompt fifteen times, or confirming on a device, was not, and
   either may not fit the `--lead` window.
+
+## Verify a run
+
+```
+python3 tools/rangecall-live/verify.py --evidence <file.json> --build <scratch>/out --out <verify.json>
+```
+
+`verify.py` sends nothing. It takes only the transaction hashes and addresses from the evidence file, then
+asks the chain: every transaction is mined, succeeded and came from the stated account; the hook address is
+the CREATE2 address of this repository's build with the recorded constructor arguments, and that
+transaction deployed it; the hook has the `0x2040` flags and fits EIP-170; `Sold`, `KnockedOut` (inside the
+swap sent to the swapper), `Exercised` and `Redeemed` are in the receipts; the stock token's own transfer to
+the buyer in the exercise equals the floor; the claim paid equals the claim funded; the series is settled
+and our contracts hold no tokens. It prints whether the endpoint is a local fork.
+
+Tested three ways: the sixth rehearsal passes 14 of 14 on its own fork; the same file with a changed salt
+fails; and the same file checked against the real chain fails 10 of 14, because those transactions do not
+exist there. A rehearsal cannot pass as a real run.
 
 ## What a real run would and would not show
 
@@ -195,5 +229,6 @@ an outside buyer would pay for the right, or what a writer earns. For that see
 | File | What |
 | --- | --- |
 | [`run.py`](run.py) | The runner: `rehearse` and `live` |
+| [`verify.py`](verify.py) | Re-derives a run from chain receipts and state. Sends nothing |
 | [`sol/LiveSwapper.sol`](sol/LiveSwapper.sol) | A minimal router: one exact-input v4 swap toward a price limit, and one exact-output buy from a v3-style pool, each paid by and delivered to the caller. No owner, holds nothing between calls |
-| [`evidence/`](evidence) | The eight rehearsal files above |
+| [`evidence/`](evidence) | The eight rehearsal files above and one verification |

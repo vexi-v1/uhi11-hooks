@@ -50,6 +50,10 @@ def keccak(x):
     return subprocess.check_output(["cast", "keccak", x], text=True).strip()
 
 
+def transfer_topic():
+    return keccak("Transfer(address,address,uint256)")
+
+
 def w(v):
     if isinstance(v, bool):
         v = int(v)
@@ -98,6 +102,7 @@ class Net:
         self.url, self.rehearse, self.signers, self.addr = url, rehearse, signers, addrs
         self.txs = []
         self.on_send = None  # called after every transaction, to save the evidence so far
+        self.transfers = []  # every ERC-20 Transfer in our own receipts: (token, from, to, value)
 
     def scrub(self, s):
         s = (s or "").replace(self.url, "<rpc>").replace(self.url.rstrip("/"), "<rpc>")
@@ -141,6 +146,10 @@ class Net:
              "block": int(r["blockNumber"], 16), "timestamp": None,
              "gasUsed": int(r["gasUsed"], 16), "effectiveGasPrice": int(r.get("effectiveGasPrice", "0x0"), 16)}
         self.txs.append(t)  # recorded before any further read
+        for lg in r.get("logs", []):
+            if len(lg["topics"]) == 3 and lg["topics"][0] == transfer_topic():
+                self.transfers.append((lg["address"].lower(), "0x" + lg["topics"][1][-40:], "0x" + lg["topics"][2][-40:],
+                                       int(lg["data"], 16) if len(lg["data"]) > 2 else 0))
         for _ in range(10):  # a lagging node may not have the block yet
             blk = self.rpc("eth_getBlockByNumber", [r["blockNumber"], False])
             if blk:
@@ -247,8 +256,6 @@ def lifecycle(net, a, rec, art, abi):
     rec["range"] = {"tickLower": lo, "tickUpper": hi, "lotStockWei": str(lot)}
 
     tracked = {"writer": W, "buyer": B, "PoolManager": PM}
-    if a.buy_stock:
-        tracked["stockPool"] = cfg["pool"]  # the real pool the writer buys its stock from
     snaps = []
 
     def snap(label):
@@ -294,6 +301,8 @@ def lifecycle(net, a, rec, art, abi):
     if a.buy_stock:
         want = lot * 126 // 100  # the lot, its 25% floor and a little dust
         cap_in = math.ceil(want * price_q_per_s(sp_now, stock0) * Fraction(103, 100))
+        if a.max_price:  # an absolute ceiling, so a pool price that is already off cannot raise the cost
+            cap_in = min(cap_in, math.ceil(want * Fraction(a.max_price) / unit))
         net.send("writer", USDG, cd("approve(address,uint256)", swapper, cap_in), "approve USDG -> swapper")
         s_before, q_before = bal(net, stock, W), bal(net, USDG, W)
         r = net.send("writer", swapper, cd("buyV3(address,address,uint256,uint256)", cfg["pool"], stock, want, cap_in),
@@ -398,10 +407,20 @@ def lifecycle(net, a, rec, art, abi):
     # --- results and checks ---
     rec["events"] = ev
     names, seen = [], set()
-    for n, x in tracked.items():  # one account may play both roles: count each address once
-        if x.lower() not in seen:
-            seen.add(x.lower())
+    for n in ("writer", "buyer", "hook", "swapper", "lens"):  # one account may play both roles: count each address once
+        if tracked[n].lower() not in seen:
+            seen.add(tracked[n].lower())
             names.append(n)
+    # What left or entered our accounts, read from the Transfer logs of our own transactions. Balances of shared
+    # contracts (the PoolManager, the stock pool) move with other people's trades, so they are not compared.
+    label, ext = {PM.lower(): "PoolManager", cfg["pool"].lower(): "stockPool"}, {}
+    for tok, f, t_, v in net.transfers:
+        k = "stock" if tok == stock.lower() else "usdg" if tok == USDG.lower() else None
+        if k and f in seen and t_ not in seen:
+            ext.setdefault(label.get(t_, t_), {"stock": 0, "usdg": 0})[k] += v
+        elif k and t_ in seen and f not in seen:
+            ext.setdefault(label.get(f, f), {"stock": 0, "usdg": 0})[k] -= v
+    rec["externalFlows"] = {n: {k: str(v) for k, v in d.items()} for n, d in ext.items()}
     rec["balances"] = {"start": {n: {k: str(v) for k, v in start[n].items()} for n in start},
                        "end": {n: {k: str(v) for k, v in end[n].items()} for n in end}}
     delta = {n: {k: end[n][k] - start.get(n, {"stock": 0, "usdg": 0, "eth": 0})[k] for k in ("stock", "usdg")} for n in names}
@@ -432,7 +451,7 @@ def lifecycle(net, a, rec, art, abi):
         "floorDeliveredAfterKnockOut": len(ex) == 1 and int(ex[0]["baseBought"]) == escrow and escrow > 0 and d_stock == escrow,
         "claimPaidEqualsFunded": len(ex) == 1 and len(ko) == 1 and int(ex[0]["claimAmount"]) == int(ko[0]["claimFunded"]),
         "lensQuoteEqualsExecution": d_stock == q["baseBought"] and d_usdg == q["claimAmount"] - q["strikePaid"],
-        "tokensConservedOverTrackedAccounts": all(sum(delta[n][k] for n in names) == 0 for k in ("stock", "usdg")),
+        "tokensConserved": all(sum(delta[n][k] for n in names) + sum(d[k] for d in ext.values()) == 0 for k in ("stock", "usdg")),
         "swapperAndLensHoldNothing": all(end[n][k] == 0 for n in ("swapper", "lens") for k in ("stock", "usdg")),
         "allTransactionsSucceeded": all(t["ok"] for t in net.txs),
     }
@@ -442,6 +461,17 @@ def lifecycle(net, a, rec, art, abi):
     return all(rec["checks"].values())
 
 
+def check_max_price(net, a, cfg, sp, decS, real):
+    """The stock purchase needs an absolute price ceiling on the real network: the pool's own price is not a reference."""
+    decQ = int(net.call(USDG, cd("decimals()")), 16)
+    pool_px = float(price_q_per_s(sp, cfg["stockIsCurrency0"]) * Fraction(10**decS, 10**decQ))
+    if real and not a.max_price:
+        raise SystemExit("--buy-stock on the real network needs --max-price (USDG per stock token)")
+    if a.max_price and pool_px > float(a.max_price):
+        raise SystemExit(f"the pool price {pool_px:.4f} is above --max-price {a.max_price}: nothing was sent")
+    return {"poolPriceUSDG": round(pool_px, 6), "maxPriceUSDG": a.max_price}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("mode", choices=["rehearse", "live"])
@@ -449,6 +479,7 @@ def main():
     ap.add_argument("--out", required=True, help="evidence file to write (JSON)")
     ap.add_argument("--token", default="NVDA", choices=[k for k in POOLS if isinstance(POOLS[k], dict)])
     ap.add_argument("--lot", default="0.05", help="stock tokens in the range (the floor adds a quarter)")
+    ap.add_argument("--max-price", help="with --buy-stock: the most USDG per stock token the purchase may pay (required in live)")
     ap.add_argument("--lead", type=int, default=300, help="seconds from openSeries to the auction start (120 to 3600)")
     ap.add_argument("--port", type=int, default=18996)
     ap.add_argument("--one-account", action="store_true", help="the writer also buys (one signer)")
@@ -549,12 +580,16 @@ def main():
             for name, x in (("PoolManager", PM), ("CREATE2 deployer", CREATE2)):
                 if len(net.rpc("eth_getCode", [x, "latest"])) <= 2:
                     raise SystemExit(f"{name} has no code on this chain")
+            if a.buy_stock:
+                check_max_price(net, a, cfg, sp, decS, not local_fork)
             if short:
                 raise SystemExit("not enough funds: " + ", ".join(short))
             if not a.yes_spend_real_funds:
                 raise SystemExit("checks passed. Nothing was sent. Add --yes-spend-real-funds to run it for real.")
             rec["live"] = {"chainId": CHAIN_ID, "block": int(net.rpc("eth_blockNumber", []), 16), "localAnvilFork": local_fork}
         rec["baseFeeWeiAtStart"] = str(int(net.rpc("eth_getBlockByNumber", ["latest", False])["baseFeePerGas"], 16))
+        if a.buy_stock:
+            rec["buyStockPriceCheck"] = check_max_price(net, a, cfg, sp, decS, a.mode == "live" and not rec["live"]["localAnvilFork"])
         if lot * price_q_per_s(sp, cfg["stockIsCurrency0"]) < MIN_LOT_QUOTE * 3 // 2:
             raise SystemExit("--lot is too small: the hook's minimum lot is 1 USDG of notional")
         rec["leadSeconds"] = a.lead
