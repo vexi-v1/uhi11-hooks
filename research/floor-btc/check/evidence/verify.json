@@ -1,0 +1,509 @@
+{
+  "allOk": true,
+  "failed": [],
+  "checks": {
+    "onlyAnvilDealERC20": {
+      "ok": true,
+      "writes": 12,
+      "methods": [
+        "anvil_dealERC20",
+        "eth_accounts",
+        "eth_blockNumber",
+        "eth_call",
+        "eth_getBalance",
+        "eth_getBlockByNumber",
+        "eth_getCode",
+        "eth_getLogs",
+        "eth_getTransactionReceipt",
+        "eth_sendTransaction",
+        "eth_signTypedData_v4",
+        "evm_mine",
+        "evm_revert",
+        "evm_setNextBlockTimestamp",
+        "evm_snapshot"
+      ]
+    },
+    "oneTxPerBlockAndLocalChain": {
+      "ok": true,
+      "txs": 109
+    },
+    "forkHeaderMatchesArchive": {
+      "ok": true,
+      "forkBlock": 26294679,
+      "ts": 1793231999,
+      "nextTs": 1793232011,
+      "lastBeforeMidnight": true
+    },
+    "officialCodeOnFork": {
+      "ok": true,
+      "code": {
+        "PoolManager": {
+          "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
+          "bytes": 24009,
+          "keccak": "0x785f1014552b7ce7d5fb7d0c970ca60edee94fd00425d7ca21609acac7ce1293",
+          "equalLocal": true,
+          "equalRunJson": true
+        },
+        "StateView": {
+          "address": "0x7ffe42c4a5deea5b0fec41c94c136cf115597227",
+          "bytes": 3531,
+          "keccak": "0xd7947778589cf4aac9a092a4451292a2056380941635ab7006d3c691d8dfd878",
+          "equalLocal": true,
+          "equalRunJson": true
+        },
+        "SafeL2": {
+          "address": "0x29fcb43b46531bca003ddc8fcb67ffe91900c762",
+          "bytes": 24421,
+          "keccak": "0xb1f926978a0f44a2c0ec8fe822418ae969bd8c3f18d61e5103100339894f81ff",
+          "equalLocal": true,
+          "equalRunJson": true
+        },
+        "SafeProxyFactory": {
+          "address": "0x4e1dcf7ad4e460cfd30791ccc4f9c8a4f820ec67",
+          "bytes": 3054,
+          "keccak": "0x50c3cdc4074750a7a974204a716c999edd37482f907608d960b2b025ee0b3317",
+          "equalLocal": true,
+          "equalRunJson": true
+        },
+        "MultiSendCallOnly": {
+          "address": "0x9641d764fc13c8b624c04430c7356c1c7c8102e2",
+          "bytes": 410,
+          "keccak": "0xecd5bd14a08c5d2122379900b2f272bdf107a7e92423c10dd5fe3254386c9939",
+          "equalLocal": true,
+          "equalRunJson": true
+        },
+        "USDC": {
+          "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+          "bytes": 2186,
+          "keccak": "0xd80d4b7c890cb9d6a4893e6b52bc34b56b25335cb13716e0d1d31383e6b41505",
+          "equalLocal": true,
+          "equalRunJson": true
+        },
+        "WBTC": {
+          "address": "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
+          "bytes": 4582,
+          "keccak": "0x131ff5c755b710d543ea70fede2eb38e5d15b1456df0ae932ba12e2786f7e5df",
+          "equalLocal": true,
+          "equalRunJson": true
+        },
+        "Create2Deployer": {
+          "address": "0x4e59b44847b379578588920ca78fbf26c0b4956c",
+          "bytes": 69,
+          "keccak": "0x2fa86add0aed31f33a762c9d88e807c475bd51d0f52bd0955754b2608f7e4989",
+          "equalLocal": true,
+          "equalRunJson": true
+        }
+      },
+      "stateViewPoolManager": "0x000000000004444c5dc75cb358380d2e3de08a90",
+      "usdcImplementation": "0x43506849d7c04f9138d1a2050bbf3a0c054402dd",
+      "decimals": {
+        "WBTC": {
+          "decimals": 8
+        },
+        "USDC": {
+          "decimals": 6
+        }
+      }
+    },
+    "hooks": {
+      "ok": true,
+      "hooks": {
+        "A": {
+          "address": "0x4bce75112ffbdad2ddeeb9b47645de737ef12040",
+          "create2Address": "0x4bce75112ffbdad2ddeeb9b47645de737ef12040",
+          "to": "0x4e59b44847b379578588920ca78fbf26c0b4956c",
+          "flags": "0x2040",
+          "runtimeBytes": 23576,
+          "runtimeEqualsArtifactOutsideImmutables": true,
+          "floorBpsRead": 2500,
+          "ctorFloorBps": 2500,
+          "ctorPoolManager": "0x000000000004444c5dc75cb358380d2e3de08a90",
+          "ctorFee": 500,
+          "ctorSpacing": 5,
+          "ctorSqrt": 2255772580092029887292446648824,
+          "immutableRanges": 44
+        },
+        "B": {
+          "address": "0xf74ee3117677385fb65645cb29c8490474d32040",
+          "create2Address": "0xf74ee3117677385fb65645cb29c8490474d32040",
+          "to": "0x4e59b44847b379578588920ca78fbf26c0b4956c",
+          "flags": "0x2040",
+          "runtimeBytes": 23576,
+          "runtimeEqualsArtifactOutsideImmutables": true,
+          "floorBpsRead": 0,
+          "ctorFloorBps": 0,
+          "ctorPoolManager": "0x000000000004444c5dc75cb358380d2e3de08a90",
+          "ctorFee": 500,
+          "ctorSpacing": 5,
+          "ctorSqrt": 2255772580092029887292446648824,
+          "immutableRanges": 44
+        }
+      },
+      "flagMeaning": "0x2040 = beforeInitialize (1<<13) | afterSwap (1<<6)"
+    },
+    "depositsAndEscrow": {
+      "ok": true,
+      "rangeBase": 100000000,
+      "floor": 25000000,
+      "writerAPaid": [
+        125000000,
+        0
+      ],
+      "writerBPaid": [
+        100000000,
+        0
+      ],
+      "plainPaid": [
+        100000000,
+        0
+      ],
+      "hookAClaimsMinted": 25000000
+    },
+    "bids": {
+      "ok": true,
+      "premiumA": 215032423,
+      "premiumB": 172025938,
+      "lotBase0": 99999999,
+      "notional": 82771100242,
+      "bpsA": 25.97916692798624,
+      "bpsB": 20.783333494062944,
+      "gas": 502247,
+      "hash": "0xa4cb9c08c166884cd8c4b027c0bde6f282a0ab6de8b7252bdd9823cda6b1caf9",
+      "localTs": 1793239153
+    },
+    "pathReal": {
+      "ok": true,
+      "replaySwaps": 66,
+      "perPool": 22,
+      "maxReplayTick": 67032,
+      "strikeTick": 67190,
+      "capTick": 67680,
+      "markMismatch": [],
+      "knockOutsOnRealPath": []
+    },
+    "knockOutIsConstructed": {
+      "ok": true,
+      "sweepTicks": [
+        67690,
+        67690,
+        67690
+      ],
+      "knockOutsPerSweepTx": {
+        "A": 1,
+        "B": 1,
+        "plain": 0
+      },
+      "claimFunded": [
+        2052833851,
+        2052833851
+      ],
+      "sweepGas": [
+        348484,
+        348484,
+        247960
+      ],
+      "sweepUSDC": "87014.648633",
+      "sweepHashA": "0xd4bba3df292c87a2957f83b25f07b0b303968829b32784225375669281f714ee",
+      "note": "sweep blocks follow the real decision replay directly; tick 67690 = cap 67680 + 10"
+    },
+    "liveExerciseReal": {
+      "ok": true,
+      "markUSDC": "77750.179737",
+      "A": {
+        "hash": "0x6aabddfd8fcb23eb56cbea1457bf1f1dcaa5526e3301b577320076a9503c3b58",
+        "gas": 324472,
+        "innerTo": "0x4bce75112ffbdad2ddeeb9b47645de737ef12040",
+        "baseBought": 124999999,
+        "strike": 103463875504,
+        "claim": 0,
+        "sqrtAtExercise": 2209175837623440179612897082360,
+        "safeWBTC": 124999999,
+        "safeUSDC": -103463875504,
+        "conservation": true,
+        "value": "-6276.15161",
+        "parent": "0x7bee3f742dec4d0c20d30acc005b2828971d5ca1bf959557a30f927cf4cca974",
+        "calldataMaxStrike": 103463875504
+      },
+      "B": {
+        "hash": "0x15983da4006f7b00ef73a0a1c9fa34b297d8a3ac1624b4cf0cee734d1e29dafb",
+        "gas": 321471,
+        "innerTo": "0xf74ee3117677385fb65645cb29c8490474d32040",
+        "baseBought": 99999999,
+        "strike": 82771100242,
+        "claim": 0,
+        "sqrtAtExercise": 2209175837623440179612897082360,
+        "safeWBTC": 99999999,
+        "safeUSDC": -82771100242,
+        "conservation": true,
+        "value": "-5020.921282",
+        "parent": "0x7bee3f742dec4d0c20d30acc005b2828971d5ca1bf959557a30f927cf4cca974",
+        "calldataMaxStrike": 82771100242
+      },
+      "AminusB": "-1255.230328",
+      "strikeABreakdown": {
+        "rangeStrike": 82771100242
+      }
+    },
+    "realLapse": {
+      "ok": true,
+      "received": {
+        "A": [
+          124999999,
+          215032423
+        ],
+        "B": [
+          99999999,
+          172025938
+        ],
+        "plain": [
+          99999999,
+          0
+        ]
+      },
+      "AminusPlainPlusFloor": "215.032423",
+      "BminusPlain": "172.025938"
+    },
+    "focal": {
+      "ok": true,
+      "hash": "0x5aecebc6af3e06e482c698ca980ca05edd5d50e3e45bea1fd5ce41a6679c7bea",
+      "gas": 256147,
+      "baseBought": 25000000,
+      "strike": 20692775291,
+      "claim": 2052833851,
+      "strikeRederived": 20692775291,
+      "calldataMinClaim": 2052833851,
+      "calldataMaxStrike": 20692775291,
+      "erc20": [
+        [
+          "WBTC",
+          "0x000000000004444c5dc75cb358380d2e3de08a90",
+          "0x7ebe4f373c83145fb5994dfc0518e15d1cfd21ae",
+          25000000
+        ],
+        [
+          "USDC",
+          "0x7ebe4f373c83145fb5994dfc0518e15d1cfd21ae",
+          "0x000000000004444c5dc75cb358380d2e3de08a90",
+          18639941440
+        ]
+      ],
+      "pm6909": [
+        {
+          "frm": "0x4bce75112ffbdad2ddeeb9b47645de737ef12040",
+          "to": "0x0000000000000000000000000000000000000000",
+          "token": "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
+          "amount": 25000000
+        },
+        {
+          "frm": "0x4bce75112ffbdad2ddeeb9b47645de737ef12040",
+          "to": "0x0000000000000000000000000000000000000000",
+          "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+          "amount": 2052833851
+        },
+        {
+          "frm": "0x0000000000000000000000000000000000000000",
+          "to": "0x4bce75112ffbdad2ddeeb9b47645de737ef12040",
+          "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+          "amount": 20692775291
+        }
+      ],
+      "conservation": {
+        "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599": {
+          "sum": 0,
+          "matches": true,
+          "outside": [],
+          "supplySame": true,
+          "nonzero": {
+            "0x000000000004444c5dc75cb358380d2e3de08a90": -25000000,
+            "0x7ebe4f373c83145fb5994dfc0518e15d1cfd21ae": 25000000
+          }
+        },
+        "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": {
+          "sum": 0,
+          "matches": true,
+          "outside": [],
+          "supplySame": true,
+          "nonzero": {
+            "0x000000000004444c5dc75cb358380d2e3de08a90": 18639941440,
+            "0x7ebe4f373c83145fb5994dfc0518e15d1cfd21ae": -18639941440
+          }
+        }
+      },
+      "floorSettled": [
+        [
+          25000000,
+          0
+        ]
+      ],
+      "sqrtAtExercise": 2337091786676961516100429453413,
+      "sqrtIsSweep": true,
+      "naiveStrike": "20692.775264",
+      "safeBefore": [
+        0,
+        260395941639
+      ],
+      "safeAfter": [
+        25000000,
+        241756000199
+      ],
+      "hookAClaims": [
+        [
+          25000000,
+          85081400520
+        ],
+        [
+          0,
+          103721341960
+        ]
+      ]
+    },
+    "failingMaxStrike": {
+      "ok": true,
+      "hash": "0x2a88e4bdea1303fe0ccc5c6b99d25917d3e65cc9e4ffcda103bc7a133d24aa44",
+      "gas": 110650,
+      "innerRevert": "0x45ee963b",
+      "innerTo": "0x4bce75112ffbdad2ddeeb9b47645de737ef12040",
+      "safeRevert": "GS013",
+      "maxStrikeSent": 20692775290
+    },
+    "failingRedeemPending": {
+      "ok": true,
+      "hash": "0x5ca923bf0886a6fa35be5e50212d9df42195705519b95e0b3d1be49825176958",
+      "gas": 31118,
+      "revert": "0x8d8cd0fa",
+      "sameHashAsLapseRedeem": true
+    },
+    "controlClaimB": {
+      "ok": true,
+      "hash": "0xe20e716fca34e0cc10a375a366a9ace67489f075bbba12bd1d6c01b99c3f9f20",
+      "gas": 128366,
+      "claimPaid": [
+        2052833851
+      ],
+      "safeWBTC": 0,
+      "safeUSDC": 2052833851
+    },
+    "claimOnA": {
+      "ok": true,
+      "hash": "0x1c63fdcf13fde89093ecb558bb601b366d1c08fc82d9751027b12836b5306b77",
+      "floorSettled": [
+        [
+          0,
+          25000000
+        ]
+      ]
+    },
+    "lapseReleasesFloor": {
+      "ok": true,
+      "hash": "0x5ca923bf0886a6fa35be5e50212d9df42195705519b95e0b3d1be49825176958",
+      "floorSettled": [
+        [
+          0,
+          25000000
+        ]
+      ],
+      "writerAReceived": [
+        25000000,
+        83028566669
+      ]
+    },
+    "branchesShareParent": {
+      "ok": true,
+      "parents": {
+        "exerciseFloorAfterKnockOut": "0x87764c946881c5b63459122eeed1590e630f01eec5f9f0bd07b7cafe3869a8c3",
+        "maxStrikeOneAtomLow": "0x87764c946881c5b63459122eeed1590e630f01eec5f9f0bd07b7cafe3869a8c3",
+        "redeemWhileFloorPending": "0x87764c946881c5b63459122eeed1590e630f01eec5f9f0bd07b7cafe3869a8c3",
+        "claimTwinB": "0x87764c946881c5b63459122eeed1590e630f01eec5f9f0bd07b7cafe3869a8c3",
+        "claimHookA": "0x87764c946881c5b63459122eeed1590e630f01eec5f9f0bd07b7cafe3869a8c3",
+        "redeem": "0x87764c946881c5b63459122eeed1590e630f01eec5f9f0bd07b7cafe3869a8c3"
+      }
+    },
+    "holderVsCashOnly": {
+      "ok": true,
+      "markUSDC": "87014.648633",
+      "focalMinusControl": "1060.886867",
+      "afterPremiums": "1017.880382",
+      "premiumDiff": 43006485,
+      "formula": "1060.886867"
+    },
+    "writersVsPlainConstructed": {
+      "ok": true,
+      "received": {
+        "A": [
+          0,
+          103721341960
+        ],
+        "B": [
+          0,
+          82985560184
+        ],
+        "plain": [
+          0,
+          84866368097
+        ]
+      },
+      "AminusPlainPlusFloor": "-2898.688295",
+      "BminusPlain": "-1880.807913",
+      "AminusB": "-1017.880382"
+    },
+    "lifecycleConservation": {
+      "ok": true,
+      "blocks": [
+        26294687,
+        26294777
+      ],
+      "transferLogs": 154,
+      "perToken": {
+        "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599": {
+          "logs": 76,
+          "sumDeltas": 0,
+          "match": true,
+          "supply": [
+            11613218273262,
+            11613218273262
+          ],
+          "addresses": 8
+        },
+        "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": {
+          "logs": 78,
+          "sumDeltas": 0,
+          "match": true,
+          "supply": [
+            47415869193675679,
+            47415869193675679
+          ],
+          "addresses": 8
+        }
+      },
+      "outsideAddresses": []
+    },
+    "runJsonAgrees": {
+      "ok": true,
+      "fields": {
+        "focalHash": true,
+        "focalStrike": true,
+        "controlHash": true,
+        "failHash": true,
+        "lensQuote": true,
+        "liveA": true,
+        "liveAminusB": true,
+        "holder": true,
+        "holderAfterPrem": true,
+        "writerA": true,
+        "writerB": true,
+        "realLapseA": true,
+        "knockOutLabel": true,
+        "lifecycleLogs": true,
+        "hookA": true,
+        "hookB": true
+      }
+    },
+    "dataCheckAgrees": {
+      "ok": true,
+      "winner": "0x99ac8ca7087fa4a2a1fb6357269965a2014abc35",
+      "chosen": "2026-10-29",
+      "beyondCapDays": 0,
+      "inRangeDays": 11
+    }
+  }
+}

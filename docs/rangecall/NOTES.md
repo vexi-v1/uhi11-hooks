@@ -7,4 +7,4 @@
    test-only `RangeCallHookHarness` is above EIP-170 (it is deployed with `deployCodeTo`, which does not
    enforce the limit). Any CI step that checks sizes should run
    `FOUNDRY_PROFILE=rangecall forge build --sizes --skip "test/**"`, which reports the production
-   `RangeCallHook` at 24,423 B and exits zero. No change to `foundry.toml` is needed.
+   `RangeCallHook` at 24,329 B and exits zero. No change to `foundry.toml` is needed.

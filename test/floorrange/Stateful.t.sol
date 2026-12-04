@@ -48,6 +48,9 @@ contract FloorRangeHandler is Test {
     uint256 public nUnderwrite;
     uint256 public nExercise;
     uint256 public nRelease;
+    uint256 public nInventoryClaim;
+    mapping(uint256 => uint256) public inventoryBought;
+    mapping(uint256 => uint256) public inventoryDeliveredEarly;
     uint256 public nSettle;
     uint256 public nClaim;
     /// @notice Hook calls that collect or pay (bound for the rounding dust of I3).
@@ -219,7 +222,8 @@ contract FloorRangeHandler is Test {
         if (shares == 0) return;
         _record();
         vm.prank(lp);
-        hook.exercise(cur, uint128(1 + fracSeed % shares), 0);
+        (uint256 delivered,) = hook.exercise(cur, uint128(1 + fracSeed % shares), 0);
+        inventoryBought[cur] += delivered;
         _scan(cur);
         nExercise++;
     }
@@ -232,6 +236,23 @@ contract FloorRangeHandler is Test {
         hook.releaseEscrow(cur);
         ops++;
         nRelease++;
+    }
+
+    /// @notice The underwriter pulls precisely the base purchased since the previous delivery.
+    function claimPurchasedBase() public {
+        uint256 id = hook.currentTermId();
+        if (hook.phaseOf(id) != IFloorRangeHook.Phase.Live) return;
+        uint256 expected = inventoryBought[id] - inventoryDeliveredEarly[id];
+        if (expected == 0) return;
+        address uw = hook.getTerm(id).underwriter;
+        MockERC20 token = MockERC20(Currency.unwrap(base0 ? key.currency0 : key.currency1));
+        uint256 before = token.balanceOf(uw);
+        vm.prank(uw);
+        require(hook.claimPurchasedBase(id) == expected, "early inventory amount");
+        uint256 received = token.balanceOf(uw) - before;
+        require(received == expected, "early wallet delivery");
+        inventoryDeliveredEarly[id] += received;
+        nInventoryClaim++;
     }
 
     /// @notice Anyone settles the current term when it can be settled.
@@ -256,9 +277,7 @@ contract FloorRangeHandler is Test {
         if (hook.phaseOf(id) != IFloorRangeHook.Phase.Settled) return;
         IFloorRangeHook.Term memory t = hook.getTerm(id);
         if (t.underwriterClaimed) return;
-        vm.prank(t.underwriter);
-        hook.claim(id);
-        ops++;
+        _finalClaim(id, t.underwriter);
         nClaim++;
     }
 
@@ -285,11 +304,16 @@ contract FloorRangeHandler is Test {
             }
             IFloorRangeHook.Term memory t = hook.getTerm(id);
             if (t.activatedAt != 0 && !t.underwriterClaimed) {
-                vm.prank(t.underwriter);
-                hook.claim(id);
-                ops++;
+                _finalClaim(id, t.underwriter);
             }
         }
+    }
+
+    function _finalClaim(uint256 id, address uw) private {
+        vm.prank(uw);
+        (, uint256 baseReceived,,) = hook.claim(id);
+        require(baseReceived + inventoryDeliveredEarly[id] == inventoryBought[id], "total inventory delivered");
+        ops++;
     }
 
     /// @notice Fees credited to LPs and LP fees paid in a term, per currency.
@@ -352,7 +376,7 @@ contract FloorRangeHandler is Test {
 abstract contract StatefulTest is FloorRangeFixture {
     FloorRangeHandler internal handler;
 
-    /// @notice The fixture plus the handler, funded, with its eleven actions as the only fuzz targets.
+    /// @notice The fixture plus the handler, funded, with its twelve actions as the only fuzz targets.
     function setUp() public virtual override {
         super.setUp();
         handler = new FloorRangeHandler(
@@ -365,7 +389,7 @@ abstract contract StatefulTest is FloorRangeFixture {
         MockERC20(Currency.unwrap(currency1)).approve(address(donateRouter), type(uint256).max);
         vm.stopPrank();
 
-        bytes4[] memory sel = new bytes4[](11);
+        bytes4[] memory sel = new bytes4[](12);
         sel[0] = FloorRangeHandler.openTerm.selector;
         sel[1] = FloorRangeHandler.deposit.selector;
         sel[2] = FloorRangeHandler.withdraw.selector;
@@ -377,6 +401,7 @@ abstract contract StatefulTest is FloorRangeFixture {
         sel[8] = FloorRangeHandler.release.selector;
         sel[9] = FloorRangeHandler.settle.selector;
         sel[10] = FloorRangeHandler.claim.selector;
+        sel[11] = FloorRangeHandler.claimPurchasedBase.selector;
         targetSelector(StdInvariant.FuzzSelector({addr: address(handler), selectors: sel}));
         targetContract(address(handler));
     }
@@ -390,6 +415,8 @@ abstract contract StatefulTest is FloorRangeFixture {
             _assertSharesAreLiquidity(id, a); // I1
             _assertFunded(id); // I2
             _assertActivation(id); // I8
+            assertEq(hook.getTerm(id).baseBought, handler.inventoryBought(id));
+            assertEq(hook.baseClaimedEarly(id), handler.inventoryDeliveredEarly(id));
             (uint256[2] memory c, uint256[2] memory p) = handler.lpFeeTotals(id);
             assertLe(p[0], c[0], "I3: LP fees paid <= credited (0)");
             assertLe(p[1], c[1], "I3: LP fees paid <= credited (1)");
@@ -428,7 +455,8 @@ abstract contract StatefulTest is FloorRangeFixture {
         handler.exercise(1, 400e18 - 1); // all of lpB: a plain exit, frees escrow
         handler.release();
         handler.swap(1e21, -base0Above()); // below the floor
-        handler.exercise(0, 3);
+        handler.exercise(0, 400e18 - 1);
+        handler.claimPurchasedBase();
         handler.warp(2 days);
         handler.warp(2 days); // past any expiry
         handler.settle();
@@ -448,6 +476,7 @@ abstract contract StatefulTest is FloorRangeFixture {
         assertGt(handler.nUnderwrite(), 0);
         assertGt(handler.nExercise(), 1);
         assertGt(handler.nRelease(), 0);
+        assertGt(handler.nInventoryClaim(), 0);
         assertGt(handler.nSettle(), 0);
         assertGt(handler.nClaim(), 0);
         afterInvariant();

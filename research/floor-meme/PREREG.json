@@ -1,0 +1,108 @@
+{
+  "title": "RangeCall escrowed floor on the highest-volume credible memecoin pool, every day of the last 14 complete UTC days, on forks",
+  "writtenUtc": "2026-12-03T23:05:00Z",
+  "writtenUtcNote": "Approximate label. The verifier read the file times: see the README. In floor-curator the file was created at 22:59:36Z, before the first results (23:02:56Z). In floor-meme the file was last modified at 23:31:35Z, so the later times stated for the erratum and amendments are wrong.",
+  "writtenBefore": "Written before this folder fetched any pool list, Swap event, volume, price or holder of any memecoin on any chain. Known when writing: the method and results of research/stock-floor, research/stock-floor-ant and research/floor-btc; the stock-token list and the stock-pool ranking of research/stock-pools (stock tokens only, no memecoin data); a 2026-10-02 note that 4663 has many fake or one-sided memecoin pools and that the Pons and Bankr launchpads use Uniswap v4 hooks there. No memecoin name, pool, volume or price path was looked at.",
+  "clock": "At writing it was 2026-12-03T23:05Z, so 2026-12-02 is the last complete UTC day.",
+  "pinnedHead": {
+    "rule": "per chain, the last block whose header timestamp is before 2026-12-03T00:00:00Z (1796256000)",
+    "window30d": "blocks with header timestamp in [2026-11-03T00:00:00Z, 2026-12-03T00:00:00Z)"
+  },
+  "ranking4663": {
+    "chainId": 4663,
+    "universe": "every pool created by the Uniswap v3 factory 0x1f7d7550b1b028f7571e69a784071f0205fd2efa (PoolCreated) and every pool initialized on the v4 PoolManager 0x8366a39cc670b4001a1121b8f6a443a643e40951 (Initialize, any fee, spacing or hook) from deployment to the pinned head, in which one side is USDG 0x5fc5360d0400a0fd4f2af552add042d716f1d168, WETH 0x0bd7d308f8e1639fab988df18a8011f41eacad73 or (v4 only) native ETH, and the other side is a non-stock token",
+    "stockTokens": "excluded: every token in research/stock-pools/results/01-universe.json stockTokens, and any token whose name() ends with '• Robinhood Token' and whose EIP-1967 beacon is 0xe10b6f6b275de231345c20d14ab812db62151b00 (the stock-pools rule)",
+    "memecoin": "a non-stock token counts as a memecoin unless it is a stablecoin, a wrapped or bridged major asset (BTC, ETH, SOL, ...), a liquid-staking or restaking token, or a token whose on-chain name/symbol identifies it as a non-meme protocol asset; the classification of every token in the top 30 by volume is written into results/ranking.json with its name() and symbol()",
+    "v4Screen": "v4 pools are scanned for swaps only if StateView.getLiquidity(id) > 0 at the 30-day start block or the pinned head (stated as a caveat: a pool empty at both points but traded in between is missed)",
+    "volume": "per pool, sum over its Swap events in the 30-day window of |quote amount| x quote USD price; USDG = 1.00; WETH and native ETH = the ETH/USDG price of the v3 WETH/USDG 0.01% pool 0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca at the last Swap at or before each 10,000-block window (the research/stock-pools rule)",
+    "eligible": "quote USDG or WETH. Native-ETH v4 pools are ranked and recorded but not eligible: RangeCallHook refuses a native currency, and the task names USDG or WETH",
+    "credibility": {
+      "senders": "at least 200 distinct transaction senders (tx.from) among the pool's Swap transactions in the 30-day window. Measured on a sample: the first 3 distinct transaction hashes of every 10,000-block window that holds a Swap of the pool, fetched with eth_getTransactionByHash. A pass is a lower bound on the true count. A fail is exact if the sample holds every Swap transaction of the pool, otherwise it is reported as 'fewer than 200 among N sampled of M'",
+      "secondPool": "another Uniswap v3 or v4 pool of the same token (quote USDG, WETH or native ETH; WETH and native ETH count as the same unit) with at least 50 Swap events in the 30-day window, whose price, converted to the candidate's quote through the ETH/USDG pool at the same block when the quotes differ, has median |p2 / p1 - 1| <= 3% over the checkpoints: the opening blocks of the 14 sampled days and the pinned head, end-of-block slot0 (v3) or StateView.getSlot0 (v4). At least 10 checkpoints must have a price in both pools",
+      "recorded": "for every candidate checked: swaps, distinct transactions, sampled distinct senders, the top sampled sender's share, the second pool and its deviations"
+    },
+    "tokenChecks": "on a fork at the opening block of the first sampled day: decimals() and symbol() read; funding with anvil_dealERC20 gives the exact balance; transfer and transferFrom of the lot amount credit the receiver and debit the sender by exactly the amount and leave totalSupply unchanged (no transfer tax); balances are unchanged after advancing the fork clock by 1 day and mining a block (no rebasing). A token that fails any check is reported with the reason and the next pool in the order is taken",
+    "selection": "walk the eligible 4663 pools in descending 30-day volume; the selected pool is the first whose token is a memecoin, passes both credibility tests and passes the token checks. Every pool skipped on the way is recorded with its reason"
+  },
+  "ethereumCrossCheck": {
+    "chainId": 1,
+    "candidates": "every v3 pool of the canonical factory 0x1F98431c8aD98523631AE4a59f267346ea31F984 at fees 100, 500, 3000, 10000 and every v4 pool of the official PoolManager 0x000000000004444c5dC75cB358380D2e3dE08A90 (Initialize from deployment to the pinned head, any fee, spacing or hook) that pairs PEPE 0x6982508145454Ce325dDbE47a25d4ec3d2311933 or SHIB 0x95aD61b0a150d79219dCF64E1E6Cc01f0B64C4cE with USDC 0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48, WETH 0xC02aaA39b223FE8D0A0e5C4F27eAD083C756Cc2 or (v4, reference only) native ETH; token identity confirmed by symbol() on chain",
+    "volume": "same rule; USDC = 1.00; WETH and ETH priced by the v3 USDC/WETH 0.05% pool 0x88e6A0c2dDD26FEEb64F039a2c41296FcB3f5640 at the last Swap at or before each window",
+    "selection": "the highest-volume eligible (USDC or WETH) pool, subject to the same credibility and token checks",
+    "role": "a cross-check, run with exactly the same day rule, geometry, holder rule and proof as the primary after the primary is done. It is reported separately and never replaces the primary. If no 4663 pool qualifies, it becomes the primary and the report says so"
+  },
+  "days": {
+    "rule": "the 14 complete UTC days 2026-11-19 .. 2026-12-02 for the selected pool. No day is dropped for its outcome, weekday, volume or price move",
+    "notForked": "a day is reported but not forked only if the real pool has no price or zero active liquidity at its opening block (a data condition, not an outcome)",
+    "boundaries": "opening = last block with timestamp < D 00:00:00 UTC (the fork pin); hourNN = first block with timestamp >= D NN:00:00 for NN = 1..23; bid = first block with timestamp >= D 01:59:00; decision = last block with timestamp < D 23:59:00 (research/stock-floor-ant)"
+  },
+  "termGeometry": {
+    "source": "research/stock-floor-ant, unchanged except for token order and decimals",
+    "range": "u = tick if the memecoin is currency0, else -tick; center = ceil(u_open / 10) * 10; strike edge u = center + 200; cap u = center + 690; width 490",
+    "schedule": "auction 01:00 to 02:00 UTC, reserve 20 bp, Dutch start 4 x reserve capped at cap cash (the hook's rule), one bid by one Safe 1.4.1 for both rights in one MultiSendCallOnly transaction in the block after the 01:59 bid mark's swaps, expiry D+1 00:00:00 UTC",
+    "lot": "liquidity for LOT whole tokens of range base, LOT = 10,000 USD / the USD price at the opening of 2026-11-19, rounded down to 2 significant figures, the same on every day; hook A floorBps 2500 escrows ceil(base x 2500 / 10000); twin hook B floorBps 0; a hookless plain pool gets the same range and liquidity",
+    "pools": "three v4 pools on the chain's official PoolManager (hook A, twin B, plain) paired with the real quote token, at the real opening sqrtPriceX96, fee 500, tick spacing = the first of 10, 5, 2, 1 whose hookless pool id is free; background liquidity = the real pool's active liquidity at the opening block, uniform over [min path tick - 2000, max path tick + 2000]",
+    "minLotQuote": "1 USD-equivalent unit: 1e6 for a 6-decimal stablecoin quote, 1e12 for WETH (the hook's floor is 1e6)"
+  },
+  "sampledPath": {
+    "rule": "the real pool's path sampled at fixed marks, each replayed by one trader swap per local pool to the real sqrtPriceX96 (sqrtPriceLimitX96 = target). Moves between marks are not replayed",
+    "marks": [
+      "opening (end-of-block price of the real pool; the starting price, not swapped)",
+      "hour01 .. hour23 (end-of-block price)",
+      "bid (end-of-block price at the 01:59 bid block)",
+      "decision (end-of-block price at the 23:59 decision block)",
+      "entrySwap: the post-swap price of the first real Swap event in blocks (opening, bid] whose post-swap tick is inside or beyond the strike edge, if any",
+      "capSwap: the post-swap price of the first real Swap event in blocks (bid, decision] whose post-swap tick is beyond the cap, if any"
+    ],
+    "priceRead": "v3: slot0() of the pool; v4: StateView.getSlot0(poolId) and getLiquidity(poolId), at the block",
+    "order": "by (block, logIndex); an end-of-block mark sorts after every swap mark of the same block"
+  },
+  "outcomeClasses": {
+    "void": "the series is Void at the bid (range entered before the sale); no right is sold",
+    "unsold": "the bid reverts for another reason (for example TooCloseToStrike); no right is sold",
+    "knockOut": "a sampled-path swap latches the series (KnockedOut on both hooks)",
+    "liveExercise": "live at the decision mark and the mark is above the strike price",
+    "lapse": "live at the decision mark and the mark is at or below the strike price"
+  },
+  "holderRule": {
+    "liveExercise": "exercise everything on both hooks at the decision mark with the lens calldata",
+    "lapse": "no exercise; the floor returns to writer A at close",
+    "knockOut": "twin B: claim(). Hook A: exerciseWithMinBase for the whole escrow if the decision mark is above the strike price, otherwise claim(). The proof transaction exerciseWithMinBase runs on every knock-out day as a branch from the decision parent and is reported; only the rational branch enters the summary",
+    "noSale": "the holder pays and receives nothing"
+  },
+  "proofPerKnockOutDay": [
+    "focal exerciseWithMinBase(1, e, e, claimFunded, strikeQuote(e)) on hook A after the knock-out, at the decision mark, through the Safe, calldata from RangeCallExerciseLens.prepareExerciseWithMinBase",
+    "control claim() on twin B from the same parent",
+    "failing transactions from the same parent: the focal call with maxStrike one atom low (StrikeAboveMax, state unchanged), and writer A redeem while the floor is pending (FloorPending, state unchanged)",
+    "conservation per token over all parties for every holder transaction and for the lifecycle (deltas sum to 0 and equal the Transfer logs)",
+    "lens quote equals execution, exact in raw units",
+    "holder A versus the cash-only twin B at the decision mark, before and after premiums",
+    "writer A versus (plain LP + held floor) and writer B versus plain LP at the decision mark, after expiry"
+  ],
+  "metrics": {
+    "holder": "value at the decision mark of tokens received + quote received - premium paid, per hook, in quote units, in USD (USDG/USDC = 1; WETH at the ETH/USD reference pool price at the decision block) and in bp of the range lot's opening value",
+    "writer": "writer A minus (plain LP + held floor) and writer B minus plain LP, at the decision mark, same units",
+    "floorMattered": "a day on which floor tokens were delivered to the holder under the holder rule",
+    "summary": "counts per outcome class; days on which the floor mattered; mean holder and writer results over all days (no-sale days count 0) and over sold days, with the floor (hook A) and without it (twin B)"
+  },
+  "errata": [
+    "2026-12-04T00:05Z: the Ethereum WETH address in ethereumCrossCheck.candidates was mistyped (a digit missing). The token is WETH, read on chain as token1() of the v3 USDC/WETH 0.05% pool: 0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2. Found because the first ranking had no v3 PEPE/WETH pool; no rule changed. The original text is left as written."
+  ],
+  "amendments": [
+    {
+      "writtenUtc": "2026-12-04T00:40Z",
+      "what": "credibility.senders: when the sampled count is below 200 and the sample does not hold every Swap transaction, the count is made exact: every Swap log of the pool in the 30-day window is fetched and the sender of every distinct transaction is read (eth_getTransactionByHash). The pool passes if the exact count is at least 200.",
+      "why": "The first Ethereum walk showed the sample is too small to decide: Ethereum's 30-day window is about 215,000 blocks, so 3 transactions per window give at most 324 sampled transactions, and one MEV sender took 31% of the sample on PEPE/WETH. The sampled counts (115 of 324 on the top pool) are kept in results/ranking-1.json as the pre-registered result. Known when amending: volumes and sampled sender counts on Ethereum, and the exact Ethereum sender count may already have been known (it was computed at 23:28:34Z to 23:29:54Z on 2026-12-03, before this file's last write at 23:31:35Z; see the README); no 4663 credibility result, no price path, no fork outcome on either chain.",
+      "unchanged": "every other rule, including the 200-sender bar and the second-pool test"
+    },
+    {
+      "writtenUtc": "2026-12-04T00:55Z",
+      "what": "ranking4663.v4Screen is replaced by a scan of every Swap event on the chain in the 30-day window (the v3 Swap topic from any address, and every v4 PoolManager Swap), aggregated per pool and then joined with the discovered v3 factory and v4 PoolManager pools. The PREREG sender sample on 4663 (first 3 distinct transactions of every aligned 10,000-block window) is taken from each candidate pool's own Swap logs, read when the walk reaches it.",
+      "why": "Discovery found 453,020 v3 pools and 1,190,051 v4 pools; 1,441,399 of them pair USDG/WETH/ETH with 1,016,239 distinct tokens. Reading name/symbol of a million tokens and screening 1.4 million pools' liquidity is slower than reading every Swap once (about 13,000 Swap logs per 10,000 blocks), and the full scan has no screen caveat: no traded pool can be missed. Known when amending: pool and token counts only; no volume, sender, price or outcome on 4663.",
+      "unchanged": "volume rule, eligibility, credibility bars, token checks, selection order, days, geometry, holder rule, proof, metrics"
+    }
+  ],
+  "repeatability": "run the whole sample twice into two evidence folders; the comparison passes only if every field except local Anvil block hashes is identical",
+  "negativeResults": "reported as they are: no credible pool, no knock-out day, a losing holder or writer, a failing token check",
+  "notClaims": "local chain id 31337, local timestamps, no fees between marks, one bidder; the sampled path is a lower bound on in-block and between-mark movement except for the two swap marks"
+}

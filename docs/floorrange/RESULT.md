@@ -3,21 +3,111 @@
 FloorRange is a Uniswap v4 hook in which liquidity providers (LPs) pay for a price floor under their
 position with a share of the swap fees that position earns. For each term one underwriter escrows, in the
 quote token, the floor price times the most base tokens the range can hold, and is paid a share of the
-range's fees set by a rising-offer auction. Until expiry an LP can hand over the base tokens its share of
+range's fees set by a rising-offer auction. Once funded and before expiry, an LP can hand over the base tokens its share of
 the position holds and receive the floor price for each one from the escrow, in the same transaction.
 
-Everything below was produced by `FOUNDRY_PROFILE=floorrange forge test` against the real PoolManager
-(v4-core under `lib/`), for both token orders. The specification is `SPEC.md`; `PROGRESS.md` lists the
+The contract tests run against the real PoolManager (v4-core under `lib/`) for both token orders with
+`FOUNDRY_PROFILE=floorrange forge test`. The linked Anvil replays record separately signed wallet transactions. The specification is `SPEC.md`; `PROGRESS.md` lists the
 files and every deviation.
 
-Last independent check, 2026-11-18 (forge 1.3.5, solc 0.8.26, no via-IR): `FOUNDRY_PROFILE=floorrange forge
+Original prototype check, 2026-11-18 (forge 1.3.5, solc 0.8.26, no via-IR): `FOUNDRY_PROFILE=floorrange forge
 clean`, `forge build` (103 files, compiler run successful, no compiler warnings; the linter reports five
 `divide-before-multiply` warnings, all in test helpers that round ticks to multiples of 60
 (`Setup.t.sol` lines 512 and 518, `Stateful.t.sol` lines 342 and 346), and 20
 `screaming-snake-case-immutable` style notes), then `forge test -vv`: **26 suites, 204 tests, 204 passed,
-0 failed, 0 skipped.** The scenario table and the plain-run gas numbers below are the ones that run printed;
-the `--isolate` gas numbers were reproduced by a separate `forge test --match-test test_gas_ --isolate -vv`
-run in the same check and are identical to the table.
+0 failed, 0 skipped.** The December 3 run reproduced the scenario table. The lifecycle gas table records
+the original build, while the swap overhead table reflects the current callback.
+
+The FloorRange profile passes 240 tests. Hook runtime is 23,469 bytes and the
+account-aware lens is 4,249 bytes (Solidity 0.8.26, Cancun, optimizer 800). The swap overhead
+table below uses the current pool-state reader.
+
+## Underwriter settlement and final claim
+
+A writer can settle and collect in one transaction after every share has exercised or the term has expired. If a different account settles first, the writer can send the same call and collect its unpaid balance. The return values include unused escrow, purchased base still owed after any early collection, and fees in both currencies. LPs withdraw their remaining shares and fees normally. At revision `2b748f7`, the entry point added 195 runtime bytes. The current hook has 1,107 bytes of EIP-170 headroom. [Contract and gas study](../../research/v4-term-replay/README.md#paying-settlement-and-collecting-in-one-transaction)
+
+A paired local measurement at `2b748f7` used 124,857 gas after full exercise and 401,704 gas at expiry without exercise. The corresponding two signed calls used 155,121 and 455,371 gas. Relative to the preceding build, separate settlement used 36 additional gas, separate claim used 93 additional gas, and guarded funding used 167,485 gas in the matched fixture. The current pool-state reader preserves those settlement and claim costs and makes guarded funding 599 gas cheaper. Both token orders passed tests for early base and escrow withdrawals, unauthorized callers, repeated calls, a settlement race, and withdrawal of remaining LP principal and fees. [Regression tests](../../test/floorrange/SettleAndClaim.t.sol) · [Signed gas evidence](../../research/v4-term-replay/atomic-writer-gas.json)
+
+## Underwriting with an entry price limit
+
+An underwriter can now decline to lock its quote if the price of base has already fallen below its
+signed minimum. In a paired v4 test, a 1,000-liquidity term is quoted before a trade moves base from
+1 to roughly 0.75. At the lower price, an unguarded writer is filled and an immediate LP exercise
+transfers **14.236246 quote** of principal value to the LP at that spot. With the floor price as the
+signed minimum, the writer keeps its entire quote balance, no escrow arrives, and the auction stays
+open. When spot recovers sufficiently the same guarded call fills at a 26.5% fee share. Both currency
+orders give the same measured transfer. The test compares an LP and a writer who would choose different
+actions. It does not estimate the frequency or the probability of this price move.
+
+| Underwriter call in the isolated fee-bearing fixture | Base = currency0 | Base = currency1 |
+| --- | ---: | ---: |
+| Existing fill without a price limit | 223,644 | 223,115 |
+| Guarded fill at the exact minimum | 225,184 | 225,008 |
+| Guarded attempt below the minimum | 42,157 | 42,510 |
+| Rejected implementation checking only at final activation, failed attempt | 221,257 | 221,081 |
+
+The checks before funding and at activation cut the gas of a stale attempt by over 178,000 relative to
+the final-check-only candidate. A successful guarded fill adds 1,540 or 1,893 gas versus an unguarded
+fill in this fixture. Ordinary traders do not run this code. The observed price comes from the
+pool's current state at the instant checked; available market depth and future price moves determine
+what the underwriter can ultimately receive.
+
+```sh
+FOUNDRY_PROFILE=floorrange forge test --offline --isolate --match-test 'test_(underwriteWithMinPrice|gas_underwritingAtQuotedSpot)' -vv
+```
+
+## Underwriter inventory after a partial exercise
+
+An LP exercised 1,000 of the term's 2,000 liquidity units. The underwriter paid the floor and acquired
+84.020495 BASE. The remaining LP continued to hold a fully funded floor. With `claimPurchasedBase`,
+the underwriter received those tokens before expiry and could sell them in a separate v4 pool.
+Following the final-claim route left the same tokens in the hook until settlement.
+
+| Executed sale of the same inventory | Proceeds after venue fees and price impact (QUOTE) |
+| --- | ---: |
+| Collect early and sell near 0.75 | 62.825647 |
+| Wait and sell after a fall to 0.50 | 41.883208 |
+| Wait and sell after a recovery to 1.00 | 83.767732 |
+
+Both token orders produced these amounts. Each branch used an independently funded pool with
+`1e25` raw liquidity, a 0.30% fee and 18-decimal tokens. The tests verify identical remaining-LP
+payouts, quote escrow returns and underwriter fee distributions across branches. A separate test
+exercises successive claims and expiry across two terms. These paths illustrate the underwriter's
+choice of sale time. Actual sale proceeds depend on available liquidity and the market path.
+
+The following measurements compare the same pre-change commit `517b540` with this implementation.
+The signed local Anvil demo used base as currency0. The partial-exercise and early-delivery figures
+come from the isolated Foundry lifecycle with each call priced as a separate transaction.
+
+| Operation | Before (gas) | After (gas) |
+| --- | ---: | ---: |
+| Full LP exercise, Anvil | 449,382 | 449,404 |
+| Settle after full exercise, Anvil | 36,215 | 36,215 |
+| Final underwriter claim after full exercise, no early pull, Anvil | 116,510 | 118,799 |
+| Partial exercise below floor, currency0 / currency1 as base | 268,015 / 267,729 | 268,037 / 267,751 |
+| Partial exercise inside range, currency0 / currency1 as base | 220,510 / 220,501 | 220,532 / 220,523 |
+| First optional delivery, initially empty base wallet, currency0 / currency1 | — | 89,779 / 89,789 |
+| Subsequent delivery into a funded wallet, currency0 / currency1 | — | 55,579 / 55,589 |
+
+For a 1 gwei gas price and a hypothetical exchange rate of 3,000 QUOTE per native token, the largest
+measured delivery costs 0.2694 QUOTE. For this lot that is 0.00321 QUOTE per BASE. At those assumed
+prices the falling-path difference of 20.9424 QUOTE covers the extra delivery cost, while the recovery
+path favors waiting by 20.9421 QUOTE before gas. At the same exchange rate, the illustrated downside
+difference covers the measured delivery up to about 77.7 gwei. Only the early delivery transaction is priced in
+this threshold. Either sale also needs spot execution, and chains that charge separate data fees can
+cost more. To reproduce, run `FOUNDRY_PROFILE=floorrange forge test --match-contract PurchasedBaseTest -vv`
+and `FOUNDRY_PROFILE=floorrange forge test --match-contract GasTest --isolate -vv`.
+
+## LP exercise receipt
+
+`FloorRangeLens` reports the floor payment, removed principal and both fee currencies in one read. An
+LP can preview a partial exit and see the full fee payment due on its existing shares, including fees
+still in the v4 pool. `ExerciseReceipt.t.sol` compares the quote with actual wallet balance changes in
+both token orders and checks that only principal counts toward the exercise's minimum quote output.
+It covers two depositors, repeated partial exits, in-range and out-of-range prices, ownership and the
+last second of cover. The receipt tests also check the largest signed 128-bit pool delta and one unit
+above it per currency. `FeeWrap.t.sol` compares the receipt with both wallet balance changes on the
+exercise that wraps the LP fee accumulators. Run `FOUNDRY_PROFILE=floorrange forge test --match-path 'test/floorrange/ExerciseReceipt.t.sol'`.
 
 ## What the prototype proves
 
@@ -39,7 +129,7 @@ With exact integer assertions, for the base token as `currency0` and as `currenc
    in seven pieces of odd sizes; exercise inside the range; at the last second of the term (succeeds) and one
    second later (`WrongPhase(Expired)`); random sequences of partial exercises at random prices below,
    inside and above the range with releases in between, then full exercises at the lowest price (fuzzed); 5,120 random handler
-   calls over eleven kinds of action and several terms per token order (stateful: a call whose
+   calls over twelve kinds of action and several terms per token order (stateful: a call whose
    precondition does not hold returns without acting, the random runs assert only that deposits and swaps
    happened, and a deterministic companion test shows that every kind of action succeeds through the
    handler). In every case the sum paid stays within the escrow, the remaining escrow covers the floor
@@ -65,7 +155,7 @@ With exact integer assertions, for the base token as `currency0` and as `currenc
    settlement: at least as much less as the LPs gained); the others change no payout. The tests do not
    assert that the loss is at least the attacker's swap fees.
 7. **Reentrancy fails.** A quote token that calls back into the hook on every transfer the hook makes tries
-   all eight state-changing functions during `deposit`, `underwrite`, `exercise`, `withdraw` and `claim`;
+   all nine state-changing functions during `deposit`, `underwrite`, `exercise`, `withdraw` and `claim`;
    every nested call reverts with `Reentrancy` and the outer call completes. Calling the hook from inside
    another contract's PoolManager unlock reverts with `AlreadyUnlocked`.
 8. **The record is the sum of the events.** `termRecord` equals the sums of the term's events after
@@ -106,8 +196,7 @@ With exact integer assertions, for the base token as `currency0` and as `currenc
 - **Behaviour with non-standard tokens** (fee-on-transfer, rebasing, callbacks), native currency, dynamic
   fees, several pools or overlapping terms: all out of scope.
 - **Capital efficiency.** The escrow is idle and about 94% of the value the LPs deposit.
-- **Production safety.** No audit, no formal verification, no gas optimisation, no deployment script (the
-  tests place the hook at a flagged address with `deployCodeTo`; a real deployment mines a CREATE2 salt).
+- **Production safety.** The prototype has had neither an audit nor formal verification. The [local demo](../../demo/floorrange/README.md) deploys the hook using CREATE2 on Anvil, and the [gas measurements](#gas) compare the optimized swap callback with its predecessor.
   Attack tests cover the manipulations listed in section 4.3 within single blocks; they are not a general
   analysis of transaction ordering.
 - **That the record measures the market.** `floorReached` says a swap ended at that tick; anyone can pay
@@ -229,15 +318,20 @@ transaction.
 
 | Swap | Plain run: hooked | Plain run: no hook | Plain run: overhead | `--isolate`: hooked | `--isolate`: no hook | `--isolate`: overhead |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Base price down, record written (base = currency0) | 89,045 | 80,312 | 8,733 | 144,765 | 130,672 | 14,093 |
-| Base price up, record only read (base = currency0) | 81,870 | 73,388 | 8,482 | 134,970 | 123,928 | 11,042 |
-| Base price down, record written (base = currency1) | 82,129 | 73,386 | 8,743 | 138,029 | 123,926 | 14,103 |
-| Base price up, record only read (base = currency1) | 82,748 | 74,256 | 8,492 | 135,668 | 124,616 | 11,052 |
+| Base price down, record written (base = currency0) | 88,906 | 80,312 | 8,594 | 144,626 | 130,672 | 13,954 |
+| Base price up, record skipped (base = currency0) | 76,009 | 73,388 | 2,621 | 129,109 | 123,928 | 5,181 |
+| Base price down, record written (base = currency1) | 81,990 | 73,386 | 8,604 | 137,890 | 123,926 | 13,964 |
+| Base price up, record skipped (base = currency1) | 76,877 | 74,256 | 2,621 | 129,797 | 124,616 | 5,181 |
 
-In a fresh transaction the record write costs about 2,800 gas more than in the plain run (14,093 − 11,042 =
-3,051 against 8,733 − 8,482 = 251), and even a swap that only reads the record pays about 2,560 gas more
-than the plain run shows. The test asserts only that the overhead is below 40,000 (record written) and
-15,000 (read only).
+Measured on December 3 with the same fixture as commit `50c3967`. In isolated transactions the previous
+overhead on base-price increases was 11,042 and 11,052 gas respectively. Skipping the term and pool reads
+saves 5,861 or 5,871 gas on those swaps. Compared with `f566c49`, the hook now computes its pool storage
+slot once at deployment and decodes the current price and signed tick with v4's official `Slot0` library.
+This saves the trader **295 gas on a live floorward swap** in both token orders. It saves the same amount
+after a recovery when the trade approaches a previous extreme without reaching it. The two orders above
+retain the same fills, fees and trader gas on the way up. The change also reduces runtime by 498 bytes.
+`test_swapAwayFromFloor_skipsTermStorage` records storage accesses during actual exact-input and exact-output
+trades in both token orders. It compares each trade to the same trade in the twin pool.
 
 ## Tests by invariant
 

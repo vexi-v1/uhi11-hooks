@@ -2,6 +2,7 @@
 pragma solidity ^0.8.26;
 
 import {RangeCallHook} from "../../src/rangecall/RangeCallHook.sol";
+import {RangeCallMath} from "../../src/rangecall/RangeCallMath.sol";
 import {IPoolManager} from "v4-core/src/interfaces/IPoolManager.sol";
 import {Currency} from "v4-core/src/types/Currency.sol";
 
@@ -20,12 +21,63 @@ contract RangeCallHookHarness is RangeCallHook {
         uint160 sqrtPriceX96_,
         bool baseIsCurrency0_,
         address curator_,
-        uint256 minLotQuote_
+        uint256 minLotQuote_,
+        uint16 floorBps_
     )
         RangeCallHook(
-            poolManager_, currency0_, currency1_, fee_, tickSpacing_, sqrtPriceX96_, baseIsCurrency0_, curator_, minLotQuote_
+            poolManager_,
+            currency0_,
+            currency1_,
+            fee_,
+            tickSpacing_,
+            sqrtPriceX96_,
+            baseIsCurrency0_,
+            curator_,
+            minLotQuote_,
+            floorBps_
         )
     {}
+
+    /// @notice The receipt of a series: a verbatim copy of the view the hook had before it moved to
+    ///         `RangeCallExerciseLens.receipt`, kept as the reference the lens is tested against.
+    /// @param id Series id.
+    /// @return r The receipt.
+    function receipt(uint256 id) external view returns (Receipt memory r) {
+        Series storage s = series[id];
+        r.status = s.status;
+        r.curator = s.curator;
+        r.tickLower = s.tickLower;
+        r.tickUpper = s.tickUpper;
+        r.expiry = s.expiry;
+        r.liquidity = s.liquidity;
+        r.base0 = s.base0;
+        r.notionalQuote = s.notionalQuote;
+        r.premium = s.premium;
+        r.claimFunded = s.claimFunded;
+        r.claimPaid = s.claimPaid;
+        r.baseBought = s.baseBought;
+        r.strikePaid = s.strikePaid;
+        r.lpBase = s.lpBase;
+        r.lpQuote = s.lpQuote;
+        r.feeBase = s.feeBase;
+        r.feeQuote = s.feeQuote;
+        r.closeSqrtPriceX96 = s.closeSqrtPriceX96;
+        r.closedAt = s.closedAt;
+        r.lpVsPlain = _lpVsPlain(s);
+    }
+
+    /// @notice The LPs' result against the same range without the right, in quote (the hook's former view).
+    /// @param id Series id.
+    /// @return The signed difference.
+    function lpVsPlain(uint256 id) external view returns (int256) {
+        return _lpVsPlain(series[id]);
+    }
+
+    function _lpVsPlain(Series storage s) internal view returns (int256) {
+        uint256 value =
+            s.baseBought == 0 ? 0 : RangeCallMath.valueQuote(s.closeSqrtPriceX96, s.baseBought, baseIsCurrency0);
+        return int256(s.premium) - int256(s.claimFunded) - (int256(value) - int256(s.strikePaid));
+    }
 
     /// @notice Moves series `id` from `PreSale` to `Live` without a sale.
     /// @param id Series id.

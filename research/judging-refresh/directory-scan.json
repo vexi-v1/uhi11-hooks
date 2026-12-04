@@ -1,0 +1,733 @@
+{
+ "inputs": {
+  "csv_sha256": "bb20195f6e30804f58a1c98f3aa7c6b6b519ae4b1f4d68dfce7bea1e98d6ea54",
+  "md_sha256": "815496af14468fe64e890d725428ab33379680e4db324249ac96f95e7ceb5f74",
+  "csv_rows": 759,
+  "md_sections": 739,
+  "source": "https://github.com/AtriumAcademy/UHI-Hook-Data @ 9c2faeb267778f07de8430ea0ca98b29134df630"
+ },
+ "regex_classes": {
+  "stock": "tokeni[sz]ed (stock|equit)|\\bstocks?\\b|equit(y|ies)|xstock|\\bnvda\\b|\\btsla\\b|\\baapl\\b|\\bqqq\\b|\\bspy\\b|robinhood|backed\\.fi|dinari|ondo",
+  "rwa": "\\brwa\\b|real[- ]world asset",
+  "market_hours": "market[- ]hours|trading hours|market (open|close)|after[- ]hours|weekend|\\bsession\\b|nyse|nasdaq|circuit breaker",
+  "options": "\\boptions?\\b(?! to)|\\bcalls?\\b option|covered call|\\bput\\b|strike|expir|american option|european option|exercis",
+  "lp_sells_range": "sell range|range order|limit order|take[- ]profit|one[- ]sided|single[- ]sided"
+ },
+ "selection_rule": "(stock or rwa in full text) and (options or market_hours or lp_sells_range in full text); or stock in short fields; or rwa+options in short fields",
+ "hit_count": 47,
+ "hits": [
+  {
+   "name": "uniguard.exchange",
+   "cohort": "",
+   "prize": "",
+   "tags": "Custom hooks, DeFi, Dynamic Fee, LP Liquidity, Regulation, Unichain",
+   "description": "Empowering Uniswap V4 with NASDAQ-Inspired Circuit Breaker Solutions for DeFi Safe Trade",
+   "classes_in_short_fields": [
+    "market_hours"
+   ],
+   "classes_in_full_section": [
+    "stock",
+    "market_hours",
+    "options"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "Dortfolio",
+   "cohort": "UHI1",
+   "prize": "",
+   "tags": "",
+   "description": "Turn any portfolio into a token",
+   "classes_in_short_fields": [],
+   "classes_in_full_section": [
+    "stock",
+    "options"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "Leap",
+   "cohort": "UHI1",
+   "prize": "",
+   "tags": "",
+   "description": "Tokenize and Fund Everything",
+   "classes_in_short_fields": [],
+   "classes_in_full_section": [
+    "rwa",
+    "options"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "UniCast",
+   "cohort": "UHI1",
+   "prize": "Uniswap Prize",
+   "tags": "",
+   "description": "A forward-look event hook for LSTs and yield-bearing tokens.",
+   "classes_in_short_fields": [],
+   "classes_in_full_section": [
+    "stock",
+    "options"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "AML Hook",
+   "cohort": "UHI10",
+   "prize": "",
+   "tags": "Compliance, Dynamic Fee, Governance, KYC, LP Fees, LP Liquidity, Oracle, RWA, Regulation, Reputation, Tokenized Stocks",
+   "description": "AML Hook is a modular Anti-Money Laundering compliance layer that runs as a Uniswap v4 hook on every swap. It keeps a running behavioral score per wallet, screens against sanctions lists, and returns one of three outcomes on each trade: allow, allow with a risk based fee held in escrow, or revert.",
+   "classes_in_short_fields": [
+    "stock",
+    "rwa"
+   ],
+   "classes_in_full_section": [
+    "stock",
+    "rwa"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "FLUXA",
+   "cohort": "UHI10",
+   "prize": "",
+   "tags": "Auctions, Constant Sum Market Maker (CSMM), Custom hooks, DEX, Dynamic Fee, Illiquid Assets, LP Fees, LP Liquidity, MEV, Machine Learning, Oracle, Price Discovery, Private Debt, RWA, Reputation",
+   "description": "Fluxa is the first Uniswap v4 hook purpose-built for RWA exit liquidity. The tokenized RWA market is $38B and growing \u2014 but when LPs need to exit before maturity, their capital is trapped. Goldfinch FIDU has a 1-year withdrawal queue at 100% utilization. Traditional DEXs (x*y=k) fail when one side has no natural demand. Fire-sale OTC discounts of 20-40% are the only option.",
+   "classes_in_short_fields": [
+    "rwa",
+    "options"
+   ],
+   "classes_in_full_section": [
+    "rwa",
+    "options"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "HAYDENFLOW",
+   "cohort": "UHI10",
+   "prize": "",
+   "tags": "LP Fees, Pool Native Incentivization, Stablecoins, Tokenized Stocks, Trading Volume Rewards, Unichain",
+   "description": "HaydenFlow is a programmable liquidity protocol that re-engineers the AMM for tokenized equities. It leverages on-chain correlation engines and intelligent multi-hop routing to slash impermanent loss and optimize trading yields.",
+   "classes_in_short_fields": [
+    "stock"
+   ],
+   "classes_in_full_section": [
+    "stock",
+    "rwa"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "ILAL \u2014 Institutional Liqu Access and Execution for Uniswap v4",
+   "cohort": "UHI10",
+   "prize": "",
+   "tags": "KYC, LP Fees, MEV, RWA, Stablecoins, zk-SNARK",
+   "description": "ILAL is a compliance and execution layer for Uniswap v4 that lets institutions settle opposing orders atomically\u2014netting 82% of flow off-chain\u2014while preserving privacy and signed control. It separates access from settlement: Session verifies eligibility via EAS or ZK, and SOEE sends only the residual imbalance to Uniswap v4.",
+   "classes_in_short_fields": [
+    "rwa",
+    "market_hours"
+   ],
+   "classes_in_full_section": [
+    "rwa",
+    "market_hours"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "LP Future Fee Securitization",
+   "cohort": "UHI10",
+   "prize": "",
+   "tags": "LP Fees, LP Liquidity, Tokenized Stocks, Trading Volume Rewards, zk-SNARK",
+   "description": "A hackathon product that divides the economic proceeds of one committed LP position into Senior and Residual claims.",
+   "classes_in_short_fields": [
+    "stock"
+   ],
+   "classes_in_full_section": [
+    "stock"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "Compliant DEX",
+   "cohort": "UHI2",
+   "prize": "",
+   "tags": "AML, Compliance, DEX, DeFi, KYC",
+   "description": "A decentralised exchange built over the Uniswap V4 protocol and enhanced with PureFi\u2019s compliance hooks",
+   "classes_in_short_fields": [],
+   "classes_in_full_section": [
+    "rwa",
+    "options"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "DCLEX Hook",
+   "cohort": "UHI2",
+   "prize": "",
+   "tags": "AML, Compliance, KYC, Security, Tokenized Stocks",
+   "description": "A KYC Hook that can't be bypass by using ERC-6909 claim tokens. (modification in the token contract required)",
+   "classes_in_short_fields": [
+    "stock"
+   ],
+   "classes_in_full_section": [
+    "stock"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "Steelo.io",
+   "cohort": "UHI2",
+   "prize": "",
+   "tags": "Coincidence of Wants, DEX, DeFi, Dynamic Fee, ETH Staking, Governance, KYC, Order Type, Security, Tokenized Stocks, Trading Rewards, Trading Volume Rewards, base interest rate, zk-SNARK",
+   "description": "Steelo is a web3 social media mobile app helping creators turn fans into investors through self-tokenisation, token-gated experiences and value-redistributing tokenomics.",
+   "classes_in_short_fields": [
+    "stock"
+   ],
+   "classes_in_full_section": [
+    "stock"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "Nevo.network",
+   "cohort": "UHI3",
+   "prize": "",
+   "tags": "AML, Custom Routers, Custom hooks, DEX, DeFi, Donation, Donations, Dynamic Fee, Governance, KYC, LP Fees, LP Liquidity, Liquidity Mining, Oracle, Security, Tokenized Stocks, Trading Rewards, Trading Volume Rewards",
+   "description": "Decentralized p2p fiat exchange on hooks",
+   "classes_in_short_fields": [
+    "stock"
+   ],
+   "classes_in_full_section": [
+    "stock"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "Options Hook",
+   "cohort": "UHI3",
+   "prize": "",
+   "tags": "Cross-Chain, MEV, NoOp, Security, Tokenized Stocks",
+   "description": "OptionsHook is a decentralized smart contract framework that allows users to create and manage options trading workflows. The workflow consists of three main steps: Place Option, Book Option, and Execute Option. This framework is designed to offer more protection for the volatity of digital assets.",
+   "classes_in_short_fields": [
+    "stock",
+    "options"
+   ],
+   "classes_in_full_section": [
+    "stock",
+    "options",
+    "lp_sells_range"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "OracleX: On-Chain Data to Synthetic Assets",
+   "cohort": "UHI3",
+   "prize": "",
+   "tags": "DeFi, Oracle, RWA, Tokenized Stocks",
+   "description": "A specialized hook allowing users to lock collateral assets and mint synthetic tokens tied to oracle-fed market data, all within the Uniswap ecosystem.",
+   "classes_in_short_fields": [
+    "stock",
+    "rwa"
+   ],
+   "classes_in_full_section": [
+    "stock",
+    "rwa"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "Regulated DEX Hook",
+   "cohort": "UHI3",
+   "prize": "",
+   "tags": "Compliance, DeFi, Dynamic Fee, ERC-3643, Illiquid Assets, KYC, LP Fees, Price Discovery, Private Debt, Proof Of Humanity, Proptech, RWA, Regulation, Reputation, Tokenized Stocks, Trading Rewards, Trading Volume Rewards, Unichain",
+   "description": "RWA Hook with built-in compliance and discounts based on real world facts",
+   "classes_in_short_fields": [
+    "stock",
+    "rwa"
+   ],
+   "classes_in_full_section": [
+    "stock",
+    "rwa"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "RwAsync swap",
+   "cohort": "UHI3",
+   "prize": "EigenLayer Prize",
+   "tags": "Custom hooks, DeFi, EigenLayer, NoOp, Tokenized Stocks",
+   "description": "RWAsync develop a user-friendly gateway connecting various real world assets from web2 to web3. User swap requests are queued until an admin executes real-world transactions, then processes the queued swaps at oracle prices.",
+   "classes_in_short_fields": [
+    "stock",
+    "rwa"
+   ],
+   "classes_in_full_section": [
+    "stock",
+    "rwa"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "NewEra Hook",
+   "cohort": "UHI4",
+   "prize": "",
+   "tags": "Oracle, RWA, Stablecoins, Tokenized Stocks",
+   "description": "Smart Hook for Real World Assets with automatic Dollar Cost Average (DCA) execution and oracle-based limit orders.",
+   "classes_in_short_fields": [
+    "stock",
+    "rwa",
+    "lp_sells_range"
+   ],
+   "classes_in_full_section": [
+    "stock",
+    "rwa",
+    "lp_sells_range"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "Time-Weighted Average Market Maker",
+   "cohort": "UHI4",
+   "prize": "",
+   "tags": "Custom hooks, DEX, Dynamic Fee, LP Fees, LP Liquidity, Tokenized Stocks, Trading Volume Rewards",
+   "description": "TWAMMHook is a Uniswap v4 hook that executes large trades gradually over time, reducing price impact and MEV exposure while enabling automated dollar-cost averaging for all users. It brings institutional-grade execution to DeFi, allowing traders to swap significant amounts with minimal market disruption.",
+   "classes_in_short_fields": [
+    "stock"
+   ],
+   "classes_in_full_section": [
+    "stock"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "mySpendSavehook",
+   "cohort": "UHI4",
+   "prize": "",
+   "tags": "Custom hooks, Dynamic Tick Adjustment, NoOp, Tokenized Stocks, Yield Farming",
+   "description": "SpendSave is a groundbreaking DeFi protocol built on Uniswap V4 that revolutionizes how users save and invest by automatically diverting a percentage of their trading activities into personal savings strategies.",
+   "classes_in_short_fields": [
+    "stock"
+   ],
+   "classes_in_full_section": [
+    "stock",
+    "options"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "InfraFund",
+   "cohort": "UHI5",
+   "prize": "",
+   "tags": "CCIP, DEX, Donation, Governance, ICO, KYC, LP Fees, LP Liquidity, Machine Learning, Oracle, RWA, Regulation, Security, Tokenized Stocks, Trading Rewards",
+   "description": "InfraFund bridges the NetZero investment gap by tokenizing real-world renewable energy assets, creating liquid, transparent markets for developers and investors. We are building a custom Uniswap v4 hook to create the first regulatory-compliant liquidity pools for these RWA tokens, enabling features like on-chain identity verification and dynamic fees to accelerate green capital formation.",
+   "classes_in_short_fields": [
+    "stock",
+    "rwa"
+   ],
+   "classes_in_full_section": [
+    "stock",
+    "rwa"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "Token Comic",
+   "cohort": "UHI5",
+   "prize": "",
+   "tags": "Cross-Chain, DEX, Gamefi, Meme, Tokenized Stocks",
+   "description": "Token Comic is a Web3 platform where comics come alive as collectible NFTs, and every trade you make brings new stories and rewards.",
+   "classes_in_short_fields": [
+    "stock"
+   ],
+   "classes_in_full_section": [
+    "stock"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "Unicarbon",
+   "cohort": "UHI5",
+   "prize": "",
+   "tags": "Dynamic Fee, Oracle, RWA, Tokenized Stocks, Unichain",
+   "description": "A decentralize exchange DEX dedicated for carbon market (Voluntary Carbon Market) powered by Uniswap V4. Featured with Buffer Pool, Carbon Credit Quality & Dynamics Fees   ",
+   "classes_in_short_fields": [
+    "stock",
+    "rwa"
+   ],
+   "classes_in_full_section": [
+    "stock",
+    "rwa"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "YOLO Protocol",
+   "cohort": "UHI5",
+   "prize": "Across Prize, Circle Prize, Ink Prize, Uniswap Prize",
+   "tags": "CFMM, Constant Product Market Maker (CPMM), Cross-Chain, Custom hooks, Inter-Connected Pools, NoOp, RWA, Stablecoins, Tokenized Stocks, Yield Farming",
+   "description": "YOLO Protocol is a modular DeFi engine that combines the functionalities of CDP Stablecoin, Synthetic Assets & Native Yield Looping into a single Uniswap V4 Hook.\n\nYou can think about us as a MakerDAO, Synthetix (or Mirror Protocol and Gearbox natively inside Uniswap.\n\nWe aim to bring web2-like yield looping and leveraged trading experience onchain.",
+   "classes_in_short_fields": [
+    "stock",
+    "rwa"
+   ],
+   "classes_in_full_section": [
+    "stock",
+    "rwa"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "Chimera Protocol",
+   "cohort": "UHI6",
+   "prize": "",
+   "tags": "DEX, MEV",
+   "description": "Chimera Protocol introduces the first confidential automated market maker (AMM) that enables institutional-grade financial strategy deployment while preserving intellectual property through fully homomorphic encryption (FHE). By combining Uniswap V4's programmable hooks with Fhenix's confidential computing capabilities, Chimera transforms traditional transparent AMMs into sophisticated financial e",
+   "classes_in_short_fields": [],
+   "classes_in_full_section": [
+    "stock",
+    "market_hours"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "NewEra Hook",
+   "cohort": "UHI6",
+   "prize": "",
+   "tags": "DEX, Oracle, RWA, Stablecoins",
+   "description": "Smart Hook for Real World Assets with automatic Dollar Cost Average (DCA) execution and oracle-based limit orders.",
+   "classes_in_short_fields": [
+    "rwa",
+    "lp_sells_range"
+   ],
+   "classes_in_full_section": [
+    "stock",
+    "rwa",
+    "lp_sells_range"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "Bastion",
+   "cohort": "UHI7",
+   "prize": "EigenLayer Prize",
+   "tags": "Cross-Chain, Custom hooks, DEX, Dynamic Fee, ETH Staking, LP Fees, LP Liquidity, Liquidity Mining, Oracle, Pool Native Incentivization, RWA, Stablecoins, Trading Volume Rewards, Yield Farming",
+   "description": "Bastion is an AVS-secured lending protocol that automatically protects users from depeg events with instant insurance payouts, powered by Uniswap v4 hooks, EigenLayer AVS, and Chainlink oracles. It features dynamic volatility-based fees, automated basket rebalancing, and the first-ever depeg insurance that executes in under 15 seconds without manual claims.",
+   "classes_in_short_fields": [
+    "rwa"
+   ],
+   "classes_in_full_section": [
+    "rwa",
+    "market_hours"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "Forward Hook",
+   "cohort": "UHI7",
+   "prize": "",
+   "tags": "Compliance, DEX, Dynamic Fee, Governance, KYC, LP Fees, LP Liquidity, LVR, MEV, Machine Learning, RWA, Regulation, Reputation, Tokenized Stocks",
+   "description": "Real-time liquidity underwriting for uniswap v4, with permissionless LP controls",
+   "classes_in_short_fields": [
+    "stock",
+    "rwa"
+   ],
+   "classes_in_full_section": [
+    "stock",
+    "rwa"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "Real Time, Actively Validated Behavioral Risk Gates for V4 RWA Pools",
+   "cohort": "UHI7",
+   "prize": "",
+   "tags": "KYC, Oracle, RWA, Reputation, Stablecoins, Tokenized Stocks",
+   "description": "Real Time, Actively Validated Behavioral Risk Gates for V4 RWA Pools ",
+   "classes_in_short_fields": [
+    "stock",
+    "rwa"
+   ],
+   "classes_in_full_section": [
+    "stock",
+    "rwa"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "1Tx",
+   "cohort": "UHI8",
+   "prize": "Uniswap Prize",
+   "tags": "Cross-Chain, Stablecoins, Tokenized Stocks, Unichain, Yield Farming",
+   "description": "OneTx is a DeFi abstraction layer that gives you one simple interface to manage all your yield positions and create yield strategies with tokenised vaults",
+   "classes_in_short_fields": [
+    "stock"
+   ],
+   "classes_in_full_section": [
+    "stock"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "ChainGuard: Cross-Chain Compliance Shield Hook",
+   "cohort": "UHI8",
+   "prize": "",
+   "tags": "Compliance, Cross-Chain, Dynamic Fee, MEV, Stablecoins, Unichain",
+   "description": "ChainGuard is a Uniswap v4 hook that enforces autonomous cross-chain compliance via a 4-tier risk system. When a sanctioned address on Ethereum sends funds to a fresh wallet, that wallet is automatically flagged on Unichain before its next swap\u2014with no off-chain infrastructure or centralized relayers.",
+   "classes_in_short_fields": [],
+   "classes_in_full_section": [
+    "rwa",
+    "options"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "DeLi Protocol",
+   "cohort": "UHI8",
+   "prize": "",
+   "tags": "AMM Pricing, Compliance, DEX, Dynamic Pricing, Governance, KYC, LP Liquidity, Licensing Markets, Liquidity Mining, Machine Learning, Oracle, Permit2, RWA, Real World Assets, Reputation, Security, Smart Contract Infrastructure, Specialized Markets, Stablecoins, Tokenized IP, Tokenized Stocks, Uniswap v4 Hooks, Yield Farming",
+   "description": "Decentralized patent licensing infrastructure that transforms intellectual property into a programmable, liquid asset class using tokenized rights and Uniswap V4 markets. It enables transparent pricing, permissionless access to licenses, and verifiable on-chain usage while maintaining real-world legal enforceability.",
+   "classes_in_short_fields": [
+    "stock",
+    "rwa"
+   ],
+   "classes_in_full_section": [
+    "stock",
+    "rwa"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "ForgeX: Vult",
+   "cohort": "UHI8",
+   "prize": "",
+   "tags": "Constant Product Market Maker (CPMM), Custom hooks, DEX, LP Fees, LP Liquidity, RWA, Stablecoins, Yield Farming",
+   "description": "ForgeX:Vult is a yield-native hook that puts idle LP capital to work, it routes liquidity into ERC-4626 vaults (Aave +   Compound) and then donates the accrued interest back to LPs after every swap. So LPs are just earning swap fees and lending   yield at the same time, automatically, no extra steps needed.",
+   "classes_in_short_fields": [
+    "rwa"
+   ],
+   "classes_in_full_section": [
+    "rwa",
+    "options"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "HooK Template for specialized markets",
+   "cohort": "UHI8",
+   "prize": "",
+   "tags": "Circuit Breaker Lite, Dynamic Fee Hooks, Dynamic Stablecoin Manager, Hook Templates, Long-Tail Launch Protection, RWA Permissioned Markets, Rate Limiting, Specialized Markets, Unichain, Uniswap v4",
+   "description": "Hook Templates is a production-oriented Uniswap v4 template suite for specialized markets (Stablecoin, RWA, and Long-Tail) with reusable guardrails, deterministic deployment, and standardized analytics events. It ships audited-style reference hooks, full tests, and end-to-end demo scripts with verifiable on-chain tx proof on Unichain Sepolia.",
+   "classes_in_short_fields": [
+    "rwa",
+    "market_hours"
+   ],
+   "classes_in_full_section": [
+    "rwa",
+    "market_hours"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "ImpactHook",
+   "cohort": "UHI8",
+   "prize": "",
+   "tags": "Cross-Chain, Custom hooks, Donation, Dynamic Fee, LP Fees, Oracle, RWA, Unichain",
+   "description": "A Uniswap v4 hook that turns trading activity into verified impact funding. Five funding channels, three verification paths, and behavior-customizable templates that adapt pool mechanics per project type - from router-competitive LP-skim-only pools to traditional swap fee models.",
+   "classes_in_short_fields": [
+    "rwa"
+   ],
+   "classes_in_full_section": [
+    "rwa",
+    "options"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "Kinetic Capital Hook",
+   "cohort": "UHI8",
+   "prize": "",
+   "tags": "Compliance, Constant Product Market Maker (CPMM), Custom hooks, Dynamic Fee, Inter-Connected Pools, LP Fees, LP Liquidity, LVR, RWA, Reputation, Trading Rewards, Yield Farming",
+   "description": "We didn't just build insurance; we split the LP position into its core components so that yield can compound safely and risk can be traded freely.",
+   "classes_in_short_fields": [
+    "rwa"
+   ],
+   "classes_in_full_section": [
+    "rwa",
+    "options"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "LuxeBridge",
+   "cohort": "UHI8",
+   "prize": "",
+   "tags": "Compliance, RWA, Tokenized Stocks",
+   "description": "LuxeBridge is a Uniswap V4 hook that enables certified, vault-backed diamonds to trade as ERC-20 tokens in compliant on-chain liquidity pools using oracle-based valuation checks, price deviation limits, and certification gating to ensure only verified luxury assets enter the AMM",
+   "classes_in_short_fields": [
+    "stock",
+    "rwa"
+   ],
+   "classes_in_full_section": [
+    "stock",
+    "rwa",
+    "market_hours"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "Mantua.AI Stable Protection Hook",
+   "cohort": "UHI8",
+   "prize": "",
+   "tags": "Custom hooks, DEX, Dynamic Fee, LP Fees, LP Liquidity, RWA, Stablecoins, Trading Volume Rewards, Unichain",
+   "description": "A Uniswap v4 hook that protects stablecoin liquidity providers from depeg events through real-time peg monitoring, graduated dynamic fees, and an automatic circuit breaker.",
+   "classes_in_short_fields": [
+    "rwa",
+    "market_hours"
+   ],
+   "classes_in_full_section": [
+    "rwa",
+    "market_hours"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "NovaPool",
+   "cohort": "UHI8",
+   "prize": "",
+   "tags": "Custom hooks, Dynamic Fee, ICO, LP Fees, LP Liquidity, Security, Stablecoins, Tokenized Stocks, Unichain",
+   "description": "NovaPool is a Uniswap v4 hook that protects emerging token pools with graduated fees and anti-manipulation guards. Fees start high to shield early liquidity providers, then automatically decrease as the pool matures through on-chain volume, trader count, and age milestones.",
+   "classes_in_short_fields": [
+    "stock"
+   ],
+   "classes_in_full_section": [
+    "stock"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "Peg-Hooks:",
+   "cohort": "UHI8",
+   "prize": "",
+   "tags": "Dynamic Fee, LP Fees, MetaPools, Oracle, RWA",
+   "description": "Peg Hook enable peg awareness, pegCore enable FX onchain clearing",
+   "classes_in_short_fields": [
+    "rwa"
+   ],
+   "classes_in_full_section": [
+    "rwa",
+    "lp_sells_range"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "The Citadel Hook",
+   "cohort": "UHI8",
+   "prize": "",
+   "tags": "Compliance, DEX, ERC-3643, Governance, KYC, RWA",
+   "description": "The Citadel is a hub-and-spoke security layer designed to bring institutional RWA compliance to decentralized finance. Built natively as a Uniswap v4 Hook, it enforces strict legal and identity requirements before any swap or liquidity addition can execute.",
+   "classes_in_short_fields": [
+    "rwa"
+   ],
+   "classes_in_full_section": [
+    "rwa",
+    "market_hours"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "Uniswap - RWA swap infra",
+   "cohort": "UHI8",
+   "prize": "",
+   "tags": "Compliance, ERC-3643, KYC, LP Fees, RWA, Tokenized Stocks, Yield Farming",
+   "description": "Infra for Stablecoin & RWA swaps on uniswap with JIT liquidity ",
+   "classes_in_short_fields": [
+    "stock",
+    "rwa"
+   ],
+   "classes_in_full_section": [
+    "stock",
+    "rwa"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "Vaultex",
+   "cohort": "UHI8",
+   "prize": "",
+   "tags": "Illiquid Assets, LP Liquidity, Oracle, Private Debt, RWA, Unichain",
+   "description": "Vaultex is an institutional RWA liquidity engine built as a Uniswap V4 Hook that combines tiered dynamic fees, on-chain compliance enforcement, settlement windows, and autonomous cross-chain circuit breakers powered by Reactive Network to bring institutional-grade trading infrastructure to tokenized real-world assets.",
+   "classes_in_short_fields": [
+    "rwa",
+    "market_hours"
+   ],
+   "classes_in_full_section": [
+    "rwa",
+    "market_hours"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "ARMSys",
+   "cohort": "UHI9",
+   "prize": "",
+   "tags": "DEX, Dynamic Fee, LP Fees, LP Liquidity, LVR, MEV, RWA, Tokenized Stocks",
+   "description": "ARMSys \u2014 volatility-priced liquidity, measured against holding",
+   "classes_in_short_fields": [
+    "stock",
+    "rwa"
+   ],
+   "classes_in_full_section": [
+    "stock",
+    "rwa"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "ARMSys",
+   "cohort": "UHI9",
+   "prize": "",
+   "tags": "Custom hooks, DEX, Dynamic Fee, LP Fees, LP Liquidity, LVR, MEV, RWA, Tokenized Stocks",
+   "description": "ARMSys \u2014 volatility-priced liquidity, measured against holding",
+   "classes_in_short_fields": [
+    "stock",
+    "rwa"
+   ],
+   "classes_in_full_section": [
+    "stock",
+    "rwa"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "HyFi",
+   "cohort": "UHI9",
+   "prize": "",
+   "tags": "Custom hooks, DEX, LVR, MEV, Tokenized Stocks, propAMMs",
+   "description": "A platform for propAMMs, enabling pAMMs to give even better prices than they already do.",
+   "classes_in_short_fields": [
+    "stock"
+   ],
+   "classes_in_full_section": [
+    "stock"
+   ],
+   "has_md_section": true
+  },
+  {
+   "name": "Schrodinger Hook",
+   "cohort": "UHI9",
+   "prize": "",
+   "tags": "Compliance, Custom hooks, DEX, Dynamic Fee, LP Fees, LP Liquidity, MEV, Pool Native Incentivization, Private Debt, RWA, Regulation, Security, Stablecoins, Tokenized Stocks, Yield Farming",
+   "description": "Schrodinger Hook is a private rebalancing hook.",
+   "classes_in_short_fields": [
+    "stock",
+    "rwa"
+   ],
+   "classes_in_full_section": [
+    "stock",
+    "rwa"
+   ],
+   "has_md_section": true
+  }
+ ]
+}

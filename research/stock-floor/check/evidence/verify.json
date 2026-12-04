@@ -1,0 +1,1912 @@
+{
+  "checks": [
+    {
+      "name": "archive 4663 answers chain id 4663",
+      "ok": true
+    },
+    {
+      "name": "archive 1 answers chain id 1",
+      "ok": true
+    },
+    {
+      "name": "4663 PoolManager runtime equals Ethereum's official PoolManager except its own-address immutable",
+      "ok": true,
+      "bytes4663": 24009,
+      "bytesEthereum": 24009,
+      "differingBytes": 20,
+      "selfAddressOffsets": [
+        13618
+      ]
+    },
+    {
+      "name": "NVDA: PoolManager address is the Uniswap-published 4663 address and the fork's code keccak equals the archive's at the fork block",
+      "ok": true,
+      "fork": "0xbd3881180b547f5fe817545743cfb4343e96b1bc6640dcd70c106b0066e95626",
+      "archive": "0xbd3881180b547f5fe817545743cfb4343e96b1bc6640dcd70c106b0066e95626"
+    },
+    {
+      "name": "NVDA: StateView (published) points at the PoolManager",
+      "ok": true
+    },
+    {
+      "name": "NVDA: fork code of 0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec equals archive code at the fork block",
+      "ok": true
+    },
+    {
+      "name": "NVDA: fork code of 0x5fc5360d0400a0fd4f2af552add042d716f1d168 equals archive code at the fork block",
+      "ok": true
+    },
+    {
+      "name": "NVDA: token symbol/decimals on chain",
+      "ok": true,
+      "meta": {
+        "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec": {
+          "name": "NVIDIA \u2022 Robinhood Token",
+          "symbol": "NVDA",
+          "decimals": 18,
+          "impl": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "beacon": "0x000000000000000000000000e10b6f6b275de231345c20d14ab812db62151b00"
+        },
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168": {
+          "name": "Global Dollar",
+          "symbol": "USDG",
+          "decimals": 6,
+          "impl": "0x00000000000000000000000068184c449e1a8f34fa18d289737129fd27b66f8f",
+          "beacon": "0x0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      }
+    },
+    {
+      "name": "NVDA: price-source pool is the official v3 factory's NVDA/USDG 0.05% pool",
+      "ok": true,
+      "pool": {
+        "factory": 179776526641586753161588645886378421789539512058,
+        "token0": 546752078524806549824452760637979359403954000232,
+        "token1": 1189613467694738019150202360368048557920044818156,
+        "fee": 500
+      },
+      "getPool": "0xd4eb21209c4d6093f80b5b84f5c45cc093ea14a3"
+    },
+    {
+      "name": "NVDA: hook addresses as claimed, end in 2040, floorBps A=2500 / B=0, runtime 23,576 B",
+      "ok": true,
+      "A": "0xf7f0c59c945c09501a84a5490249570c276d2040",
+      "B": "0x114c5ae994e3209334790127cb41dda09fdb2040",
+      "floor": [
+        2500,
+        0
+      ]
+    },
+    {
+      "name": "NVDA: hook A runtime equals the verifier's own build outside immutables",
+      "ok": true
+    },
+    {
+      "name": "NVDA: hook B runtime equals the verifier's own build outside immutables",
+      "ok": true
+    },
+    {
+      "name": "NVDA: both series opened on ticks [226540, 227030]",
+      "ok": true
+    },
+    {
+      "name": "NVDA: strike / cap prices from exact TickMath",
+      "ok": true,
+      "mine": [
+        "138.262796",
+        "145.206046"
+      ],
+      "claimed": [
+        "138.262796",
+        "145.206046"
+      ]
+    },
+    {
+      "name": "NVDA: writerA deposit stock paid from Transfer logs equals its balanceOf drop",
+      "ok": true,
+      "logs": 125000000000169855539,
+      "balance": 125000000000169855539
+    },
+    {
+      "name": "NVDA writerA deposit: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (stock)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x2698d2a7a3fc0ee3b0947e596fd7648b51a8a677": -125000000000169855539,
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": 125000000000169855539
+      }
+    },
+    {
+      "name": "NVDA: writerB deposit stock paid from Transfer logs equals its balanceOf drop",
+      "ok": true,
+      "logs": 100000000000135884431,
+      "balance": 100000000000135884431
+    },
+    {
+      "name": "NVDA writerB deposit: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (stock)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": 100000000000135884431,
+        "0xf0f40063388a1baf8f2a328f41ac5d7893966866": -100000000000135884431
+      }
+    },
+    {
+      "name": "NVDA: plain deposit stock paid from Transfer logs equals its balanceOf drop",
+      "ok": true,
+      "logs": 100000000000135884431,
+      "balance": 100000000000135884431
+    },
+    {
+      "name": "NVDA plain deposit: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (stock)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x23739dfc050db7305cdd506bf78397a5a91633a6": -100000000000135884431,
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": 100000000000135884431
+      }
+    },
+    {
+      "name": "NVDA: writer B paid the plain LP's range base; writer A paid range + ceil(base*2500/10000); hook A holds it as PoolManager claims",
+      "ok": true,
+      "paid": {
+        "writerA": 125000000000169855539,
+        "writerB": 100000000000135884431,
+        "plain": 100000000000135884431
+      },
+      "escrow": 25000000000033971108,
+      "ceil": 25000000000033971108,
+      "hookAClaimDelta": 25000000000033971108
+    },
+    {
+      "name": "NVDA: one Safe tx buys both rights; USDG spent = premium A + premium B",
+      "ok": true,
+      "premiums": [
+        36236375,
+        28989101
+      ],
+      "spent": 65225476
+    },
+    {
+      "name": "NVDA: every one of the 28 marks equals the archive's end-of-block slot0, header and hash; hour marks are the first block at or after each UTC hour",
+      "ok": true,
+      "badBoundary": [],
+      "badMark": []
+    },
+    {
+      "name": "NVDA: fork block is the last block before the term (ts < midnight <= next ts)",
+      "ok": true,
+      "ts": 1795391999,
+      "midnight": 1795392000
+    },
+    {
+      "name": "NVDA: bid mark is the first block at or after 01:59:00 UTC",
+      "ok": true,
+      "block": 121059150,
+      "ts": 1795399140,
+      "prevTs": 1795399139
+    },
+    {
+      "name": "NVDA: decision mark is the last block before 23:59:00 UTC (its own timestamp is 23:58:59)",
+      "ok": true,
+      "block": 121808651,
+      "ts": 1795478339,
+      "nextTs": 1795478340,
+      "target": 1795478340
+    },
+    {
+      "name": "NVDA: open price",
+      "ok": true,
+      "mine": "135.475746"
+    },
+    {
+      "name": "NVDA: all 81 path swaps are trader swaps whose sqrtPriceLimit is the archive slot0 of their mark and end on the archive tick",
+      "ok": true,
+      "bad": []
+    },
+    {
+      "name": "NVDA: every transaction on the final branch is a labelled scenario tx; no swap outside the path replay",
+      "ok": true,
+      "unlabelled": 0,
+      "otherSwaps": 0
+    },
+    {
+      "name": "NVDA: both hooks knock out inside the trader swap to the first real mark beyond the cap (hour14, real block 121460230)",
+      "ok": true,
+      "koKinds": [
+        "hour14"
+      ],
+      "firstCap": "hour14"
+    },
+    {
+      "name": "NVDA: knock-out swap gas 358210 hooked vs 233370 plain, and the hooked BalanceDelta equals the plain pool's",
+      "ok": true
+    },
+    {
+      "name": "NVDA: replay cap block 121457952 ends at tick 226576 (archive)",
+      "ok": true,
+      "mine": 226576
+    },
+    {
+      "name": "NVDA: focal, control, claim-on-A, failing, pending-redeem and lapse share one parent block",
+      "ok": true,
+      "parents": {
+        "focal": "0x3b557148b698588cb42b445b609979e9ba209a6d7819153c45ae1da149d715cf",
+        "control": "0x3b557148b698588cb42b445b609979e9ba209a6d7819153c45ae1da149d715cf",
+        "claimA": "0x3b557148b698588cb42b445b609979e9ba209a6d7819153c45ae1da149d715cf",
+        "fail": "0x3b557148b698588cb42b445b609979e9ba209a6d7819153c45ae1da149d715cf",
+        "pending": "0x3b557148b698588cb42b445b609979e9ba209a6d7819153c45ae1da149d715cf",
+        "lapse": "0x3b557148b698588cb42b445b609979e9ba209a6d7819153c45ae1da149d715cf"
+      }
+    },
+    {
+      "name": "NVDA: series A and twin B are KnockedOut at the focal parent block (eth_call phase at parent)",
+      "ok": true,
+      "phases": [
+        "KnockedOut",
+        "KnockedOut"
+      ]
+    },
+    {
+      "name": "NVDA: focal Safe tx calls hook A exerciseWithMinBase(1, e, e, ...) and succeeds",
+      "ok": true
+    },
+    {
+      "name": "NVDA: floor delivered = escrow = ceil(rangeBase x 25%) physically to the Safe (Transfer logs and balanceOf)",
+      "ok": true,
+      "bought": 25000000000033971108,
+      "toSafe": 25000000000033971108,
+      "balanceDelta": 25000000000033971108
+    },
+    {
+      "name": "NVDA: strike paid = strikeQuote(e) by exact TickMath = e x strike price (within 1 raw unit)",
+      "ok": true,
+      "strike": 3456569891,
+      "mine": 3456569891,
+      "decimalProduct": "3456.56989024409938139168089943175998780221388974728360709136"
+    },
+    {
+      "name": "NVDA: claim equals the knock-out's claimFunded; Safe USDG delta = claim - strike; status stays KnockedOut; right burned",
+      "ok": true,
+      "phaseAfter": "KnockedOut"
+    },
+    {
+      "name": "NVDA: focal headline numbers equal the claim",
+      "ok": true,
+      "mine": {
+        "hash": "0xa6c561069995cf51d3150c304b197bee28dda4228ed00e0c8977b75e3e6a4dfd",
+        "gas": 280473,
+        "stockDelivered": 25000000000033971108,
+        "strike": 3456569891,
+        "claim": 342910202,
+        "safeBefore": [
+          0,
+          43495774524
+        ],
+        "safeAfter": [
+          25000000000033971108,
+          40382114835
+        ],
+        "pmDelta": [
+          -25000000000033971108,
+          3113659689
+        ],
+        "hookAClaims": [
+          [
+            25000000000033971108,
+            14212514277
+          ],
+          [
+            0,
+            17326173966
+          ]
+        ],
+        "hookAERC20": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        "phasesBefore": [
+          "KnockedOut",
+          "KnockedOut"
+        ],
+        "phaseAAfter": "KnockedOut",
+        "floorSettled": [
+          [
+            25000000000033971108,
+            0
+          ]
+        ],
+        "innerTo": "0xf7f0c59c945c09501a84a5490249570c276d2040",
+        "innerArgs": {
+          "id": 1,
+          "baseToBuy": 25000000000033971108,
+          "minBase": 25000000000033971108,
+          "minClaim": 342910202,
+          "maxStrike": 3456569891
+        },
+        "usdgTransfers": [
+          [
+            "0xe29d8fcf4030d63ef004a3b63d6888bd30e6c65d",
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            3113659689
+          ]
+        ]
+      }
+    },
+    {
+      "name": "NVDA focal: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (stock)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": -25000000000033971108,
+        "0xe29d8fcf4030d63ef004a3b63d6888bd30e6c65d": 25000000000033971108
+      }
+    },
+    {
+      "name": "NVDA focal: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": 3113659689,
+        "0xe29d8fcf4030d63ef004a3b63d6888bd30e6c65d": -3113659689
+      }
+    },
+    {
+      "name": "NVDA: control claim() on twin B delivers 0 shares (no stock Transfer, balanceOf unchanged) and the same cash",
+      "ok": true,
+      "mine": {
+        "hash": "0xdcf7893469fa18bb94eeef864ad221de9290e8240298224d8bf4e7be3e496af0",
+        "gas": 131458,
+        "stock": 0,
+        "usdg": 342910202,
+        "stockTransfers": 0
+      }
+    },
+    {
+      "name": "NVDA: control hash/gas as claimed",
+      "ok": true,
+      "mine": [
+        "0xdcf7893469fa18bb94eeef864ad221de9290e8240298224d8bf4e7be3e496af0",
+        131458
+      ]
+    },
+    {
+      "name": "NVDA control: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (stock)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {}
+    },
+    {
+      "name": "NVDA control: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": -342910202,
+        "0xe29d8fcf4030d63ef004a3b63d6888bd30e6c65d": 342910202
+      }
+    },
+    {
+      "name": "NVDA: claim() on hook A pays the same cash, 0 shares, FloorSettled(1, 0, e)",
+      "ok": true,
+      "mine": {
+        "gas": 154554,
+        "safeDelta": [
+          0,
+          342910202
+        ],
+        "floorSettled": [
+          [
+            0,
+            25000000000033971108
+          ]
+        ]
+      }
+    },
+    {
+      "name": "NVDA: failing tx (maxStrike = strike - 1) has status 0, no logs, inner revert StrikeAboveMax(), the top frame reverts (so every write but gas/nonce is discarded), and every captured parent/child state is equal",
+      "ok": true,
+      "mine": {
+        "hash": "0x7eb4e97752c1f04edb23b1412635286f71dd46e73626a59a71bda10b511a3eed",
+        "gas": 110920,
+        "status": 0,
+        "logs": 0,
+        "maxStrikeSent": 3456569890,
+        "innerOutputs": [
+          "0x45ee963b",
+          "0x45ee963b"
+        ],
+        "safeTxGas": 0,
+        "topFrameError": "execution reverted",
+        "topFrameOutput": "0x08c379a00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000000547",
+        "prestateTracer": "anvil 1.3.5 returns {} for prestateTracer (diffMode or not); not used"
+      }
+    },
+    {
+      "name": "NVDA: failing hash/gas as claimed",
+      "ok": true,
+      "mine": [
+        "0x7eb4e97752c1f04edb23b1412635286f71dd46e73626a59a71bda10b511a3eed",
+        110920
+      ]
+    },
+    {
+      "name": "NVDA: writer A redeem while the floor is pending reverts FloorPending() (top frame) and every captured state is equal",
+      "ok": true,
+      "mine": {
+        "hash": "0x37dfe8239b6fb32970b8aae2457d73bdce10eed53050ee26defbf57b63c0596d",
+        "status": 0,
+        "output": [
+          "0x8d8cd0fa"
+        ],
+        "topFrameError": "execution reverted",
+        "sender": "0x2698d2a7a3fc0ee3b0947e596fd7648b51a8a677"
+      }
+    },
+    {
+      "name": "NVDA: if the holder does nothing, writer A's redeem at expiry releases e (FloorSettled(1, 0, e))",
+      "ok": true
+    },
+    {
+      "name": "NVDA: holder vs cash-only twin at the archive 23:59 mark",
+      "ok": true,
+      "mine": {
+        "markUSDG": "165.279538",
+        "focalMinusControl": "675.418550",
+        "afterPremiums": "668.171276"
+      }
+    },
+    {
+      "name": "NVDA: below cap, A takes remainder + floor and B the remainder, same claim, strikes = strikeQuote",
+      "ok": true,
+      "mine": {
+        "mark": "capBlock",
+        "realBlock": 121457952,
+        "markUSDG": "144.678065",
+        "aBought": 32350468721192838577,
+        "bBought": 7350468721158867469,
+        "claimA": 293816279,
+        "claimB": 293816279,
+        "strikeA": 4472866245,
+        "strikeB": 1016296355,
+        "aMinusB": "160.381729",
+        "gasA": 415952,
+        "sameParent": true
+      }
+    },
+    {
+      "name": "NVDA: below-cap A - B at the mark (160.381729 exact vs claimed 160.381728) within 0.000001",
+      "ok": true,
+      "exact": "160.38172869629843117641174385244562281583396176228815491036"
+    },
+    {
+      "name": "NVDA belowCap A: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (stock)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": -32350468721192838577,
+        "0xe29d8fcf4030d63ef004a3b63d6888bd30e6c65d": 32350468721192838577
+      }
+    },
+    {
+      "name": "NVDA belowCap A: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": 4179049966,
+        "0xe29d8fcf4030d63ef004a3b63d6888bd30e6c65d": -4179049966
+      }
+    },
+    {
+      "name": "NVDA belowCap B: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (stock)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": -7350468721158867469,
+        "0xe29d8fcf4030d63ef004a3b63d6888bd30e6c65d": 7350468721158867469
+      }
+    },
+    {
+      "name": "NVDA belowCap B: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": 722480076,
+        "0xe29d8fcf4030d63ef004a3b63d6888bd30e6c65d": -722480076
+      }
+    },
+    {
+      "name": "NVDA expiry writerA: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (stock)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {}
+    },
+    {
+      "name": "NVDA expiry writerA: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x2698d2a7a3fc0ee3b0947e596fd7648b51a8a677": 17326173966,
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": -17326173966
+      }
+    },
+    {
+      "name": "NVDA expiry writerB: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (stock)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {}
+    },
+    {
+      "name": "NVDA expiry writerB: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": -13862356801,
+        "0xf0f40063388a1baf8f2a328f41ac5d7893966866": 13862356801
+      }
+    },
+    {
+      "name": "NVDA expiry plainLP: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (stock)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {}
+    },
+    {
+      "name": "NVDA expiry plainLP: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x23739dfc050db7305cdd506bf78397a5a91633a6": 14176277902,
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": -14176277902
+      }
+    },
+    {
+      "name": "NVDA: writer vs plain LP numbers and the A-B identity",
+      "ok": true,
+      "mine": {
+        "received": {
+          "writerA": [
+            0,
+            17326173966
+          ],
+          "writerB": [
+            0,
+            13862356801
+          ],
+          "plainLP": [
+            0,
+            14176277902
+          ]
+        },
+        "writerAMinusPlain": "-982.092377",
+        "writerBMinusPlain": "-313.921101",
+        "writerAMinusB": "-668.171276",
+        "identity": true
+      }
+    },
+    {
+      "name": "NVDA: lifecycle conservation from post-funding to the end of the focal branch",
+      "ok": true,
+      "mine": {
+        "blocks": [
+          120990895,
+          120990997
+        ],
+        "firstBlockTransferLogs": 0,
+        "transferLogs": 178,
+        "perToken": {
+          "NVDA": {
+            "sum": 0,
+            "matches": true,
+            "supplyUnchanged": true,
+            "logs": 88,
+            "addresses": 7
+          },
+          "USDG": {
+            "sum": 0,
+            "matches": true,
+            "supplyUnchanged": true,
+            "logs": 90,
+            "addresses": 7
+          }
+        }
+      }
+    },
+    {
+      "name": "SPCX: PoolManager address is the Uniswap-published 4663 address and the fork's code keccak equals the archive's at the fork block",
+      "ok": true,
+      "fork": "0xbd3881180b547f5fe817545743cfb4343e96b1bc6640dcd70c106b0066e95626",
+      "archive": "0xbd3881180b547f5fe817545743cfb4343e96b1bc6640dcd70c106b0066e95626"
+    },
+    {
+      "name": "SPCX: StateView (published) points at the PoolManager",
+      "ok": true
+    },
+    {
+      "name": "SPCX: fork code of 0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea equals archive code at the fork block",
+      "ok": true
+    },
+    {
+      "name": "SPCX: fork code of 0x5fc5360d0400a0fd4f2af552add042d716f1d168 equals archive code at the fork block",
+      "ok": true
+    },
+    {
+      "name": "SPCX: token symbol/decimals on chain",
+      "ok": true,
+      "meta": {
+        "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea": {
+          "name": "Space Exploration Technologies Corp. Class A Common Stock \u2022 Robinhood Token",
+          "symbol": "SPCX",
+          "decimals": 18,
+          "impl": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "beacon": "0x000000000000000000000000e10b6f6b275de231345c20d14ab812db62151b00"
+        },
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168": {
+          "name": "Global Dollar",
+          "symbol": "USDG",
+          "decimals": 6,
+          "impl": "0x00000000000000000000000068184c449e1a8f34fa18d289737129fd27b66f8f",
+          "beacon": "0x0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      }
+    },
+    {
+      "name": "SPCX: price-source pool is the official v3 factory's SPCX/USDG 0.05% pool",
+      "ok": true,
+      "pool": {
+        "factory": 179776526641586753161588645886378421789539512058,
+        "token0": 422786381595419922912477135916010018623883271914,
+        "token1": 546752078524806549824452760637979359403954000232,
+        "fee": 500
+      },
+      "getPool": "0xc61284332117c3fb23a2a56cceffd07f7af60029"
+    },
+    {
+      "name": "SPCX: hook addresses as claimed, end in 2040, floorBps A=2500 / B=0, runtime 23,576 B",
+      "ok": true,
+      "A": "0x07f2c0bdea47af1d5b863314ed83de0226ee2040",
+      "B": "0xa486fbdd737be523f9dfceadad3e5cf0cae32040",
+      "floor": [
+        2500,
+        0
+      ]
+    },
+    {
+      "name": "SPCX: hook A runtime equals the verifier's own build outside immutables",
+      "ok": true
+    },
+    {
+      "name": "SPCX: hook B runtime equals the verifier's own build outside immutables",
+      "ok": true
+    },
+    {
+      "name": "SPCX: both series opened on ticks [-227340, -226850]",
+      "ok": true
+    },
+    {
+      "name": "SPCX: strike / cap prices from exact TickMath",
+      "ok": true,
+      "mine": [
+        "134.042611",
+        "140.773933"
+      ],
+      "claimed": [
+        "134.042611",
+        "140.773933"
+      ]
+    },
+    {
+      "name": "SPCX: writerA deposit stock paid from Transfer logs equals its balanceOf drop",
+      "ok": true,
+      "logs": 125000000000170068113,
+      "balance": 125000000000170068113
+    },
+    {
+      "name": "SPCX writerA deposit: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (stock)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x2698d2a7a3fc0ee3b0947e596fd7648b51a8a677": -125000000000170068113,
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": 125000000000170068113
+      }
+    },
+    {
+      "name": "SPCX: writerB deposit stock paid from Transfer logs equals its balanceOf drop",
+      "ok": true,
+      "logs": 100000000000136054490,
+      "balance": 100000000000136054490
+    },
+    {
+      "name": "SPCX writerB deposit: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (stock)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": 100000000000136054490,
+        "0xf0f40063388a1baf8f2a328f41ac5d7893966866": -100000000000136054490
+      }
+    },
+    {
+      "name": "SPCX: plain deposit stock paid from Transfer logs equals its balanceOf drop",
+      "ok": true,
+      "logs": 100000000000136054490,
+      "balance": 100000000000136054490
+    },
+    {
+      "name": "SPCX plain deposit: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (stock)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x23739dfc050db7305cdd506bf78397a5a91633a6": -100000000000136054490,
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": 100000000000136054490
+      }
+    },
+    {
+      "name": "SPCX: writer B paid the plain LP's range base; writer A paid range + ceil(base*2500/10000); hook A holds it as PoolManager claims",
+      "ok": true,
+      "paid": {
+        "writerA": 125000000000170068113,
+        "writerB": 100000000000136054490,
+        "plain": 100000000000136054490
+      },
+      "escrow": 25000000000034013623,
+      "ceil": 25000000000034013623,
+      "hookAClaimDelta": 25000000000034013623
+    },
+    {
+      "name": "SPCX: one Safe tx buys both rights; USDG spent = premium A + premium B",
+      "ok": true,
+      "premiums": [
+        35130335,
+        28104269
+      ],
+      "spent": 63234604
+    },
+    {
+      "name": "SPCX: every one of the 28 marks equals the archive's end-of-block slot0, header and hash; hour marks are the first block at or after each UTC hour",
+      "ok": true,
+      "badBoundary": [],
+      "badMark": []
+    },
+    {
+      "name": "SPCX: fork block is the last block before the term (ts < midnight <= next ts)",
+      "ok": true,
+      "ts": 1795391999,
+      "midnight": 1795392000
+    },
+    {
+      "name": "SPCX: bid mark is the first block at or after 01:59:00 UTC",
+      "ok": true,
+      "block": 121059150,
+      "ts": 1795399140,
+      "prevTs": 1795399139
+    },
+    {
+      "name": "SPCX: decision mark is the last block before 23:59:00 UTC (its own timestamp is 23:58:59)",
+      "ok": true,
+      "block": 121808651,
+      "ts": 1795478339,
+      "nextTs": 1795478340,
+      "target": 1795478340
+    },
+    {
+      "name": "SPCX: open price",
+      "ok": true,
+      "mine": "131.358245"
+    },
+    {
+      "name": "SPCX: all 81 path swaps are trader swaps whose sqrtPriceLimit is the archive slot0 of their mark and end on the archive tick",
+      "ok": true,
+      "bad": []
+    },
+    {
+      "name": "SPCX: every transaction on the final branch is a labelled scenario tx; no swap outside the path replay",
+      "ok": true,
+      "unlabelled": 0,
+      "otherSwaps": 0
+    },
+    {
+      "name": "SPCX: both hooks knock out inside the trader swap to the first real mark beyond the cap (capBlock, real block 121479555)",
+      "ok": true,
+      "koKinds": [
+        "capBlock"
+      ],
+      "firstCap": "capBlock"
+    },
+    {
+      "name": "SPCX: knock-out swap gas 355970 hooked vs 229972 plain, and the hooked BalanceDelta equals the plain pool's",
+      "ok": true
+    },
+    {
+      "name": "SPCX: replay cap block 121479555 ends at tick -226850 (archive)",
+      "ok": true,
+      "mine": -226850
+    },
+    {
+      "name": "SPCX: focal, control, claim-on-A, failing, pending-redeem and lapse share one parent block",
+      "ok": true,
+      "parents": {
+        "focal": "0x6de6da5c594f1aa21f2f1b795179820295e08168467896fb88ad8b92e9404b9c",
+        "control": "0x6de6da5c594f1aa21f2f1b795179820295e08168467896fb88ad8b92e9404b9c",
+        "claimA": "0x6de6da5c594f1aa21f2f1b795179820295e08168467896fb88ad8b92e9404b9c",
+        "fail": "0x6de6da5c594f1aa21f2f1b795179820295e08168467896fb88ad8b92e9404b9c",
+        "pending": "0x6de6da5c594f1aa21f2f1b795179820295e08168467896fb88ad8b92e9404b9c",
+        "lapse": "0x6de6da5c594f1aa21f2f1b795179820295e08168467896fb88ad8b92e9404b9c"
+      }
+    },
+    {
+      "name": "SPCX: series A and twin B are KnockedOut at the focal parent block (eth_call phase at parent)",
+      "ok": true,
+      "phases": [
+        "KnockedOut",
+        "KnockedOut"
+      ]
+    },
+    {
+      "name": "SPCX: focal Safe tx calls hook A exerciseWithMinBase(1, e, e, ...) and succeeds",
+      "ok": true
+    },
+    {
+      "name": "SPCX: floor delivered = escrow = ceil(rangeBase x 25%) physically to the Safe (Transfer logs and balanceOf)",
+      "ok": true,
+      "bought": 25000000000034013623,
+      "toSafe": 25000000000034013623,
+      "balanceDelta": 25000000000034013623
+    },
+    {
+      "name": "SPCX: strike paid = strikeQuote(e) by exact TickMath = e x strike price (within 1 raw unit)",
+      "ok": true,
+      "strike": 3351065270,
+      "mine": 3351065270,
+      "decimalProduct": "3351.06526902263133971966320786346021241548676670481409860298"
+    },
+    {
+      "name": "SPCX: claim equals the knock-out's claimFunded; Safe USDG delta = claim - strike; status stays KnockedOut; right burned",
+      "ok": true,
+      "phaseAfter": "KnockedOut"
+    },
+    {
+      "name": "SPCX: focal headline numbers equal the claim",
+      "ok": true,
+      "mine": {
+        "hash": "0x0de8ac687fcd21c4cf9ba32a1413aa91708895bd48e9330197601d2859785530",
+        "gas": 282382,
+        "stockDelivered": 25000000000034013623,
+        "strike": 3351065270,
+        "claim": 332443579,
+        "safeBefore": [
+          0,
+          42168765396
+        ],
+        "safeAfter": [
+          25000000000034013623,
+          39150143705
+        ],
+        "pmDelta": [
+          -25000000000034013623,
+          3018621691
+        ],
+        "hookAClaims": [
+          [
+            25000000000034013623,
+            13778706779
+          ],
+          [
+            0,
+            16797328470
+          ]
+        ],
+        "hookAERC20": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        "phasesBefore": [
+          "KnockedOut",
+          "KnockedOut"
+        ],
+        "phaseAAfter": "KnockedOut",
+        "floorSettled": [
+          [
+            25000000000034013623,
+            0
+          ]
+        ],
+        "innerTo": "0x07f2c0bdea47af1d5b863314ed83de0226ee2040",
+        "innerArgs": {
+          "id": 1,
+          "baseToBuy": 25000000000034013623,
+          "minBase": 25000000000034013623,
+          "minClaim": 332443579,
+          "maxStrike": 3351065270
+        },
+        "usdgTransfers": [
+          [
+            "0xe71a119a53e355dad874082190285af8c04fc965",
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            3018621691
+          ]
+        ]
+      }
+    },
+    {
+      "name": "SPCX focal: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (stock)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": -25000000000034013623,
+        "0xe71a119a53e355dad874082190285af8c04fc965": 25000000000034013623
+      }
+    },
+    {
+      "name": "SPCX focal: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": 3018621691,
+        "0xe71a119a53e355dad874082190285af8c04fc965": -3018621691
+      }
+    },
+    {
+      "name": "SPCX: control claim() on twin B delivers 0 shares (no stock Transfer, balanceOf unchanged) and the same cash",
+      "ok": true,
+      "mine": {
+        "hash": "0xfe2e5d3d1333a08cc15cd94adc2cdc02630154537b15f9d51ce60517eae32812",
+        "gas": 131484,
+        "stock": 0,
+        "usdg": 332443579,
+        "stockTransfers": 0
+      }
+    },
+    {
+      "name": "SPCX: control hash/gas as claimed",
+      "ok": true,
+      "mine": [
+        "0xfe2e5d3d1333a08cc15cd94adc2cdc02630154537b15f9d51ce60517eae32812",
+        131484
+      ]
+    },
+    {
+      "name": "SPCX control: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (stock)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {}
+    },
+    {
+      "name": "SPCX control: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": -332443579,
+        "0xe71a119a53e355dad874082190285af8c04fc965": 332443579
+      }
+    },
+    {
+      "name": "SPCX: claim() on hook A pays the same cash, 0 shares, FloorSettled(1, 0, e)",
+      "ok": true,
+      "mine": {
+        "gas": 154544,
+        "safeDelta": [
+          0,
+          332443579
+        ],
+        "floorSettled": [
+          [
+            0,
+            25000000000034013623
+          ]
+        ]
+      }
+    },
+    {
+      "name": "SPCX: failing tx (maxStrike = strike - 1) has status 0, no logs, inner revert StrikeAboveMax(), the top frame reverts (so every write but gas/nonce is discarded), and every captured parent/child state is equal",
+      "ok": true,
+      "mine": {
+        "hash": "0x4dcb38c1a0fc783f5e226cffd1675481cf11bf49508ff4ebd03b22322c1b884c",
+        "gas": 110820,
+        "status": 0,
+        "logs": 0,
+        "maxStrikeSent": 3351065269,
+        "innerOutputs": [
+          "0x45ee963b",
+          "0x45ee963b"
+        ],
+        "safeTxGas": 0,
+        "topFrameError": "execution reverted",
+        "topFrameOutput": "0x08c379a00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000000547",
+        "prestateTracer": "anvil 1.3.5 returns {} for prestateTracer (diffMode or not); not used"
+      }
+    },
+    {
+      "name": "SPCX: failing hash/gas as claimed",
+      "ok": true,
+      "mine": [
+        "0x4dcb38c1a0fc783f5e226cffd1675481cf11bf49508ff4ebd03b22322c1b884c",
+        110820
+      ]
+    },
+    {
+      "name": "SPCX: writer A redeem while the floor is pending reverts FloorPending() (top frame) and every captured state is equal",
+      "ok": true,
+      "mine": {
+        "hash": "0x797046c54b3a85ad7421231df42ac5e7cb0198a4c087a3340da68798d7df2df7",
+        "status": 0,
+        "output": [
+          "0x8d8cd0fa"
+        ],
+        "topFrameError": "execution reverted",
+        "sender": "0x2698d2a7a3fc0ee3b0947e596fd7648b51a8a677"
+      }
+    },
+    {
+      "name": "SPCX: if the holder does nothing, writer A's redeem at expiry releases e (FloorSettled(1, 0, e))",
+      "ok": true
+    },
+    {
+      "name": "SPCX: holder vs cash-only twin at the archive 23:59 mark",
+      "ok": true,
+      "mine": {
+        "markUSDG": "133.823796",
+        "focalMinusControl": "-5.470362",
+        "afterPremiums": "-12.496428"
+      }
+    },
+    {
+      "name": "SPCX: below cap, A takes remainder + floor and B the remainder, same claim, strikes = strikeQuote",
+      "ok": true,
+      "mine": {
+        "mark": "capBlockMinus1",
+        "realBlock": 121479554,
+        "markUSDG": "140.569068",
+        "aBought": 27937067084562365987,
+        "bBought": 2937067084528352364,
+        "claimA": 312974194,
+        "claimB": 312974194,
+        "strikeA": 3744757410,
+        "strikeB": 393692140,
+        "aMinusB": "163.161436",
+        "gasA": 417078,
+        "sameParent": true
+      }
+    },
+    {
+      "name": "SPCX: below-cap A - B at the mark (163.161436 exact vs claimed 163.161437) within 0.000001",
+      "ok": true,
+      "exact": "163.16143618590232285185452191440231180879022507894525053743"
+    },
+    {
+      "name": "SPCX belowCap A: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (stock)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": -27937067084562365987,
+        "0xe71a119a53e355dad874082190285af8c04fc965": 27937067084562365987
+      }
+    },
+    {
+      "name": "SPCX belowCap A: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": 3431783216,
+        "0xe71a119a53e355dad874082190285af8c04fc965": -3431783216
+      }
+    },
+    {
+      "name": "SPCX belowCap B: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (stock)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": -2937067084528352364,
+        "0xe71a119a53e355dad874082190285af8c04fc965": 2937067084528352364
+      }
+    },
+    {
+      "name": "SPCX belowCap B: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": 80717946,
+        "0xe71a119a53e355dad874082190285af8c04fc965": -80717946
+      }
+    },
+    {
+      "name": "SPCX expiry writerA: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (stock)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {}
+    },
+    {
+      "name": "SPCX expiry writerA: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x2698d2a7a3fc0ee3b0947e596fd7648b51a8a677": 16797328470,
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": -16797328470
+      }
+    },
+    {
+      "name": "SPCX expiry writerB: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (stock)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {}
+    },
+    {
+      "name": "SPCX expiry writerB: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": -13439237134,
+        "0xf0f40063388a1baf8f2a328f41ac5d7893966866": 13439237134
+      }
+    },
+    {
+      "name": "SPCX expiry plainLP: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (stock)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x23739dfc050db7305cdd506bf78397a5a91633a6": 100053311510408342231,
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": -100053311510408342231
+      }
+    },
+    {
+      "name": "SPCX expiry plainLP: per-address balanceOf delta equals net Transfer logs, sum 0, supply unchanged (USDG)",
+      "ok": true,
+      "sumDeltas": 0,
+      "supplyUnchanged": true,
+      "missingAddresses": [],
+      "nonzero": {
+        "0x23739dfc050db7305cdd506bf78397a5a91633a6": 7316628,
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951": -7316628
+      }
+    },
+    {
+      "name": "SPCX: writer vs plain LP numbers and the A-B identity",
+      "ok": true,
+      "mine": {
+        "received": {
+          "writerA": [
+            0,
+            16797328470
+          ],
+          "writerB": [
+            0,
+            13439237134
+          ],
+          "plainLP": [
+            100053311510408342231,
+            7316628
+          ]
+        },
+        "writerAMinusPlain": "54.902952",
+        "writerBMinusPlain": "42.406524",
+        "writerAMinusB": "12.496428",
+        "identity": true
+      }
+    },
+    {
+      "name": "SPCX: lifecycle conservation from post-funding to the end of the focal branch",
+      "ok": true,
+      "mine": {
+        "blocks": [
+          120990895,
+          120990997
+        ],
+        "firstBlockTransferLogs": 0,
+        "transferLogs": 179,
+        "perToken": {
+          "SPCX": {
+            "sum": 0,
+            "matches": true,
+            "supplyUnchanged": true,
+            "logs": 89,
+            "addresses": 7
+          },
+          "USDG": {
+            "sum": 0,
+            "matches": true,
+            "supplyUnchanged": true,
+            "logs": 90,
+            "addresses": 7
+          }
+        }
+      }
+    },
+    {
+      "name": "the only state edit the scenario sent is anvil_dealERC20 (no setStorageAt/setCode/impersonation)",
+      "ok": true,
+      "methods": [
+        "anvil_dealERC20"
+      ],
+      "targets": 19
+    },
+    {
+      "name": "repeatability run1 vs run2: only local block-hash fields differ",
+      "ok": true,
+      "counts": {
+        "fork.json": 0,
+        "NVDA.json": 125,
+        "SPCX.json": 125
+      }
+    },
+    {
+      "name": "repeatability run1 vs run3: only local block-hash fields differ",
+      "ok": true,
+      "counts": {
+        "fork.json": 0,
+        "NVDA.json": 125,
+        "SPCX.json": 125
+      }
+    },
+    {
+      "name": "repeatability run1 vs run4: only local block-hash fields differ",
+      "ok": true,
+      "counts": {
+        "fork.json": 0,
+        "NVDA.json": 125,
+        "SPCX.json": 125
+      }
+    },
+    {
+      "name": "hygiene: no endpoint string, absolute local path or non-local URL anywhere under research/stock-floor",
+      "ok": true,
+      "secretStringsChecked": 15,
+      "filesWithHits": {}
+    }
+  ],
+  "numbers": {
+    "poolManagerVsEthereum": {
+      "bytes4663": 24009,
+      "bytesEthereum": 24009,
+      "differingBytes": 20,
+      "selfAddressOffsets": [
+        13618
+      ]
+    },
+    "NVDA": {
+      "stockIsCurrency0": false,
+      "poolManagerCodeKeccak": "0xbd3881180b547f5fe817545743cfb4343e96b1bc6640dcd70c106b0066e95626",
+      "poolManagerRuntimeBytes": 24009,
+      "tokens": {
+        "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec": {
+          "name": "NVIDIA \u2022 Robinhood Token",
+          "symbol": "NVDA",
+          "decimals": 18,
+          "impl": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "beacon": "0x000000000000000000000000e10b6f6b275de231345c20d14ab812db62151b00"
+        },
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168": {
+          "name": "Global Dollar",
+          "symbol": "USDG",
+          "decimals": 6,
+          "impl": "0x00000000000000000000000068184c449e1a8f34fa18d289737129fd27b66f8f",
+          "beacon": "0x0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "strikePriceUSDG": "138.262796",
+      "capPriceUSDG": "145.206046",
+      "rangeBase": 100000000000135884431,
+      "escrowDeposited": 25000000000033971108,
+      "ceilFloor": 25000000000033971108,
+      "premiumA": 36236375,
+      "premiumB": 28989101,
+      "bidGas": 507089,
+      "safe": "0xe29d8fcf4030d63ef004a3b63d6888bd30e6c65d",
+      "decisionBlock": {
+        "block": 121808651,
+        "ts": 1795478339,
+        "nextTs": 1795478340,
+        "target": 1795478340
+      },
+      "openPriceUSDG": "135.475746",
+      "knockOut": {
+        "mark": [
+          "hour14"
+        ],
+        "realBlock": 121460230,
+        "realTick": 225609,
+        "realUtcTs": 1795442400,
+        "gasHookA": 358210,
+        "gasHookB": 358210,
+        "gasPlain": 233370,
+        "txA": "0xd664f5e423d79e7bab71653a6e1a3dc74d4a21804b0b642b312e3fecc9f912f2",
+        "claimFundedA": 342910202,
+        "claimFundedB": 342910202
+      },
+      "replayCapBlock": {
+        "block": 121457952,
+        "endTick": 226576,
+        "endsBeyondCap": false,
+        "realSwapTicksInBlock": [
+          226594,
+          226595,
+          226595,
+          226539,
+          226539,
+          226545,
+          226576
+        ],
+        "anySwapEndedBeyondCap": true
+      },
+      "pathLabel": "REAL path: 27 archive end-of-block marks replayed by one trader swap per pool; no constructed sweep",
+      "focal": {
+        "hash": "0xa6c561069995cf51d3150c304b197bee28dda4228ed00e0c8977b75e3e6a4dfd",
+        "gas": 280473,
+        "stockDelivered": 25000000000033971108,
+        "strike": 3456569891,
+        "claim": 342910202,
+        "safeBefore": [
+          0,
+          43495774524
+        ],
+        "safeAfter": [
+          25000000000033971108,
+          40382114835
+        ],
+        "pmDelta": [
+          -25000000000033971108,
+          3113659689
+        ],
+        "hookAClaims": [
+          [
+            25000000000033971108,
+            14212514277
+          ],
+          [
+            0,
+            17326173966
+          ]
+        ],
+        "hookAERC20": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        "phasesBefore": [
+          "KnockedOut",
+          "KnockedOut"
+        ],
+        "phaseAAfter": "KnockedOut",
+        "floorSettled": [
+          [
+            25000000000033971108,
+            0
+          ]
+        ],
+        "innerTo": "0xf7f0c59c945c09501a84a5490249570c276d2040",
+        "innerArgs": {
+          "id": 1,
+          "baseToBuy": 25000000000033971108,
+          "minBase": 25000000000033971108,
+          "minClaim": 342910202,
+          "maxStrike": 3456569891
+        },
+        "usdgTransfers": [
+          [
+            "0xe29d8fcf4030d63ef004a3b63d6888bd30e6c65d",
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            3113659689
+          ]
+        ]
+      },
+      "control": {
+        "hash": "0xdcf7893469fa18bb94eeef864ad221de9290e8240298224d8bf4e7be3e496af0",
+        "gas": 131458,
+        "stock": 0,
+        "usdg": 342910202,
+        "stockTransfers": 0
+      },
+      "claimOnA": {
+        "gas": 154554,
+        "safeDelta": [
+          0,
+          342910202
+        ],
+        "floorSettled": [
+          [
+            0,
+            25000000000033971108
+          ]
+        ]
+      },
+      "failing": {
+        "hash": "0x7eb4e97752c1f04edb23b1412635286f71dd46e73626a59a71bda10b511a3eed",
+        "gas": 110920,
+        "status": 0,
+        "logs": 0,
+        "maxStrikeSent": 3456569890,
+        "innerOutputs": [
+          "0x45ee963b",
+          "0x45ee963b"
+        ],
+        "safeTxGas": 0,
+        "topFrameError": "execution reverted",
+        "topFrameOutput": "0x08c379a00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000000547",
+        "prestateTracer": "anvil 1.3.5 returns {} for prestateTracer (diffMode or not); not used"
+      },
+      "pendingRedeem": {
+        "hash": "0x37dfe8239b6fb32970b8aae2457d73bdce10eed53050ee26defbf57b63c0596d",
+        "status": 0,
+        "output": [
+          "0x8d8cd0fa"
+        ],
+        "topFrameError": "execution reverted",
+        "sender": "0x2698d2a7a3fc0ee3b0947e596fd7648b51a8a677"
+      },
+      "holder": {
+        "markUSDG": "165.279538",
+        "focalMinusControl": "675.418550",
+        "afterPremiums": "668.171276"
+      },
+      "belowCap": {
+        "mark": "capBlock",
+        "realBlock": 121457952,
+        "markUSDG": "144.678065",
+        "aBought": 32350468721192838577,
+        "bBought": 7350468721158867469,
+        "claimA": 293816279,
+        "claimB": 293816279,
+        "strikeA": 4472866245,
+        "strikeB": 1016296355,
+        "aMinusB": "160.381729",
+        "gasA": 415952,
+        "sameParent": true
+      },
+      "writers": {
+        "received": {
+          "writerA": [
+            0,
+            17326173966
+          ],
+          "writerB": [
+            0,
+            13862356801
+          ],
+          "plainLP": [
+            0,
+            14176277902
+          ]
+        },
+        "writerAMinusPlain": "-982.092377",
+        "writerBMinusPlain": "-313.921101",
+        "writerAMinusB": "-668.171276",
+        "identity": true
+      },
+      "lifecycle": {
+        "blocks": [
+          120990895,
+          120990997
+        ],
+        "firstBlockTransferLogs": 0,
+        "transferLogs": 178,
+        "perToken": {
+          "NVDA": {
+            "sum": 0,
+            "matches": true,
+            "supplyUnchanged": true,
+            "logs": 88,
+            "addresses": 7
+          },
+          "USDG": {
+            "sum": 0,
+            "matches": true,
+            "supplyUnchanged": true,
+            "logs": 90,
+            "addresses": 7
+          }
+        }
+      }
+    },
+    "SPCX": {
+      "stockIsCurrency0": true,
+      "poolManagerCodeKeccak": "0xbd3881180b547f5fe817545743cfb4343e96b1bc6640dcd70c106b0066e95626",
+      "poolManagerRuntimeBytes": 24009,
+      "tokens": {
+        "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea": {
+          "name": "Space Exploration Technologies Corp. Class A Common Stock \u2022 Robinhood Token",
+          "symbol": "SPCX",
+          "decimals": 18,
+          "impl": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "beacon": "0x000000000000000000000000e10b6f6b275de231345c20d14ab812db62151b00"
+        },
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168": {
+          "name": "Global Dollar",
+          "symbol": "USDG",
+          "decimals": 6,
+          "impl": "0x00000000000000000000000068184c449e1a8f34fa18d289737129fd27b66f8f",
+          "beacon": "0x0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      },
+      "strikePriceUSDG": "134.042611",
+      "capPriceUSDG": "140.773933",
+      "rangeBase": 100000000000136054490,
+      "escrowDeposited": 25000000000034013623,
+      "ceilFloor": 25000000000034013623,
+      "premiumA": 35130335,
+      "premiumB": 28104269,
+      "bidGas": 506229,
+      "safe": "0xe71a119a53e355dad874082190285af8c04fc965",
+      "decisionBlock": {
+        "block": 121808651,
+        "ts": 1795478339,
+        "nextTs": 1795478340,
+        "target": 1795478340
+      },
+      "openPriceUSDG": "131.358245",
+      "knockOut": {
+        "mark": [
+          "capBlock"
+        ],
+        "realBlock": 121479555,
+        "realTick": -226850,
+        "realUtcTs": 1795444335,
+        "gasHookA": 355970,
+        "gasHookB": 355970,
+        "gasPlain": 229972,
+        "txA": "0xa47003eecb74c118ce59a8c1f0cf44c3637e15a1430aa0dfbdf90e45797faafc",
+        "claimFundedA": 332443579,
+        "claimFundedB": 332443579
+      },
+      "replayCapBlock": {
+        "block": 121479555,
+        "endTick": -226850,
+        "endsBeyondCap": true,
+        "realSwapTicksInBlock": [
+          -226864,
+          -226863,
+          -226861,
+          -226857,
+          -226850
+        ],
+        "anySwapEndedBeyondCap": true
+      },
+      "pathLabel": "REAL path: 27 archive end-of-block marks replayed by one trader swap per pool; no constructed sweep",
+      "focal": {
+        "hash": "0x0de8ac687fcd21c4cf9ba32a1413aa91708895bd48e9330197601d2859785530",
+        "gas": 282382,
+        "stockDelivered": 25000000000034013623,
+        "strike": 3351065270,
+        "claim": 332443579,
+        "safeBefore": [
+          0,
+          42168765396
+        ],
+        "safeAfter": [
+          25000000000034013623,
+          39150143705
+        ],
+        "pmDelta": [
+          -25000000000034013623,
+          3018621691
+        ],
+        "hookAClaims": [
+          [
+            25000000000034013623,
+            13778706779
+          ],
+          [
+            0,
+            16797328470
+          ]
+        ],
+        "hookAERC20": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        "phasesBefore": [
+          "KnockedOut",
+          "KnockedOut"
+        ],
+        "phaseAAfter": "KnockedOut",
+        "floorSettled": [
+          [
+            25000000000034013623,
+            0
+          ]
+        ],
+        "innerTo": "0x07f2c0bdea47af1d5b863314ed83de0226ee2040",
+        "innerArgs": {
+          "id": 1,
+          "baseToBuy": 25000000000034013623,
+          "minBase": 25000000000034013623,
+          "minClaim": 332443579,
+          "maxStrike": 3351065270
+        },
+        "usdgTransfers": [
+          [
+            "0xe71a119a53e355dad874082190285af8c04fc965",
+            "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            3018621691
+          ]
+        ]
+      },
+      "control": {
+        "hash": "0xfe2e5d3d1333a08cc15cd94adc2cdc02630154537b15f9d51ce60517eae32812",
+        "gas": 131484,
+        "stock": 0,
+        "usdg": 332443579,
+        "stockTransfers": 0
+      },
+      "claimOnA": {
+        "gas": 154544,
+        "safeDelta": [
+          0,
+          332443579
+        ],
+        "floorSettled": [
+          [
+            0,
+            25000000000034013623
+          ]
+        ]
+      },
+      "failing": {
+        "hash": "0x4dcb38c1a0fc783f5e226cffd1675481cf11bf49508ff4ebd03b22322c1b884c",
+        "gas": 110820,
+        "status": 0,
+        "logs": 0,
+        "maxStrikeSent": 3351065269,
+        "innerOutputs": [
+          "0x45ee963b",
+          "0x45ee963b"
+        ],
+        "safeTxGas": 0,
+        "topFrameError": "execution reverted",
+        "topFrameOutput": "0x08c379a00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000000547",
+        "prestateTracer": "anvil 1.3.5 returns {} for prestateTracer (diffMode or not); not used"
+      },
+      "pendingRedeem": {
+        "hash": "0x797046c54b3a85ad7421231df42ac5e7cb0198a4c087a3340da68798d7df2df7",
+        "status": 0,
+        "output": [
+          "0x8d8cd0fa"
+        ],
+        "topFrameError": "execution reverted",
+        "sender": "0x2698d2a7a3fc0ee3b0947e596fd7648b51a8a677"
+      },
+      "holder": {
+        "markUSDG": "133.823796",
+        "focalMinusControl": "-5.470362",
+        "afterPremiums": "-12.496428"
+      },
+      "belowCap": {
+        "mark": "capBlockMinus1",
+        "realBlock": 121479554,
+        "markUSDG": "140.569068",
+        "aBought": 27937067084562365987,
+        "bBought": 2937067084528352364,
+        "claimA": 312974194,
+        "claimB": 312974194,
+        "strikeA": 3744757410,
+        "strikeB": 393692140,
+        "aMinusB": "163.161436",
+        "gasA": 417078,
+        "sameParent": true
+      },
+      "writers": {
+        "received": {
+          "writerA": [
+            0,
+            16797328470
+          ],
+          "writerB": [
+            0,
+            13439237134
+          ],
+          "plainLP": [
+            100053311510408342231,
+            7316628
+          ]
+        },
+        "writerAMinusPlain": "54.902952",
+        "writerBMinusPlain": "42.406524",
+        "writerAMinusB": "12.496428",
+        "identity": true
+      },
+      "lifecycle": {
+        "blocks": [
+          120990895,
+          120990997
+        ],
+        "firstBlockTransferLogs": 0,
+        "transferLogs": 179,
+        "perToken": {
+          "SPCX": {
+            "sum": 0,
+            "matches": true,
+            "supplyUnchanged": true,
+            "logs": 89,
+            "addresses": 7
+          },
+          "USDG": {
+            "sum": 0,
+            "matches": true,
+            "supplyUnchanged": true,
+            "logs": 90,
+            "addresses": 7
+          }
+        }
+      }
+    },
+    "rpcMethods": {
+      "eth_getBlockByNumber": 36,
+      "eth_accounts": 2,
+      "eth_getCode": 36,
+      "eth_call": 1897,
+      "evm_setNextBlockTimestamp": 234,
+      "eth_sendTransaction": 232,
+      "eth_getTransactionReceipt": 464,
+      "anvil_dealERC20": 24,
+      "eth_blockNumber": 4,
+      "eth_signTypedData_v4": 16,
+      "evm_mine": 2,
+      "evm_snapshot": 18,
+      "evm_revert": 16,
+      "eth_getBalance": 4,
+      "eth_getLogs": 2
+    },
+    "anvilStateEdits": {
+      "methods": [
+        "anvil_dealERC20"
+      ],
+      "dealERC20Count": 24
+    }
+  },
+  "mismatches": [],
+  "repeatability": {
+    "run1 vs run2": {
+      "fork.json": {
+        "differingLeaves": 0,
+        "byKey": {}
+      },
+      "NVDA.json": {
+        "differingLeaves": 125,
+        "byKey": {
+          "blockHash": 123,
+          "parentBlockHash": 2
+        }
+      },
+      "SPCX.json": {
+        "differingLeaves": 125,
+        "byKey": {
+          "blockHash": 123,
+          "parentBlockHash": 2
+        }
+      }
+    },
+    "run1 vs run3": {
+      "fork.json": {
+        "differingLeaves": 0,
+        "byKey": {}
+      },
+      "NVDA.json": {
+        "differingLeaves": 125,
+        "byKey": {
+          "blockHash": 123,
+          "parentBlockHash": 2
+        }
+      },
+      "SPCX.json": {
+        "differingLeaves": 125,
+        "byKey": {
+          "blockHash": 123,
+          "parentBlockHash": 2
+        }
+      }
+    },
+    "run1 vs run4": {
+      "fork.json": {
+        "differingLeaves": 0,
+        "byKey": {}
+      },
+      "NVDA.json": {
+        "differingLeaves": 125,
+        "byKey": {
+          "blockHash": 123,
+          "parentBlockHash": 2
+        }
+      },
+      "SPCX.json": {
+        "differingLeaves": 125,
+        "byKey": {
+          "blockHash": 123,
+          "parentBlockHash": 2
+        }
+      }
+    }
+  },
+  "hygiene": {
+    "secretStringsChecked": 15,
+    "filesWithHits": {}
+  },
+  "archiveCalls": {
+    "chain4663": 266,
+    "chain1": 2
+  }
+}

@@ -1,0 +1,192 @@
+name: Hook tests and signed receipts
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
+        with:
+          version: v1.3.5
+          cache: false
+
+      - name: Build with the compiler specified in foundry.toml
+        run: forge build
+
+      - name: Run the full Foundry suite at the published fuzz settings
+        env:
+          FOUNDRY_FUZZ_RUNS: '512'
+        run: forge test --offline --fuzz-seed 1203
+
+      - name: Reconcile both holder routes against signed balances in both currency orders
+        run: |
+          python3 tools/rangecall-holder/check.py
+          python3 research/rangecall-fork/check_archive.py
+          python3 research/rangecall-fork/offline/check.py
+          python3 tools/rangecall-holder/check_safe.py
+          python3 tools/rangecall-holder/check_safe_budget.py
+          python3 tools/rangecall-holder/check_spot_venues.py
+          python3 tools/rangecall-holder/check_recover_unsold.py
+          python3 research/rangecall-fork/entry-budget/venues/rehearse.py --verify research/rangecall-fork/entry-budget/venues/morning-receipts.json.gz
+          python3 research/rangecall-fork/entry-budget/venues/rehearse.py --verify research/rangecall-fork/entry-budget/venues/opposite.json.gz
+          python3 research/rangecall-fork/entry-budget/venues/close/execute.py --verify research/rangecall-fork/entry-budget/venues/close/receipts.json.gz
+          hard=research/rangecall-fork/entry-budget/venues/close/both
+          python3 "$hard/morning.py" "$hard/morning.json.gz"
+          python3 "$hard/morning.py" --underfunded "$hard/underfunded.json.gz"
+          python3 "$hard/evening.py" --verify "$hard/evening.json.gz"
+          python3 "$hard/compare.py" > "$RUNNER_TEMP/hard-budget.json"
+          python3 "$hard/entry-batch/witness.py"
+          python3 "$hard/entry-batch/cost_basis.py"
+          python3 "$hard/demand/sales.py" "$hard/demand/sales.json.gz"
+          python3 "$hard/demand/compare.py" > "$RUNNER_TEMP/uncertain-order.json"
+          cmp "$hard/demand/results.json" "$RUNNER_TEMP/uncertain-order.json"
+          python3 "$hard/demand/limit.py" > "$RUNNER_TEMP/uncertain-order-bounds.json"
+          cmp "$hard/demand/limit.json" "$RUNNER_TEMP/uncertain-order-bounds.json"
+          python3 "$hard/demand/intermediate/certificate.py" > "$RUNNER_TEMP/uncertain-all-reserves.json"
+          cmp "$hard/demand/intermediate/results.json" "$RUNNER_TEMP/uncertain-all-reserves.json"
+          python3 "$hard/demand/intermediate/check.py"
+          python3 "$hard/frontier/bound.py" > "$RUNNER_TEMP/budget-frontier.json"
+          cmp "$hard/frontier/results.json" "$RUNNER_TEMP/budget-frontier.json"
+          g="$hard/frontier/gas"
+          python3 "$g/deposit.py" "$g/deposits.json.gz"
+          python3 "$g/slots.py" "$g/slots.json.gz"
+          python3 "$g/certificate.py" > "$RUNNER_TEMP/budget-gas.json"
+          cmp "$g/results.json" "$RUNNER_TEMP/budget-gas.json"
+
+      - name: Recover the fork signers and reconcile WETH and USDC transfers
+        run: |
+          python3 research/rangecall-fork/run.py --verify research/rangecall-fork/example.json
+          python3 research/rangecall-fork/run.py --verify research/rangecall-fork/safe-example.json
+          python3 research/rangecall-fork/run.py --verify research/rangecall-fork/safe-rollback.json
+          python3 research/rangecall-fork/run.py --verify research/rangecall-fork/safe-entry-example.json
+          python3 research/rangecall-fork/run.py --verify research/rangecall-fork/before-bid-example.json
+          python3 research/rangecall-fork/allowances/replay.py --verify research/rangecall-fork/allowances/example.json
+          python3 research/rangecall-fork/allowances/reverse.py --verify research/rangecall-fork/allowances/base0-example.json
+          python3 research/rangecall-fork/allowances/range_only.py --verify research/rangecall-fork/allowances/range-only-weth.json
+          python3 research/rangecall-fork/allowances/range_only_reverse.py --verify research/rangecall-fork/allowances/range-only-base0-example.json
+          python3 research/rangecall-fork/allowances/existing_grants.py --verify research/rangecall-fork/allowances/ordinary-grants.json.gz
+          python3 research/rangecall-fork/cap-order/verify.py research/rangecall-fork/cap-order/historical.json
+          python3 research/rangecall-fork/cap-order/verify.py research/rangecall-fork/cap-order/opposite.json
+          python3 research/rangecall-fork/unsold/replay.py --verify research/rangecall-fork/unsold/receipts.json.gz
+          python3 research/rangecall-fork/unsold/opposite/replay.py --verify research/rangecall-fork/unsold/opposite/receipts.json.gz
+          python3 research/rangecall-fork/unsold/sold/replay.py
+          python3 research/rangecall-fork/unsold/dated/study.py > "$RUNNER_TEMP/dated-listing-costs.json"
+          python3 research/v4-october/call/physical/replay.py
+          python3 research/v4-october/call/physical/opposite.py
+          python3 research/rangecall-fork/safe_prepared.py --verify research/rangecall-fork/safe-prepared-example.json
+          python3 research/rangecall-fork/order/replay.py --verify research/rangecall-fork/order/sample.json
+          python3 research/rangecall-fork/order/planned.py --verify research/rangecall-fork/order/planned-weth.json
+          python3 research/rangecall-fork/order/planned.py --verify research/rangecall-fork/order/planned-base0.json
+          python3 research/rangecall-fork/cashless/replay.py --verify research/rangecall-fork/cashless/sample.json
+          python3 research/rangecall-fork/observed-order/signed.py --verify research/rangecall-fork/observed-order/signed.json.gz
+          python3 research/rangecall-fork/observed-order/standing_cap.py --verify research/rangecall-fork/observed-order/standing-cap.json.gz
+          python3 research/call-demand/cow-buyers/bid-window/census.py --verify research/call-demand/cow-buyers/bid-window/results.json.gz
+          python3 research/rangecall-fork/observed-order/sell-budget.py --verify research/rangecall-fork/observed-order/sell-budget.json.gz
+          python3 research/rangecall-fork/observed-order/safe-budget/mine.py --verify research/rangecall-fork/observed-order/safe-budget/observed.json.gz
+          python3 research/rangecall-fork/observed-order/safe-budget/mine.py --verify research/rangecall-fork/observed-order/safe-budget/opposite.json.gz
+          python3 research/rangecall-fork/observed-order/safe-budget/venues/replay.py --verify research/rangecall-fork/observed-order/safe-budget/venues/observed.json.gz
+          python3 research/rangecall-fork/observed-order/safe-budget/venues/replay.py --verify research/rangecall-fork/observed-order/safe-budget/venues/opposite.json.gz
+          python3 research/rangecall-fork/observed-order/solver/settle.py --verify research/rangecall-fork/observed-order/solver/settlement.json.gz
+          python3 research/rangecall-fork/observed-order/solver/check.py --offline > "$RUNNER_TEMP/solver.json"
+          cmp research/rangecall-fork/observed-order/solver/results.json "$RUNNER_TEMP/solver.json"
+          python3 research/rangecall-fork/observed-order/solver/operator/direct.py --verify research/rangecall-fork/observed-order/solver/operator/receipts.json.gz
+          python3 research/rangecall-fork/observed-order/solver/order-funded/funded.py --verify research/rangecall-fork/observed-order/solver/order-funded/receipts.json.gz
+          python3 research/rangecall-fork/observed-order/solver/no-order/study.py --verify research/rangecall-fork/observed-order/solver/no-order/receipts.json.gz
+          python3 research/rangecall-fork/entry-budget/replay.py
+          python3 research/rangecall-fork/order/holdout.py
+          python3 research/rangecall-fork/safe_order_proof.py research/rangecall-fork/safe-order-example.json
+          python3 research/rangecall-fork/routing/replay.py --verify research/rangecall-fork/routing/example.json
+          python3 research/rangecall-fork/routing/observed/market.py
+          python3 research/rangecall-fork/routing/observed/proof.py
+          python3 research/rangecall-existing-ranges/migration/verify.py
+          python3 research/rangecall-new-v3-ranges/nft-migration/verify.py
+          python3 research/rangecall-new-v3-ranges/first-offer/bid.py
+          python3 research/rangecall-new-v3-ranges/first-offer/spot.py
+          python3 research/rangecall-new-v3-ranges/first-offer/partial.py
+          python3 research/rangecall-existing-ranges/migration/verify.py --require-standing research/rangecall-existing-ranges/migration/standing-grants.json.gz
+          python3 research/stryke-premium/lifecycle/verify.py > "$RUNNER_TEMP/stryke-lifecycle.json"
+          cmp research/stryke-premium/lifecycle/results.json "$RUNNER_TEMP/stryke-lifecycle.json"
+          python3 research/rangecall-fork/joint/assess.py research/rangecall-fork/joint/original.json --verify
+          python3 research/rangecall-fork/joint/assess.py research/rangecall-fork/joint/repriced.json --verify
+          python3 research/rangecall-fork/joint/slots.py example
+          python3 research/rangecall-fork/v3/holder/replay.py --verify research/rangecall-fork/v3/holder/receipts.json.gz
+          python3 research/rangecall-fork/v3/replay.py --verify research/rangecall-fork/v3/hybrid-original.json
+          python3 research/rangecall-fork/v3/replay.py --verify research/rangecall-fork/v3/hybrid-repriced.json
+          python3 research/rangecall-fork/scale/verify.py
+          python3 research/rangecall-writer-window/floor_proof.py
+          python3 research/rangecall-writer-window/replay.py --verify research/rangecall-writer-window/example.json
+          python3 research/floorrange-standing-bid/local/replay.py --verify research/floorrange-standing-bid/local/receipts.json
+          python3 research/floorrange-spot/report.py
+          python3 research/floorrange-native-share/compare.py > "$RUNNER_TEMP/floor-native-share.json"
+          cmp research/floorrange-native-share/results.json "$RUNNER_TEMP/floor-native-share.json"
+          python3 research/floorrange-native-share/aave/compare.py > "$RUNNER_TEMP/floor-native-aave.json"
+          cmp research/floorrange-native-share/aave/results.json "$RUNNER_TEMP/floor-native-aave.json"
+          python3 research/floorrange-native-share/size/compare.py > "$RUNNER_TEMP/floor-native-size.json"
+          gzip -dc research/floorrange-native-share/size/results.json.gz | cmp - "$RUNNER_TEMP/floor-native-size.json"
+
+      - name: Verify weekly LP funding, migration and sale receipts
+        run: |
+          week=research/floorrange-week
+          python3 "$week/late/signed.py" --verify "$week/late/receipt.json.gz"
+          python3 "$week/liquidation/replay.py" --verify "$week/liquidation/sales.json.gz"
+          python3 "$week/standing/migration/verify.py"
+          python3 "$week/standing/economics/compare.py" | cmp - <(gzip -dc "$week/standing/economics/results.json.gz")
+          python3 "$week/standing/economics/tenure/compare.py" | cmp - "$week/standing/economics/tenure/results.json"
+          python3 "$week/standing/economics/late/study.py" compare | cmp - <(gzip -dc "$week/standing/economics/late/results.json.gz")
+
+      - name: Reproduce the staged buyer and weekly underwriting comparisons
+        shell: bash
+        run: |
+          call=research/rangecall-reserve/wallet-holdout
+          floor=research/floorrange-week/standing/economics/late
+          python3 "$call/screen.py" > "$RUNNER_TEMP/staged-buyer.json"
+          python3 - "$RUNNER_TEMP/staged-buyer.json" "$call/results.json.gz" <<'PY'
+          import gzip, json, sys
+          with open(sys.argv[1]) as actual, gzip.open(sys.argv[2], "rt") as expected:
+              assert json.load(actual) == json.load(expected)
+          PY
+          python3 "$call/signed.py" --verify "$call/signed.json.gz"
+          python3 "$call/preference/study.py" | cmp - <(gzip -dc "$call/preference/results.json.gz")
+          python3 "$call/preference/minimum/reserve.py" | cmp - <(gzip -dc "$call/preference/minimum/results.json.gz")
+          python3 "$call/preference/minimum/auction_receipt.py"
+          python3 "$call/preference/minimum/gas/price.py" | cmp - <(gzip -dc "$call/preference/minimum/gas/results.json.gz")
+          python3 "$call/preference/minimum/gas/units.py" | cmp - <(gzip -dc "$call/preference/minimum/gas/buyer-meters.json.gz")
+          python3 research/v4-september/evaluate.py
+          python3 research/v4-september/budget-cap/verify.py
+          python3 research/v4-september/budget-cap/lot_size.py
+          python3 research/v4-september/budget-cap/supply/check.py
+          python3 research/v4-september/budget-cap/smaller/replay.py
+          python3 research/v4-september/cap-marks/check.py > "$RUNNER_TEMP/september-cap-marks.json"
+          python3 "$floor/standing-bid/compare.py" | cmp - <(gzip -dc "$floor/standing-bid/results.json.gz")
+          python3 "$floor/cash-reserve/study.py" | cmp - "$floor/cash-reserve/results.json"
+
+      - name: Mine both local demos
+        run: |
+          mkdir -p "$RUNNER_TEMP/hook-receipts"
+          python3 demo/floorrange/run.py --evidence "$RUNNER_TEMP/hook-receipts/floorrange.json"
+          python3 demo/rangecall/run.py --json > "$RUNNER_TEMP/hook-receipts/rangecall.json"
+          for hook in rangecall floorrange; do
+            jq -r --arg hook "$hook" '"\($hook) deployed \(.runtimeBytes) runtime bytes from \(.initcodeBytes) bytes of CREATE2 initcode, including constructor arguments. Transaction `\(.deployTx)`."' \
+              "$RUNNER_TEMP/hook-receipts/$hook.json" >> "$GITHUB_STEP_SUMMARY"
+            echo >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Upload signed transaction receipts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hook-receipts
+          path: ${{ runner.temp }}/hook-receipts/*.json
+          if-no-files-found: error
+          retention-days: 30

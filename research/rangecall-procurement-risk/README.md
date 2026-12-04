@@ -1,0 +1,44 @@
+# Can a treasurer pay a premium to limit a 0.75 WETH procurement overrun?
+
+**The original right reduced the worst overruns in the second fortnight and increased them in the first.** A buyer with the budget to pay only the premium initially could prefer it in the second window if it assigned more than 19.81% weight to its three worst days. The matched writer's average gross gain was 1.643659 USDC per offer there. In the first window the right cost more than both waiting and spending the same small amount on early spot, under every weighting from average to worst-three cost. These are conditional historical portfolio choices. We do not infer that a customer has that weight, faces that financing constraint or would buy the right. [Daily budget and late quotes](quotes.json) · [Reproduce the comparison](study.py)
+
+| Strategy | Nov 5–18 ex Nov 15 mean / worst 3 | Nov 19–Dec 2 mean / worst 3 | All 27 mean / worst 6 |
+| --- | ---: | ---: | ---: |
+| Buy the full 0.75 WETH at entry | 0 / 0 | 0 / 0 | 0 / 0 |
+| Wait and buy spot at close | −239.96 / +42.09 | −32.04 / +268.36 | −132.15 / +174.98 |
+| Buy spot with the 20 bps premium budget, then top up | −239.29 / +41.96 | −31.96 / +267.59 | −131.78 / +174.47 |
+| Buy the 20 bps right, then fill at close | −237.61 / +70.57 | −20.15 / +219.80 | −124.85 / +164.96 |
+| Buy the fitted 134 bps right, then fill at close | −81.19 / +227.54 | +136.28 / +376.38 | +31.57 / +321.89 |
+
+Figures are overrun in basis points of that day's full-purchase entry budget, before gas. The budget varied from **1,216.821926 to 1,822.833490 USDC**. The original right cost **3.439912–5.152210 USDC** at entry, and the same funds bought just **0.002107–0.002160 WETH** on spot. The fitted right cost 22.399665–33.549629 USDC, sometimes above the original funded Safe's maximum bid; its row assumes a buyer accepts those amounts. Spending the full entry budget avoids any price overrun by construction if the buyer can buy and hold the WETH immediately. A buyer paying early also gives up access to that capital.
+
+**The days on which the contract pays explain the reversal.** All three largest early-window spot overruns (Nov 11, 16 and 17) coincided with lapses. On Nov 12 the cap paid, but a late spot buyer was already **155.02 bp below budget**. In the late window, physical exercise on Nov 21 reduced the largest ordinary overrun from **373.48 to 198.00 bp**. The Nov 22 physical exercise still cost 1.14 bp more than ordinary spot once the premium was included. On Nov 25 the right lapsed and added its premium. Pooling the dates hides this difference.
+
+**How much room was there to pay both parties?** In the late window the 20 bps right beats waiting when w exceeds 19.66% and beats the capped-spend control above 19.81%. Its tail overrun was still above the certain zero overrun of fully funded early purchase. To beat unrestricted early purchase on the same risk score required w below 8.40%, so no weight in that window favored the right over all three ordinary choices. In the first window all three worst dates had zero gross option transfers. The writer kept 0.399090 USDC on average; at a pure tail preference, meeting the buyer's waiting alternative would require a budget-proportional discount costing 4.416195 USDC per offer, exhausting that writer gain and leaving **4.017105 USDC uncovered**. In the second window a pure tail buyer comparing only the capped-spend spot alternative could absorb a 47.792938 bp surcharge. Together with the writer's existing gross buffer, that leaves **7.677492 USDC per offer** to cover incremental costs on those specific assumptions. These amounts are ex-post preference and pricing boundaries, based on a constant surcharge in budget basis points.
+
+Across both windows there is **no common risk weight and common budget-proportional premium adjustment** that lets the buyer beat both low-upfront ordinary policies and the writer exceed its mean ordinary-LP result, even before gas. The 134 bps sensitivity also has no such common solution versus waiting. The measured original Safe bid would cost 0.670054 USDC per first-window offer and 0.545646 USDC per second-window offer at 1 gwei (about 4.32 budget bp). This is a scale comparison. Each route's own closing gas and commercial terms would be needed for a net operating decision.
+
+## What a buyer commits at the auction
+
+On each of the 27 non-fit dates, take the lowest USDC cost of a direct 0.75 WETH exact-output quote at the 01:59 auction block as that day's budget. The buyer knows the quantity but needs it only at 23:59. Waiting preserves all of its USDC until then. An unrestricted early buyer secures the entire quantity at the budget price and takes the WETH exposure immediately. A RangeCall buyer pays the premium at entry, then exercises, receives the funded cap claim, or lets the right lapse under the published late policy. Spot supplies any shortfall. A fourth buyer spends exactly the original 20 bps auction premium on WETH at the bid and tops up at the close. All four end with 0.75 WETH. The 134 bps terms were calibrated on November 15; we exclude that date throughout.
+
+We value each ordinary purchase using the best whole-order direct quote among the same five Ethereum pools (v3 100, 500, 3000, 10000 and the unhooked v4 500 ppm pool). The low-upfront control uses exact input for its initial acquisition and exact output for the close. The new capture contains 405 quotes at 54 historical blocks. Header hashes, chain ID, StateView, v4 Manager and v3 factory/pool bindings are checked per block. The prior late-option study supplies the full-order and exercise-residual quotes. For the small early purchase the later quote observes the original historical market; it does not propagate a hypothetical order's impact across 22 hours. All rates are historical quotes. The buyer and writer did not execute these purchases on Ethereum. [Prior late-purchase evidence](../rangecall-reserve/finite/README.md) · [Prespecified test](PROTOCOL.md)
+
+## What tail protection would justify
+
+We define signed overrun as the total USDC spent minus the initial budget, divided by that budget, in basis points. Each strategy's tail is its *own* three largest overruns per fortnight, or its own six across all dates. Negative overruns are savings against the initial budget. Sorting independently matters when the option changes which days incur the largest bills. The thresholds below use a stated preference score: mean overrun × (1−w) + tail overrun × w, where w is a customer preference between zero and one. We observed no such preference and assign no likelihood to this sample repeating.
+
+At any fixed w, subtract the buyer's score from a comparator's score to find the most extra it could pay as a constant number of basis points of **each day's initial budget**. This surcharge leaves the rankings of daily overruns unchanged. The matched writer's mean USDC advantage equals its actual premium plus the marked exercise transfer relative to an identical ordinary v4 LP exiting at the same moment. A surcharge δ raises that mean by δ × mean(budget) / 10,000. The seller's minimum δ follows by setting the resulting mean to zero. This mathematical transfer need not be an available auction price. The initial auction, required collateral and incoming order flow are hypothetical.
+
+The buyer's budgets include the direct pools' fees and finite trade sizes. They exclude gas, future block competition, funding, any separate capital requirement for the position and interest on retained cash. The matched writer can supply the same inventory to either pool; any incremental cost of restricting withdrawals or differences in funded execution must come out of its reported buffer. The separately signed finalist Safe bid used 324,109 gas. The modest per-date estimate reprices that transaction alone at a fixed 1 gwei and the contemporaneous v4 WETH price. Closing gas varies between lapses, cap claims and exercises, and early spot also uses gas. This sensitivity is not an all-in price or a universal per-wallet charge. Other risk constraints and different expiry policies could change the comparison. [Writer accounting](../rangecall-reserve/README.md) · [Signed finalist bid](../rangecall-fork/SAFE-ENTRY.md)
+
+## Reproduce
+
+The first two commands run offline from the repository root with Python 3 and Foundry's `cast` on PATH. The last fetches the same end-of-block quotes through a read-only Ethereum archive into a new file. A successful `cmp` checks all recorded raw amounts.
+
+```sh
+python3 research/rangecall-procurement-risk/study.py
+python3 research/rangecall-procurement-risk/study.py --json > /tmp/procurement-results.json
+python3 research/rangecall-procurement-risk/capture.py /tmp/procurement-quotes.json
+cmp /tmp/procurement-quotes.json research/rangecall-procurement-risk/quotes.json
+```

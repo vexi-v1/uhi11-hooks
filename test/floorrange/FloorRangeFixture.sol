@@ -81,6 +81,7 @@ abstract contract FloorRangeFixture is HookTest {
         uint256 escrowPaid;
         uint256 released;
         uint256 baseBought;
+        uint256 baseClaimedEarly;
         uint128 sharesExercised;
         uint256 settled0;
         uint256 settled1;
@@ -631,12 +632,12 @@ abstract contract FloorRangeFixture is HookTest {
         (escrowReturned, baseReceived, fees0, fees1) = hook.claim(termId);
         g.ops += 1;
         assertEq(escrowReturned, expReturned, "escrow returned");
-        assertEq(baseReceived, g.baseBought, "base received");
+        assertEq(baseReceived, g.baseBought - g.baseClaimedEarly, "base received");
         assertEq(fees0, g.uw0, "uw fees0");
         assertEq(fees1, g.uw1, "uw fees1");
         (uint256 feeBase, uint256 feeQuote) = _baseQuote(g.uw0, g.uw1);
         assertEq(_bal(quote, uw) - qb, expReturned + feeQuote, "uw quote received");
-        assertEq(_bal(base, uw) - bb, g.baseBought + feeBase, "uw base received");
+        assertEq(_bal(base, uw) - bb, g.baseBought - g.baseClaimedEarly + feeBase, "uw base received");
         // I11: every unit of escrow is paid, released or returned, exactly.
         assertEq(g.escrowPaid + g.released + escrowReturned, g.escrowTotal, "escrow conservation");
     }
@@ -682,11 +683,11 @@ abstract contract FloorRangeFixture is HookTest {
             l1 += t.feesPaid1;
             uint256 rest = t.escrowTotal - t.escrowPaid - t.escrowReleased;
             if (_baseIsCurrency0()) {
-                l0 += t.baseBought;
+                l0 += t.baseBought - hook.baseClaimedEarly(termId);
                 l1 += rest;
             } else {
                 l0 += rest;
-                l1 += t.baseBought;
+                l1 += t.baseBought - hook.baseClaimedEarly(termId);
             }
         }
     }

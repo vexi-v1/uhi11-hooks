@@ -81,12 +81,14 @@ abstract contract RangeCallAuctionTest is RangeCallFixture {
         uint256 balBefore = _erc20(quoteC, bidder);
         uint256 pmBefore = _erc20(quoteC, address(manager));
 
+        vm.recordLogs();
         vm.expectEmit(true, true, true, true, address(hook));
         emit IRangeCall.Transfer(bidder, address(0), holder, id, 1);
         vm.expectEmit(true, true, true, true, address(hook));
         emit IRangeCall.Sold(id, bidder, holder, expected, t.base0, t.notional);
         vm.prank(bidder);
         price = hook.bid(id, expected, holder);
+        Tally memory r = _tally(address(hook), vm.getRecordedLogs());
 
         assertEq(price, expected, "price returned");
         assertEq(balBefore - _erc20(quoteC, bidder), expected, "bidder paid exactly the price");
@@ -108,7 +110,6 @@ abstract contract RangeCallAuctionTest is RangeCallFixture {
         assertEq(hook.balanceOf(holder, id), 1, "right minted to `to`");
         assertEq(hook.balanceOf(bidder, id), 0, "not to the bidder");
 
-        IRangeCall.Record memory r = hook.record(curator);
         assertEq(r.sold, 1, "record sold");
         assertEq(r.cumNotionalQuote, t.notional, "record notional");
         assertEq(r.cumPremium, expected, "record premium");
@@ -309,6 +310,7 @@ abstract contract RangeCallAuctionTest is RangeCallFixture {
     /// An empty lot is `Void` from `auctionStart`: `bid` reverts with `LotTooSmall`, `close` works at once
     /// without touching the PoolManager.
     function test_emptyLot_isVoid_closeAtOnce() public {
+        vm.recordLogs();
         (int24 lo2, int24 hi2) = _range(300, 790);
         vm.prank(curator);
         uint256 id2 = hook.openSeries(lo2, hi2, start, end, expiry, RESERVE_BPS, MAX_BASE);
@@ -333,7 +335,7 @@ abstract contract RangeCallAuctionTest is RangeCallFixture {
         vm.prank(lpA);
         vm.expectRevert(IRangeCall.NoShares.selector);
         hook.redeem(id2);
-        assertEq(hook.record(curator).unsold, 1, "record unsold");
+        assertEq(_tally(address(hook), vm.getRecordedLogs()).unsold, 1, "record unsold");
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -450,6 +452,7 @@ abstract contract RangeCallAuctionTest is RangeCallFixture {
     /// reverts with `AuctionVoid` (the flag is checked first); `close` works before `auctionEnd`; the LPs
     /// redeem their base plus the fees, to the wei.
     function test_I14_stale_enteredDuringAuction_closeAndRedeemWithFees() public {
+        vm.recordLogs();
         vm.warp(start + 10 minutes);
         _swapToDocTick(400);
         _swapToDocTick(-100);
@@ -482,7 +485,7 @@ abstract contract RangeCallAuctionTest is RangeCallFixture {
         assertEq(_claims(base), x + feeBase, "base claims");
         assertEq(_claims(quoteC), feeQuote, "quote claims");
         assertEq(_positionLiquidity(id), 0, "position removed");
-        assertEq(hook.record(curator).unsold, 1, "record");
+        assertEq(_tally(address(hook), vm.getRecordedLogs()).unsold, 1, "record");
         (uint256 e0,) = hook.activeSeries();
         assertEq(e0, 0, "entry released");
         assertEq(hook.lpVsPlain(id), 0, "receipt 0 for an unsold series");
@@ -639,6 +642,7 @@ abstract contract RangeCallAuctionTest is RangeCallFixture {
     /// After expiry anyone closes; the right is burned and the LPs redeem the position plus any unclaimed
     /// premium.
     function test_afterSale_lpsMayOnlyClaimPremium_untilClosure() public {
+        vm.recordLogs();
         vm.prank(lpA);
         vm.expectRevert(_wrongPhase(IRangeCall.Phase.Open));
         hook.claimPremium(id);
@@ -692,7 +696,7 @@ abstract contract RangeCallAuctionTest is RangeCallFixture {
         hook.close(id);
         assertEq(hook.balanceOf(holder, id), 0, "right burned");
         assertEq(hook.lpVsPlain(id), int256(premium), "receipt: +premium for a lapsed right");
-        IRangeCall.Record memory r = hook.record(curator);
+        Tally memory r = _tally(address(hook), vm.getRecordedLogs());
         assertEq(r.lapsed, 1, "record lapsed");
         assertEq(r.cumVsPlain, int256(premium), "record vs plain");
 

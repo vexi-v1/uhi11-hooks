@@ -1,0 +1,29 @@
+{
+  "scope": "Independent check of research/stock-fork-reserve. Cells re-run on a separate local Anvil fork (port 18683): up-r20, up-r70, down-r20, down-r70 (NVDA and SPCX each), the two-bid cell, and an extra up-r200 cell. Numbers re-derived from raw receipts (Transfer, Swap, Sold, Exercised logs, transaction inputs) and eth_call balance reads by check/derive.py, which imports nothing from the builder's folder.",
+  "reproduced": {
+    "premiums_r20_r70": "UP NVDA 92.309705 / 323.083963, SPCX 82.446940 / 288.564285; DOWN NVDA 100.851068 / 352.978733, SPCX 88.601725 / 310.106035 (Safe USDG out in the bid tx equals the Sold event price)",
+    "holder_up": "NVDA 582.036259, SPCX 531.397015 vs cash+spot at both reserves; both legs buy exactly base0",
+    "writer_minus_comparator_up": "NVDA -893.972995 / -663.198737, SPCX -725.597141 / -519.479796; minus premium constant -986.282700 / -808.044081",
+    "down": "holder 0 vs the effective alternative, writer - comparator = +premium, writer identity holds, cash-only batch status 0 with 0 logs (gas 200,145 / 195,264), below-strike exercise of 125 tokens pays 20,170.213241 / 17,720.344720 (gas 354,904 / 361,632), close 145,295 / 145,268, redeem 151,537 / 153,556",
+    "focal_txs": "UP 0x16bc2ae4...a3517 (576,626 gas), 0x429a68ef...c90f (585,593); DOWN 0x23e4484a...e071 (238,322), 0xd147717a...fe47 (241,584)",
+    "two_bids": "A paid 129.233587 at +600 s (87.5 bp), tx 0x013130b9...d794f gas 290,661; B status 0, 0 logs, 30,131 gas at +1800 s with maxPrice 92.309705; holder 452.802672 after premium; W-C -857.049113",
+    "conservation": "focal, alternative, below-strike exercise and close txs: per-token log nets sum to 0, no mint or burn, eth_call balance deltas equal log nets; lifecycle Transfer-log counts 377 / 277 (UP), 215 / 79 (DOWN), same block ranges as README",
+    "up_r200_executed": "the 200 bp cell, executed: premium 638.489024 (NVDA) and 570.270115 (SPCX) at the committed bid time; W-C still -347.793676 and -237.773966; holder after premium -56.452765 and -38.873100",
+    "marks": "all 169 cached hourly marks of both pools equal fresh archive reads (block, hash, timestamp, sqrtPriceX96, tick, liquidity); an independent implementation of the UP and DOWN rules gives NVDA h20-h111 / h111-h162 and SPCX h88-h154 / h114-h131; every evidence cell replays exactly those archive marks; the DOWN windows never reach the strike",
+    "repeatability": "run1 vs run2: only blockHash (and one parentBlockHash) leaves differ, fork.json byte-identical; counts 206/156/128/60/209 differing leaves as stated. The verifier's third run on another port differs from run1 only in block hashes and the anvilPort field",
+    "floorhook_match": "up-r20 run1 differs from stock-fork-floorhook floor2500-run1 only in block hashes and the pricePath.rule text",
+    "file_times_utc": "PREREG.json created 02:41:01 and never modified; first scratch fork run (try-down) 02:44:38; first evidence cell 02:47:07"
+  },
+  "readme_statements_wrong_or_imprecise": [
+    "README lines 72-73: the difference between PREREG SPCX 58.1 / 149.2 / 207.3 and valuation.py 58.2 / 149.3 / 207.5 is attributed to a 4-dp rounded spot. Rounding the spot to 4 dp changes the total by 0.001 (check/out/prereg_vs_valuation_cause.txt). The difference comes from sigma: valuation.py computes returns from integer ticks (SPCX sigma 0.50749), while returns from exact prices give 0.50717, which reproduces the PREREG SPCX figures (58.12 / 149.24 / 207.36).",
+    "README lines 9-10 and the table header 'Floor exercised below the strike' (line 188): 'Taking the floor there would have cost the holder 1,833.47 (NVDA) and 795.71 (SPCX) more than spot.' The figure is for exercising all 125 offered tokens (100 range + 25 floor), as line 185 says, not for the floor. The floor part alone, at the mid mark, is about 25 x (161.361706 - 146.401097) = 374.0 USDG (NVDA) and 25 x (141.762758 - 134.953139) = 170.2 USDG (SPCX).",
+    "README lines 154-155: 'only a bid at the auction's first second ... could pay it'. With the start capped at 810.752476 (executed quote at 200 bp), the price stays at or above the 808.044081 breakeven for about the first 20 s of the auction at 200 bp and about 16 s at 123 bp, not one second.",
+    "README lines 4-5: 'That is about the rough option value' holds for NVDA (323.08 vs 309.1) but not for SPCX (288.56 vs 207.5, 39% above); for SPCX the 50 bp premium (206.12) is the one near the rough value."
+  ],
+  "other_findings": [
+    "PREREG.json field writtenUtc is 2026-12-04T02:58:00Z, later than the file's own creation and modification time (02:41:01Z) and later than every run1 cell; the file times, not this field, support the claim that it preceded the runs.",
+    "PREREG.json says the single bid is at T0+1859; the bid executes at T0+1860 (auction start + 1800 s); T0+1859 is the block where the quote is read.",
+    "run.py was last written at 02:47:36Z, after the first evidence cell (up-r20-run1, 02:47:07Z); run2 reproduces run1 apart from block hashes, so the edit did not change outcomes. valuation.py was created at 02:47:56Z although its docstring says it was run before any fork run.",
+    "The UP holder metric is measured against cash settlement of the same right (the alternative already contains the right's cash claim of 457.220658 NVDA / about 306.42 SPCX), while the DOWN alternative is a plain spot buy with no right. Against not buying the right at all, the UP holder nets 946.947212 (NVDA) and 755.371348 (SPCX) after a 20 bp premium, not 489.73 / 448.95."
+  ]
+}

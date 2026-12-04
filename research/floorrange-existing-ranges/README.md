@@ -1,0 +1,32 @@
+# Could standing ordinary LP positions supply a FloorRange term?
+
+Across 28 consecutive dates in the Ethereum USDC/WETH v4 pool, **no standing LP held the exact ±840-tick range in the published FloorRange study**. When a curator instead chose the LP's existing two ticks, a single LP could supply at least **1,000 USDC of opening principal on 27 dates**. One underwriter would have needed **864.151737–990.389458 USDC** for a 1,000-USDC deposit across the qualifying alternatives. Observed liquidity establishes the LP size available for a possible migration. No transfer into either hook or underwriting bid was observed. [Selection protocol](PROTOCOL.md) · [Daily positions, capital and guards](results.json)
+
+| Observations, Nov 5–Dec 2, 2026 UTC | Exact archived ±840 ticks | Ordinary position's original ticks |
+| --- | ---: | ---: |
+| Distinct core positions | 0 | 22 |
+| Position-days / dates with positive principal | 0 / 0 | 91 / 28 |
+| Position-days / dates with at least 1,000 USDC in one range | 0 / 0 | 40 / 27 |
+| Same, if funding price must hold the contractual floor | 0 / 0 | 40 / 27 |
+| Same, if funding price must hold the opening WETH price | 0 / 0 | 15 / 10 |
+
+**How much could one term use?** Taking just the largest eligible tick pair each day gives a minimum of **33.127970**, median **3,158.766680** and maximum **9,122.926906 USDC** of principal. Full-size writer escrow for those pairs spans **32.246818–7,883.593124 USDC**. On November 8, PositionManager salt 442331 held ticks 197720–201270 at an opening tick of 199192. Its full position would have required 7,883.593124 USDC of escrow, or 864.151737 USDC for the 1,000-USDC study lot. On November 23 only 33.127970 USDC of principal qualified. Each qualifying pair on a given date came from one core key. Repeated dates can describe the same capital. [November 8 position's first deposit](https://etherscan.io/tx/0x70c82fa7d971db8c8f06fe19ce2ad88140600480bac9dcaabfc89017cf0a485d) · [Pool](https://app.uniswap.org/explore/pools/ethereum/0x4f88f7c99022eace4740c6898f59ce6a2e798a1e64ce54589720b7153eb224a7)
+
+**Capital and timing.** Out of 641 positive ordinary position-days at the last block before midnight, 638 stayed positive through the last pre-funding block. The screen keeps each key's minimum units over that interval. A curator would have to open a fresh term with no previous unsettled term, and its LP would have to remove ordinary liquidity and deposit into a separate, initialized hooked pool at the same opening price. On that assumption, replacing the full standing units requires one extra USDC atom and one WETH wei per eligible position after v4 rounding. Each studied date is an independent opportunity. Migrating also gives up the ordinary LP's exit flexibility, costs gas and exposes it to the hooked pool's actual flow. All 22 core keys are held by Uniswap's Ethereum PositionManager. The data do not identify the ultimate LPs or their willingness to migrate. [Hook entry conditions](../../src/floorrange/FloorRangeHook.sol) · [Principal and escrow rounding](../../src/floorrange/libraries/FloorMath.sol)
+
+At the 00:00 opening mark both tick boundaries must be 100–2,500 ticks away and the deposit price strictly inside. Deposits end at 01:00, withdrawals close halfway to that deadline, and one writer takes the entire escrow during the 01:00–02:00 auction. The study uses a 26.5% share of subsequent earned fees at nominal 01:33. The actual first block after that time was **01:33:11** on every date. The contract's linear 10%–40% offer at that second would have been **26.5916%**. The funding price checks use the archived mark in that block. The archived pre-swap mark gives identical pass/fail decisions. Both spot limits are optional. RangeCall screens its own deposit and its later 01:59 bid observation. [Archived funding marks](../floorrange-entry/marks.json) · [Auction formula](../../src/floorrange/libraries/FloorMath.sol)
+
+**Which project has the stronger supply case?** FloorRange can accommodate ordinary LP principal at the tested size when the curator adopts existing ticks. RangeCall's standing acceptable range held 0.021485377564724506 WETH on 27 dates, 2.86% of its 0.75 WETH order. Neither hook found a standing position that fills its original specified range and size on any date. FloorRange asks the writer for liquid USDC against an LP deposit. RangeCall asks an LP to expose WETH inventory to a call, and the buyer pays a premium. [RangeCall same-pool census](../rangecall-existing-ranges/README.md)
+
+**Does that justify a finalist pivot?** The evidence supports testing a FloorRange underwriter's willingness to escrow a quoted amount for a named existing range. It does not yet establish that both sides would accept that exchange. On the fixed ±840 terms at 26.5%, the modeled writer lost 0.2684–0.2880 USDC and the insured LP gave up 0.0658–0.0854 USDC versus the matched plain LP per 1,000-USDC term on average. Across all 28 terms, the writer needed 43.7794%–45.9682% of future fees for average break-even under the two fee estimates, while the downside-focused LP accepted at most 0.5964%–0.7122% against its matched ordinary LP with a cash allocation. Changing ticks changes the price floor, fee stream and exercise dates. Those breakevens cannot price these 22 positions, and this census does not supply a counterparty. [Writer and LP accounting](../floorrange-entry/README.md) · [Fee-share and cash comparison](../floorrange-share/README.md)
+
+## Reproduce
+
+Run from the repository root with Python 3.10+, Foundry's `cast` and an archive-capable Ethereum RPC. Reuse the RangeCall standing-position cache if available. The replay reconstructs the same 3,240 modifications of 1,058 core keys from pool initialization, checks the original digest and reconciles all active-liquidity totals at the 28 RangeCall bid blocks. The state check additionally reconciles each of the 91 candidates' opening and last-before-funding balances to Ethereum StateView at 182 canonical block-hash/key pairs.
+
+```sh
+python3 research/floorrange-existing-ranges/replay.py --cache /tmp/uhi-standing-private-cache --verify-state > /tmp/floor-standing.json
+cmp research/floorrange-existing-ranges/results.json /tmp/floor-standing.json
+```
+
+Set `UHI_ARCHIVE_RPC` or pass `--rpc` to choose a provider. The pool history, state reads and checks are reproducible from a populated cache without a network connection. [Replay](replay.py) · [Ordinary-pool reconstruction](../rangecall-existing-ranges/replay.py)

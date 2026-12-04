@@ -1,0 +1,5 @@
+# Holdout protocol
+
+Recorded locally before fetching the holdout events. The earlier studies and their results were already known.
+
+Use Nov 5–18 inclusive UTC, same unhooked Ethereum v4 USDC/WETH 0.05% pool on mainnet. All 14 offers. Replay original ±840 opening range/floor/26.5% funding after 01:33 and timing/crossing/5% carry, depth dilution and one approval with third-party and writer-settles gas, historical block-median tips and zero tip. RangeCall keep original 01:30/01:59, +200/+690 series, actual block/entry-touch and 50-tick screen, last-minute decision. Compare all remaining inventory to exact 100/1198.016133099329708316 request/minimum with cash fallback (and no-fallback if ever insufficient). Retain cap/expiry/skip and strictly net-positive counts. Original late 14-day results and 2025 ETH price proxies known. No sample extension or search. Validate anchors, ordered log digest, pool state and confirmed event identity. Report which checks a second public source independently corroborates. Hypothetical actions never mined, actual reverts unobservable. Use read-only chain data. No test orders or contact with prospective buyers.

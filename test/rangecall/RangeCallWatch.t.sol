@@ -91,6 +91,27 @@ abstract contract RangeCallWatchTest is RangeCallFixture {
     // Two entries in one swap
     // ------------------------------------------------------------------------------------------------
 
+    /// @notice A falling base price cannot newly reach either an unsold strike or a sold cap.
+    function test_swapsAwayFromBothTriggers_skipWatchStorage() public {
+        uint256 sold = _openFunded(STRIKE, CAP, 1000e18);
+        uint256 premium = _sell(sold);
+        uint256 unsold = _openFunded(800, 1300, 1000e18);
+        uint160 limit = TickMath.getSqrtPriceAtTick(_poolTick(-1000));
+        vm.record();
+        uint256 gasBefore = gasleft();
+        _swap(key, b0, -1e18, limit);
+        uint256 exactInputGas = gasBefore - gasleft();
+        _swap(key, b0, 1e18, limit);
+        (bytes32[] memory reads, bytes32[] memory writes) = vm.accesses(address(hook));
+        emit log_named_uint("away from both triggers, exact input through test router", exactInputGas);
+        assertEq(reads.length, 0, "no watch reads");
+        assertEq(writes.length, 0, "no watch writes");
+
+        _swapToDocTick(900);
+        _assertLatched(sold, premium);
+        assertEq(_phaseOf(unsold), uint8(IRangeCall.Phase.Void));
+    }
+
     /// Slot 0 holds a live series with cap +1000, slot 1 a live series with cap +690. A swap to +800 latches
     /// slot 1 only and leaves slot 0 bit for bit as it was; a later swap to +1100 latches slot 0.
     function test_I6_I24_slot1Latches_slot0LiveUnchanged() public {
@@ -230,13 +251,14 @@ abstract contract RangeCallWatchTest is RangeCallFixture {
         assertEq(_phaseOf(sid), uint8(p), "phase");
         uint256 w = hook.harnessWatchWord();
         assertTrue(w != 0, "another series holds a watch entry");
-        IRangeCall.Record memory r0 = hook.record(curator);
         RangeCallHook.Series memory s0 = hook.harnessSeries(sid);
+        vm.recordLogs();
         vm.expectRevert(_wrongPhase(p));
         hook.close(sid);
         assertEq(hook.harnessWatchWord(), w, "watch unchanged");
-        IRangeCall.Record memory r1 = hook.record(curator);
-        assertEq(abi.encode(r1), abi.encode(r0), "record unchanged");
+        // The record is rebuilt from events; a rejected close emits none, so it leaves the record unchanged.
+        Tally memory none;
+        assertEq(abi.encode(_tally(address(hook), vm.getRecordedLogs())), abi.encode(none), "record unchanged");
         assertEq(abi.encode(hook.harnessSeries(sid)), abi.encode(s0), "series unchanged");
     }
 

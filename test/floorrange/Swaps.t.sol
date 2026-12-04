@@ -59,9 +59,56 @@ abstract contract SwapsTest is FloorRangeFixture {
         assertEq(swapsCompared, 6);
     }
 
+    /// @notice Both kinds of swap away from the floor leave the hook's storage untouched.
+    function test_swapAwayFromFloor_skipsTermStorage() public {
+        uint256 termId = _open();
+        _depositBoth(lpA, termId, 1000e18);
+        vm.warp(depositEnd);
+        _underwrite(uw1, termId);
+        _moveBoth(_sqrt(_poolTick(-300)));
+        int24 extreme = hook.getTerm(termId).extremeTick;
+
+        bool zeroForOne = !_baseDown();
+        uint160 limit = zeroForOne ? MIN_PRICE_LIMIT : MAX_PRICE_LIMIT;
+        vm.record();
+        _swapBoth(zeroForOne, -1e18, limit);
+        _swapBoth(zeroForOne, 1e18, limit);
+        (bytes32[] memory reads, bytes32[] memory writes) = vm.accesses(address(hook));
+        assertEq(reads.length, 0, "no term reads");
+        assertEq(writes.length, 0, "no term writes");
+        assertEq(hook.getTerm(termId).extremeTick, extreme);
+    }
+
+    /// @notice A moved hooked pool and an unchanged twin distinguish the constructor's cached pool slot.
+    function test_cachedSlot0_matchesCanonicalPriceAndSignedTick() public {
+        uint256 id = _open();
+        _depositBoth(lpA, id, 1000e18);
+        vm.warp(depositEnd + 1980);
+        uint256 snapshot = vm.snapshotState();
+        _activateAtCanonicalMark(id, -300);
+        assertTrue(vm.revertToState(snapshot));
+        _activateAtCanonicalMark(id, 300);
+    }
+
+    function _activateAtCanonicalMark(uint256 id, int24 targetTick) internal {
+        _moveTo(key, _sqrt(targetTick));
+        (uint160 sqrtPriceX96, int24 actualTick,,) = manager.getSlot0(poolId);
+        (uint160 twinPrice, int24 twinTick,,) = manager.getSlot0(twinKey.toId());
+        assertEq(sqrtPriceX96, _sqrt(targetTick));
+        assertTrue(twinPrice != sqrtPriceX96 && twinTick != actualTick);
+        assertTrue(targetTick > 0 ? actualTick > 0 : actualTick < 0);
+        uint256 expectedPrice = _floorPriceX96(targetTick, targetTick);
+        vm.expectRevert(IFloorRangeHook.SlippageExceeded.selector);
+        vm.prank(uw1);
+        hook.underwriteWithMinPrice(id, block.timestamp, expectedPrice + 1);
+        vm.prank(uw1);
+        hook.underwriteWithMinPrice(id, block.timestamp, expectedPrice);
+        assertEq(hook.getTerm(id).extremeTick, actualTick);
+    }
+
     /// @dev Logs the gas of one swap with and without the hook, while a term is live. The swap that moves
     ///      the base price down past the recorded extreme writes one storage slot; the one that moves it up
-    ///      only reads. Every touched account is made cold before each measurement, but the whole test is
+    ///      skips the term record. Every touched account is made cold before each measurement, but the whole test is
     ///      one transaction: the hot slot was already changed earlier in it, so the write is priced as a
     ///      re-write (100 gas). In a fresh transaction the write costs about 2,800 gas more.
     function test_gas_swapWithAndWithoutHook() public {
@@ -76,10 +123,10 @@ abstract contract SwapsTest is FloorRangeFixture {
         (uint256 hookedUp, uint256 plainUp) = _measure(!_baseDown());
         emit log_named_uint("swap gas, base price down, hooked pool (record written)", hookedDown);
         emit log_named_uint("swap gas, base price down, pool without hook", plainDown);
-        emit log_named_uint("swap gas, base price up, hooked pool (record read only)", hookedUp);
+        emit log_named_uint("swap gas, base price up, hooked pool (record skipped)", hookedUp);
         emit log_named_uint("swap gas, base price up, pool without hook", plainUp);
         emit log_named_uint("hook overhead, record written", hookedDown - plainDown);
-        emit log_named_uint("hook overhead, record read only", hookedUp - plainUp);
+        emit log_named_uint("hook overhead, record skipped", hookedUp - plainUp);
         assertGt(hookedDown, plainDown);
         assertGt(hookedUp, plainUp);
         // The callback is constant size: a static read and at most one storage write.

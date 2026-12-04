@@ -150,11 +150,13 @@ were breached.
 
 What `afterSwap` does, in full:
 
-1. Read `currentTermId` and the term's hot storage slot (section 3.3).
-2. If the term is activated, not settled and `block.timestamp < expiry`: read the pool tick from
+1. If `params.zeroForOne != baseIsCurrency0`, return immediately. The v4 swap direction can only move
+   the tick away from the floor or leave it where it is. Activation seeds the record from the current tick.
+2. Otherwise read `currentTermId` and the term's hot storage slot (section 3.3).
+3. If the term is activated, not settled and `block.timestamp < expiry`: read the pool tick from
    `slot0` (one `extsload` static call) and, if it is further towards the floor than `extremeTick`,
    store it.
-3. Return `(IHooks.afterSwap.selector, 0)`.
+4. Return `(IHooks.afterSwap.selector, 0)`.
 
 Limits that the implementation must respect:
 
@@ -200,7 +202,8 @@ Constants are listed in section 8.
 | `currentTermId` | `uint256` | Id of the latest term. 0 before the first term. Term ids start at 1. |
 | `_terms` | `mapping(uint256 termId => Term)` | Internal. Read through `getTerm` and `termRecord` (the automatic getter of a struct this large risks a stack-too-deep error without via-IR). |
 | `_lpAccounts` | `mapping(uint256 termId => mapping(address => LpAccount))` | LP ledger. There is no function that moves an entry to another address. |
-| `_entered` | `uint256` | Reentrancy lock for the eight state-changing user functions. |
+| `_entered` | `uint256` | Reentrancy lock for all nine state-changing user functions. |
+| `baseClaimedEarly` | `mapping(uint256 termId => uint256)` | Cumulative purchased base delivered to the underwriter before settlement. |
 
 The underwriter of a term is stored in the `Term` itself (section 3.3); there is no underwriter ledger.
 
@@ -307,7 +310,7 @@ phaseOf(termId):
 | None | No such term. | | | |
 | Deposit | Deposit window. Liquidity is in the pool, without a floor. | `deposit`; `withdraw` before `withdrawEnd` (the first half of the window) | | |
 | Auction | LP set frozen. Waiting for one fill of the whole target. | nothing | `underwrite` (anyone) | |
-| Live | The floor is in force. | `exercise` | nothing | `releaseEscrow` (pays the underwriter), `settleTerm` if no shares are left |
+| Live | The floor is in force. | `exercise` | `claimPurchasedBase` | `releaseEscrow` (pays the underwriter), `settleTerm` if no shares are left |
 | Expired | Cover has ended, not yet settled. | nothing | nothing | `settleTerm` |
 | Settled | Everything is in the hook, claims are open. | `withdraw` | `claim` | |
 | Void | Nobody filled the escrow in time, or fewer than `max(1, minLiquidity)` liquidity units were deposited. There is no underwriter. | `withdraw` | nothing | |
@@ -324,10 +327,11 @@ Only the current term can be in Deposit, Auction, Live or Expired. Earlier terms
 | T4 | Deposit | Auction | time | none | `block.timestamp >= depositEnd`, `totalShares > 0` and `totalShares >= minLiquidity` | LP set frozen. The escrow target is fixed because `totalShares` can no longer change. |
 | T5 | Deposit | Void | time | none | `block.timestamp >= depositEnd` and (`totalShares == 0` or `totalShares < minLiquidity`) | |
 | T6 | (removed) | | | | | Partial fills no longer exist (abuse-1). |
-| T7 | Auction | Live | `underwrite` | anyone | `block.timestamp <= deadline`. No price condition. | The whole target is pulled from the caller, who becomes the underwriter at the share offered now. Fees accrued so far collected for LPs only, `activatedAt` set, `extremeTick` set to the current tick, `TermActivated`. |
+| T7 | Auction | Live | `underwrite` or `underwriteWithMinPrice` | anyone | Deadline met. The optional minimum must hold at funding and activation. | The whole target is pulled from the caller, who becomes the underwriter at the share offered now. Fees accrued so far collected for LPs only, `activatedAt` set, `extremeTick` set to the current tick, `TermActivated`. |
 | T8 | Auction | Void | time | none | `block.timestamp >= auctionEnd`, not activated | |
 | T9 | Live | Live | `exercise` | an LP with shares | `minQuoteOut` met. No price condition. | Liquidity removed. Base, if any, moves to the underwriter's side. The LP is paid from the escrow for it. Fees collected and split. |
 | T9a | Live | Live | `releaseEscrow` | anyone | Remaining escrow exceeds `escrowRequired` (section 6.2). | The excess is paid to the underwriter. |
+| T9b | Live | Live | `claimPurchasedBase` | term underwriter | Exercises have bought additional base since the last delivery. | Transfer that base to the underwriter, update the term’s cumulative delivery and emit `PurchasedBaseClaimed`. |
 | T10 | Live | Live | a swap in the pool | PoolManager (`afterSwap`) | | `extremeTick` updated if the tick moved further towards the floor. |
 | T11 | Live | Expired | time | none | `block.timestamp >= expiry` | Exercise is no longer possible. |
 | T12 | Expired, or Live with `totalShares == 0` | Settled | `settleTerm` | anyone | | Remaining liquidity removed. Fees collected and split. Settlement amounts stored. `TermSettled`. |
@@ -377,8 +381,8 @@ Conventions:
 - Files: `src/floorrange/FloorRangeHook.sol` (the hook), `src/floorrange/interfaces/IFloorRangeHook.sol`
   (structs, enum, events, errors, function declarations), `src/floorrange/libraries/FloorMath.sol`
   (the pure formulas of section 6).
-- The eight state-changing user functions (`openTerm`, `deposit`, `withdraw`, `underwrite`, `exercise`,
-  `releaseEscrow`, `settleTerm`, `claim`) share one reentrancy lock and revert with `Reentrancy()` when
+- The nine state-changing user functions (`openTerm`, `deposit`, `withdraw`, `underwrite`, `exercise`,
+  `releaseEscrow`, `claimPurchasedBase`, `settleTerm`, `claim`) share one reentrancy lock and revert with `Reentrancy()` when
   re-entered.
 - Reverts are listed in the order they are checked. `WrongPhase(Phase current)` carries the phase the
   term is actually in.
@@ -532,6 +536,8 @@ Events: `FeesCollected` (Deposit or Void only, if any), `Withdrawn(termId, lp, l
 ```solidity
 function underwrite(uint256 termId, uint256 deadline)
     external returns (uint256 amount, uint24 sharePips);
+function underwriteWithMinPrice(uint256 termId, uint256 deadline, uint256 minBasePriceX96)
+    external returns (uint256 amount, uint24 sharePips);
 ```
 
 The caller escrows the whole target of the term in one call and becomes its one underwriter; the term
@@ -544,7 +550,14 @@ call takes no amount. The escrow cannot be withdrawn except through `releaseEscr
 | 1 | `WrongPhase(phase)` | Phase is not Auction. |
 | 2 | `DeadlinePassed()` | `block.timestamp > deadline`. |
 
-There is no price check. The underwriter decides with its own view of the market price (section 4.3).
+The original entry accepts any current price. The optional entry lets the underwriter sign a minimum
+pool price for the base token, expressed in quote atoms per base atom times 2^96. Use the same units
+as `getTerm(termId).floorPriceX96`. For a human price first multiply by 10^(quote decimals − base
+decimals), then by 2^96 and round a required minimum upward. A zero minimum skips the check. An
+inclusive minimum uses the current square-root price in either token order, rounded down to the
+integer Q96 ratio. Read the price before pulling funds and verify a change again before activation.
+A miss reverts with `SlippageExceeded()`, including all changes to fees, allowances and escrow.
+A writer still has to assess the executable size at that pool price, external prices and future risk.
 
 Effects, in order:
 
@@ -585,6 +598,22 @@ Effects, in order:
 
 After the call the remaining escrow equals `escrowRequired` exactly. Section 6.2 shows it still covers
 every later exercise.
+
+### 5.6b `claimPurchasedBase`
+
+The term's underwriter can call `claimPurchasedBase(termId)` while the floor is live. Each LP
+exercise irrevocably assigns its delivered base to the underwriter. The call transfers the outstanding
+purchase quantity, `baseBought − baseClaimedEarly[termId]`, to that same underwriter. It advances
+`baseClaimedEarly[termId]` to `baseBought` before transferring and emits
+`PurchasedBaseClaimed(termId, underwriter, basePaid)`. A non-live term reverts with `WrongPhase`.
+An unauthorized caller, or a second call before any further purchase, reverts with `NothingToClaim`.
+
+The cumulative purchase in `termRecord` includes every exercise. Remaining LPs retain their quote
+escrow in full. The fee entitlements of both parties stay claimable through their existing paths.
+After expiry anyone can settle the term. At final claim the underwriter receives any purchased base
+it left in the hook, accrued fees and remaining escrow. The early call requires no interaction with
+the pool. An underwriter that wants to sell the received tokens chooses a venue and bears its fees
+and execution price.
 
 ### 5.7 `exercise`
 
@@ -656,13 +685,17 @@ function claim(uint256 termId)
 | 2 | `NothingToClaim()` | `msg.sender != term.underwriter`, or `term.underwriterClaimed`. |
 
 Amounts, exact (there is one claimant, so nothing is divided):
-`escrowReturned = escrowTotal − escrowPaid − escrowReleased`, `baseReceived = baseBought`,
+`escrowReturned = escrowTotal − escrowPaid − escrowReleased`, `baseReceived = baseBought − baseClaimedEarly[termId]`,
 `feesN = feesPaidN`.
 
 Then `underwriterClaimed = true`, and the hook pays the caller: in the quote token `escrowReturned` plus
 its fees in that currency, in the base token `baseReceived` plus its fees in that currency. The base
 tokens are paid in kind. Nothing is converted.
 Emits `UnderwriterClaimed(termId, underwriter, escrowReturned, baseReceived, fees0, fees1)`.
+
+### Optional `settleAndClaim`
+
+`settleAndClaim(uint256 termId)` is available to the term's underwriter. It returns the same four raw amounts as `claim`. If settlement is pending, the term must be expired or live with zero remaining shares. It first performs the ordinary settlement, including the LP fee split, then pays the outstanding underwriter claim in the same transaction. If someone already settled the term, the call pays only the unpaid claim. Prior escrow releases and base collections count toward the writer's final balance. An unauthorized or already-paid caller receives `NothingToClaim`. An eligible writer attempting to settle a live term with remaining shares receives `WrongPhase(Live)`. A failed call reverts the entire operation. Existing permissionless settlement and separate writer claims remain available.
 
 ### 5.10 Views
 
@@ -682,6 +715,28 @@ Emits `UnderwriterClaimed(termId, underwriter, escrowReturned, baseReceived, fee
 | `pendingLpFees(uint256 termId, address lp)` | Fees already collected into the hook and owed to the LP. Fees still inside the pool are not included. |
 | `floorReached(uint256 termId)` | Section 6.1. False if the term never activated. |
 
+#### Account-level exercise receipt
+
+`FloorRangeLens.previewExercise(hook, termId, lp, sharesToExercise)` is a read-only quote for a live LP.
+It uses the hook's phase and ownership checks and reads the position's latest fee growth directly from
+v4. It first rounds the position fees, splits the underwriter's portion, increments LP fee growth, and
+computes the LP's whole-account fees against its last mark, in the same order as an exercise. This
+includes fees still in the pool and fees credited by earlier collections. Even on a partial exercise,
+fees are paid on all shares held just before the call.
+
+| Receipt fields | How the LP uses them |
+| --- | --- |
+| `baseDelivered` | Base principal handed to the underwriter. |
+| `quotePrincipal + quoteFromEscrow` | Quote proceeds before fees. Apply the LP's slippage tolerance to this sum for `exercise(..., minQuoteOut)`. |
+| `baseFees`, `quoteFees` | Fees paid into the LP wallet. The wallet gains `baseFees` base and `quotePrincipal + quoteFromEscrow + quoteFees` quote. |
+
+A wallet can query the lens for any FloorRange pool. Its result describes a successful exercise at the
+queried block. A subsequent swap, collection or phase transition can change the amounts or eligibility.
+For each pool currency, v4 encodes removed principal plus the whole position's uncollected fees as a
+signed 128-bit delta. The lens returns v4's `SafeCastOverflow` error when that sum exceeds the maximum;
+fees already held by the hook and payments from the hook's escrow are outside that bound.
+The lens has no storage or permissions and the hook never calls it.
+
 ### 5.11 Events and errors
 
 ```solidity
@@ -698,6 +753,7 @@ event FeesCollected(uint256 indexed termId, uint256 fees0, uint256 fees1, uint25
 event Exercised(uint256 indexed termId, address indexed lp, uint128 liquidity, uint256 baseDelivered,
                 uint256 quotePrincipal, uint256 quoteFromEscrow);
 event TermSettled(uint256 indexed termId, uint128 liquidity, uint256 amount0, uint256 amount1);
+event PurchasedBaseClaimed(uint256 indexed termId, address indexed underwriter, uint256 basePaid);
 event UnderwriterClaimed(uint256 indexed termId, address indexed underwriter, uint256 escrowReturned,
                          uint256 baseReceived, uint256 fees0, uint256 fees1);
 
@@ -915,7 +971,7 @@ before activation, and all fees of a void term, belong to LPs only.
 | --- | --- | --- |
 | LP principal in `c` (`withdraw` in Settled) | `mulDiv(settledAmount_c, account.shares, settledShares)` | down |
 | Escrow returned to the underwriter | `escrowTotal − escrowPaid − escrowReleased` | exact |
-| Base tokens to the underwriter | `baseBought` | exact |
+| Base tokens to the underwriter at final claim | `baseBought − baseClaimedEarly[termId]` | exact |
 
 Worked example, in real numbers, for orientation only (the tests compute exact integers themselves).
 Start price 1, range 840 ticks on each side (`0.9194` to `1.0876`), liquidity `L`:
@@ -991,8 +1047,9 @@ Notes on each step:
 | `underwrite` | yes | `0` | | `unlock`; `modifyLiquidity`; `take` for each currency with fees; `extsload` (tick) | `transferFrom(caller, hook, amount)`, before the `unlock` |
 | `exercise` | yes | `−liquidity` | | `unlock`; `modifyLiquidity`; `take` up to twice | quote: `quoteOut` plus pending fees to the caller; base: pending fees to the caller |
 | `releaseEscrow` | no | | | none | `releasable` quote to the underwriter |
+| `claimPurchasedBase` | no | | | none | outstanding purchased base to the calling underwriter |
 | `settleTerm` | only if `totalShares > 0` | `−totalShares` | | `unlock`; `modifyLiquidity`; `take` up to twice | none |
-| `claim` | no | | | none | remaining escrow, base bought and fees to the underwriter |
+| `claim` | no | | | none | remaining escrow, undelivered purchased base and fees to the underwriter |
 
 ERC-6909 claims are not used anywhere: the hook never calls `mint` (`src/PoolManager.sol` L322-329) or
 `burn` (L332-336) and never holds a claim balance (D7).
@@ -1083,15 +1140,15 @@ Each must be checked by at least one test (section 10). "Position" means the Poo
 | --- | --- |
 | I1 | Shares are liquidity. Until settlement, `term.totalShares` equals the liquidity of the position as read from the PoolManager, and equals the sum of all LP `shares` of the term. After settlement the position's liquidity is 0. |
 | I2 | Full funding. At activation `escrowTotal == escrowRequired(totalShares)` exactly, and `totalShares <= maxLiquidity`. While a term is Live or Expired, `escrowTotal − escrowPaid − escrowReleased >= floorPayout(totalShares)`, so the remaining escrow covers every share that could still be exercised (section 6.2). Right after a `releaseEscrow`, the remaining escrow equals `escrowRequired(totalShares)`. |
-| I3 | Cash, not marks. For each currency `c`, at all times, the hook's balance of `c` is at least the sum of the hook's liabilities in `c` over every term and every actor. Liabilities, computed by the test from the hook's storage with `FullMath` and the formulas of section 6 (not with the hook's views): each LP's pending fees in every term; in a Settled term each remaining LP's principal (`mulDiv(settledAmount_c, shares, settledShares)`); for an activated term whose underwriter has not claimed, `feesPaid_c`, plus in quote `escrowTotal − escrowPaid − escrowReleased` and in base `baseBought`. The LP fees paid out in a term never exceed the fees credited to LPs in it (`Σ toLps_c`). No withdrawal or claim ever reverts for lack of tokens. After every party of every term has withdrawn and claimed, the hook's balance of each token is rounding dust: at most two units for each fee collection, withdrawal, exercise and claim that took place. |
+| I3 | Cash, not marks. For each currency `c`, at all times, the hook's balance of `c` is at least the sum of the hook's liabilities in `c` over every term and every actor. Liabilities, computed by the test from the hook's storage with `FullMath` and the formulas of section 6 (not with the hook's views): each LP's pending fees in every term; in a Settled term each remaining LP's principal (`mulDiv(settledAmount_c, shares, settledShares)`); for an activated term whose underwriter has not claimed, `feesPaid_c`, plus in quote `escrowTotal − escrowPaid − escrowReleased` and in base `baseBought − baseClaimedEarly[termId]`. The LP fees paid out in a term never exceed the fees credited to LPs in it (`Σ toLps_c`). No withdrawal or claim ever reverts for lack of tokens. After every party of every term has withdrawn and claimed, the hook's balance of each token is rounding dust: at most two units for each fee collection, withdrawal, exercise and claim that took place. |
 | I4 | Delivery against payment. An exercise of `ℓ` shares pays exactly `quotePrincipal + mulDiv(baseDelivered, floorPriceX96, 2^96)`, where the two principal amounts are the PoolManager's amounts for removing `ℓ` at that price (section 6.3). In the same call `baseBought` grows by `baseDelivered`, `escrowPaid` by `quoteFromEscrow`, and the LP's shares fall by `ℓ`. |
 | I5 | Floor bound. When the position holds only base, `quoteOut == floorPayout(ℓ)`. At any pool price `quoteOut >= floorPayout(ℓ) − (floorPriceX96 >> 96) − 2`. |
 | I6 | Fee cap. In every fee collection of an activated term, `toUnderwriter_c == mulDiv(f_c, sharePips, PIPS) <= f_c·maxSharePips/PIPS <= f_c/2`. In every collection before activation and in a void term, `toUnderwriter_c == 0`. |
 | I7 | Auction pricing. The fill records `offeredSharePips(t)` of section 6.5 for its block timestamp. The underwriter's fee claim in each currency is exactly `feesPaid_c`. |
 | I8 | Activation. Before activation `escrowTotal == 0`. The one `underwrite` call pulls exactly `escrowRequired(totalShares)`, stores it as `escrowTotal` and activates the term in the same call, never before `depositEnd`, never at or after `auctionEnd`, never after its `deadline`. After activation `escrowTotal` never changes; `escrowRequired` may fall below it and is not compared with it. |
 | I9 | Void. A void term has no underwriter and no escrow. Every LP gets back the principal of its liquidity at the price of its withdrawal plus all fees its shares earned. |
-| I10 | Lock. In Auction, Live and Expired, `deposit` and `withdraw` revert; in Deposit `withdraw` reverts from `withdrawEnd`. `exercise` and `releaseEscrow` work only in Live. `underwrite` works only in Auction. `claim` works only in Settled. |
-| I11 | Conservation at settlement. For each currency the LPs' principal claims sum to at most `settledAmount_c`, and the difference is less than the number of LPs. The underwriter receives exactly `escrowTotal − escrowPaid − escrowReleased` and `baseBought`, and over the term `escrowPaid + escrowReleased + escrowReturned == escrowTotal`. |
+| I10 | Lock. In Auction, Live and Expired, `deposit` and `withdraw` revert; in Deposit `withdraw` reverts from `withdrawEnd`. `exercise`, `releaseEscrow` and `claimPurchasedBase` work only in Live. `underwrite` works only in Auction. `claim` works only in Settled. |
+| I11 | Conservation at settlement. For each currency the LPs' principal claims sum to at most `settledAmount_c`, and the difference is less than the number of LPs. The underwriter receives exactly `escrowTotal − escrowPaid − escrowReleased` and a total of `baseBought` base across early deliveries and the final claim, and over the term `escrowPaid + escrowReleased + escrowReturned == escrowTotal`. |
 | I12 | Curator. `openTerm` reverts for every other caller and for every parameter outside the limits of section 8. A term's configuration never changes after `openTerm`. The curator has no other function and no function pays the curator. |
 | I13 | Swaps are untouched. `afterSwap` never reverts and returns no delta. The same swap in the hooked pool and in a pool without a hook, with the same fee, spacing, price and liquidity, returns the same `BalanceDelta`. |
 | I14 | Record. `termRecord` equals the sums of the term's events: `feesEarned_c` and `feesPaid_c` equal the sums of `fees_c` and `toUnderwriter_c` over the `FeesCollected` events of the term emitted after its `TermActivated` (the collections at `deposit`, at `withdraw` in Deposit or Void, and at activation come before it and are LP-only); `escrowPaid`, `baseBought`, `sharesExercised` equal the sums over `Exercised`; `escrowReleased` equals the sum over `EscrowReleased`. `floorReached` is true exactly when the tick at activation or at the end of a swap during the live window had the position holding only base (it can be true at activation: `underwrite` has no price check). `extremeTick` is not written outside the live window. The fee fields cover activation to settlement, including fees accrued between expiry and `settleTerm` (Q12). |

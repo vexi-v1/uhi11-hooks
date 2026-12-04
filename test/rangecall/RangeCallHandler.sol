@@ -16,6 +16,7 @@ import {StateLibrary} from "v4-core/src/libraries/StateLibrary.sol";
 import {TickMath} from "v4-core/src/libraries/TickMath.sol";
 import {SqrtPriceMath} from "v4-core/src/libraries/SqrtPriceMath.sol";
 import {PoolSwapTest} from "v4-core/src/test/PoolSwapTest.sol";
+import {FullMath} from "v4-core/src/libraries/FullMath.sol";
 import {LiquidityAmounts} from "v4-core/test/utils/LiquidityAmounts.sol";
 import {MockERC20} from "solmate/src/test/utils/mocks/MockERC20.sol";
 
@@ -28,6 +29,11 @@ import {MockERC20} from "solmate/src/test/utils/mocks/MockERC20.sol";
 ///         amounts when a series' status changes (wherever that happened: its own exercise, a swap's latch,
 ///         a latch inside another series' exercise, `close`), payouts from the recipients' balance changes.
 ///         It also snapshots the write-once fields of §3.2 when they are fixed.
+///         The floor: the handler reads the hook's `floorBps` (0, 2500 or 10000 in the runs) and keeps a ghost of
+///         the escrow from the LPs' own balance changes (deposit pulls, withdrawal sends), checking each against
+///         the formula of the floor. Two actions reach the floor after a knock-out: `exerciseAfterKnockOut`
+///         and `redeemAfterExpiry`. A floor that settles on a knocked-out series (latched exercise, `claim`,
+///         `redeem` after expiry) is the one closure update I25 allows; `_sync` checks it field by field.
 contract RangeCallHandler is Test {
     using PoolIdLibrary for PoolKey;
     using StateLibrary for IPoolManager;
@@ -104,8 +110,30 @@ contract RangeCallHandler is Test {
     /// @notice Successes per action.
     uint256[18] public counts;
 
+    /// @notice Floor of the hook, in basis points of the range base.
+    uint16 public immutable floorBps;
+    /// @notice Ghost of `escrow`: floor base the LPs' balances paid in minus what withdrawals returned, zeroed
+    ///         where the floor settles.
+    mapping(uint256 id => uint256) public ghostEscrow;
+    /// @notice The ghost escrow when the series was sold (or closed unsold).
+    mapping(uint256 id => uint256) public escrowAtSale;
+    /// @notice Base principal `x` of the removal that closed the series, by the handler's own v4 math (0 for
+    ///         a knock-out, which only happens at or beyond the cap).
+    mapping(uint256 id => uint256) public ghostX;
+    /// @notice Whether a knocked-out series still holds its floor.
+    mapping(uint256 id => bool) public floorPending;
+    /// @notice Floor settlements seen on a knocked-out series (at most one).
+    mapping(uint256 id => uint256) public floorSettles;
+    /// @notice Successful latched exercises.
+    uint256 public floorExercises;
+    /// @notice Successful claims that forfeited a pending floor.
+    uint256 public floorClaims;
+    /// @notice Successful redemptions that released a pending floor.
+    uint256 public floorRedeems;
+
     mapping(uint256 id => IRangeCall.Status) internal known;
     mapping(uint256 id => mapping(address lp => bool)) internal everLp;
+    mapping(uint256 id => RangeCallHook.Series) internal latchSnap;
 
     /// @notice Creates the handler and funds every actor.
     /// @param hook_ The hook (test harness).
@@ -131,6 +159,7 @@ contract RangeCallHandler is Test {
         swapper = swapper_;
         key = hook_.poolKey();
         b0 = hook_.baseIsCurrency0();
+        floorBps = hook_.floorBps();
         (base, quote) = b0 ? (key.currency0, key.currency1) : (key.currency1, key.currency0);
         lps = [lpA, lpB];
         bidder = makeAddr("handler bidder");
@@ -189,7 +218,10 @@ contract RangeCallHandler is Test {
     /// @param idSeed Picks the watch entry.
     /// @param amountSeed Base tokens, 1,200 to 3,700.
     function deposit(uint256 lpSeed, uint256 idSeed, uint256 amountSeed) external synced {
-        uint256 id = _active(idSeed);
+        _deposit(lpSeed, _active(idSeed), amountSeed);
+    }
+
+    function _deposit(uint256 lpSeed, uint256 id, uint256 amountSeed) internal {
         if (id == 0 || hook.phase(id) != IRangeCall.Phase.Open) return;
         RangeCallHook.Series memory s = hook.harnessSeries(id);
         (uint160 sL, uint160 sU) = _sqrt(s);
@@ -197,11 +229,20 @@ contract RangeCallHandler is Test {
         uint128 l = b0 ? LiquidityAmounts.getLiquidityForAmount0(sL, sU, tokens) : LiquidityAmounts.getLiquidityForAmount1(sL, sU, tokens);
         if (l == 0 || _baseOf(s.liquidity + l, sL, sU) > s.maxBase) return;
         address lp = lps[lpSeed % 2];
+        uint256 before = _bal(base, lp);
         vm.prank(lp);
         try hook.deposit(id, l, type(uint256).max) {
             if (!everLp[id][lp]) {
                 everLp[id][lp] = true;
                 lpCount[id]++;
+            }
+            // The floor: the LP paid the range (rounded up, below the range) plus ceil(range * floorBps / 1e4).
+            uint256 paid = before - _bal(base, lp);
+            uint256 rangeIn = b0 ? SqrtPriceMath.getAmount0Delta(sL, sU, l, true) : SqrtPriceMath.getAmount1Delta(sL, sU, l, true);
+            if (paid < rangeIn || paid - rangeIn != FullMath.mulDivRoundingUp(rangeIn, floorBps, 10_000)) {
+                _fail("F deposit amount", abi.encode(paid, rangeIn));
+            } else {
+                ghostEscrow[id] += paid - rangeIn;
             }
             counts[uint256(Action.Deposit)]++;
         } catch (bytes memory err) {
@@ -221,8 +262,20 @@ contract RangeCallHandler is Test {
         (uint128 shares,) = hook.sharesOf(id, lp);
         if (shares == 0) return;
         uint128 amount = uint128(1 + amountSeed % shares);
+        RangeCallHook.Series memory s = hook.harnessSeries(id);
+        uint256 before = _bal(base, lp);
         vm.prank(lp);
         try hook.withdraw(id, amount) {
+            // The floor: the LP got the range (rounded down) plus its pro-rata escrow, the last LP the rest.
+            uint256 got = _bal(base, lp) - before;
+            (uint160 sL, uint160 sU) = _sqrt(s);
+            uint256 rangeOut = _baseOf(amount, sL, sU);
+            uint256 escOut = got < rangeOut ? type(uint256).max : got - rangeOut;
+            if (escOut != FullMath.mulDiv(s.escrow, amount, s.liquidity) || escOut > ghostEscrow[id]) {
+                _fail("F withdraw amount", abi.encode(got, rangeOut, s.escrow));
+            } else {
+                ghostEscrow[id] -= escOut;
+            }
             counts[uint256(Action.Withdraw)]++;
         } catch (bytes memory err) {
             _fail("withdraw", err);
@@ -250,6 +303,24 @@ contract RangeCallHandler is Test {
     /// @notice The bidder buys a series in auction for the holder contract, when the distance rule allows it.
     /// @param idSeed Picks the watch entry tried first; the other one is tried when the first is not in auction.
     function bid(uint256 idSeed) external synced {
+        _bid(idSeed);
+    }
+
+    /// @notice Time jumps into the auction of an open series (up to 20 minutes after its start) and the
+    ///         bidder bids at once, before any swap can make it stale. Used by the floor runs so that sales,
+    ///         and with them knock-outs with a pending floor, are common.
+    /// @param idSeed Picks the watch entry.
+    /// @param seed Picks the time inside the auction.
+    function warpAndBid(uint256 idSeed, uint256 seed) external synced {
+        uint256 id = _active(idSeed);
+        if (id == 0 || hook.phase(id) != IRangeCall.Phase.Open) return;
+        // An empty lot gets one ordinary deposit first (at least 1,200 base, above the minimum lot).
+        if (hook.harnessSeries(id).liquidity == 0) _deposit(seed >> 128, id, seed >> 64);
+        vm.warp(hook.harnessSeries(id).auctionStart + seed % 20 minutes);
+        _bid(idSeed);
+    }
+
+    function _bid(uint256 idSeed) internal {
         uint256 id = _active(idSeed);
         if (id != 0 && hook.phase(id) != IRangeCall.Phase.Auction) id = _otherActive(id);
         if (id == 0 || hook.phase(id) != IRangeCall.Phase.Auction) return;
@@ -330,7 +401,11 @@ contract RangeCallHandler is Test {
         if (data.length == 0) buyer.approveQuote(type(uint256).max);
         uint256 other = _otherActive(id);
         bool otherLive = other != 0 && hook.harnessSeries(other).status == IRangeCall.Status.Live;
-        try buyer.exercise(id, baseToBuy, 0, type(uint256).max, data) {
+        uint256 x = _xNow(hook.harnessSeries(id));
+        uint256 b = _bal(base, address(buyer));
+        try buyer.exercise(id, baseToBuy, 0, type(uint256).max, data) returns (uint256 bought, uint256, uint256) {
+            ghostX[id] = x;
+            if (data.length == 0 && _bal(base, address(buyer)) - b != bought) _fail("F3 base delivered", "");
             counts[uint256(Action.ExerciseCash) + mode]++;
             if (otherLive && hook.harnessSeries(other).status == IRangeCall.Status.KnockedOut) {
                 counts[uint256(Action.NestedLatch)]++;
@@ -350,10 +425,86 @@ contract RangeCallHandler is Test {
         uint256 q0 = _bal(quote, address(buyer));
         try buyer.claim(id) {
             ghostQuote[id] -= _bal(quote, address(buyer)) - q0;
+            if (s.escrow != 0) {
+                // Taking the cash forfeits the floor to the LPs.
+                ghostBase[id] += ghostEscrow[id];
+                ghostEscrow[id] = 0;
+                floorClaims++;
+            }
             counts[uint256(Action.Claim)]++;
         } catch (bytes memory err) {
             _fail("claim", err);
         }
+    }
+
+    /// @notice The holder exercises a knocked-out right for its floor before expiry: the whole floor, a third
+    ///         of it, none of it (cash only), or the whole floor sold into the pool inside `onExercise`. The
+    ///         guards are set to the exact terms (`minBaseBought` = the floor bought, `minClaim` = the funded
+    ///         claim, `maxStrike` = the strike of the floor bought), except in the callback mode.
+    /// @param modeSeed Picks the mode.
+    /// @param idSeed Picks the series tried first among all ids.
+    function exerciseAfterKnockOut(uint256 modeSeed, uint256 idSeed) external synced {
+        uint256 id = _pendingFloor(idSeed, true);
+        if (id == 0) return;
+        RangeCallHook.Series memory s = hook.harnessSeries(id);
+        uint256 mode = modeSeed % 4;
+        uint128 toBuy = mode == 1 ? uint128(s.escrow / 3) : mode == 2 ? 0 : type(uint128).max;
+        if (toBuy == 0 && s.claimFunded == 0) return;
+        uint256 want = toBuy < s.escrow ? toBuy : s.escrow;
+        uint256 strike = strikeQuoteOf(s, want);
+        (uint256 b, uint256 q) = (_bal(base, address(buyer)), _bal(quote, address(buyer)));
+        uint256 bb;
+        uint256 sp;
+        uint256 cl;
+        if (mode == 3) {
+            try buyer.exercise(id, toBuy, s.claimFunded, strike, abi.encode(RangeCallMockBuyer.Mode.SellPool, uint256(0)))
+            returns (uint256 bb_, uint256 sp_, uint256 cl_) {
+                (bb, sp, cl) = (bb_, sp_, cl_);
+            } catch (bytes memory err) {
+                _fail("exerciseAfterKnockOut", err);
+                return;
+            }
+        } else {
+            buyer.approveQuote(type(uint256).max);
+            vm.prank(address(buyer));
+            try hook.exerciseWithMinBase(id, toBuy, uint128(want), s.claimFunded, strike, "") returns (
+                uint256 bb_, uint256 sp_, uint256 cl_
+            ) {
+                (bb, sp, cl) = (bb_, sp_, cl_);
+            } catch (bytes memory err) {
+                _fail("exerciseAfterKnockOut", err);
+                return;
+            }
+            if (_bal(base, address(buyer)) - b != bb || _bal(quote, address(buyer)) + sp != q + cl) {
+                _fail("F3 latched exercise balances", abi.encode(bb, sp, cl));
+            }
+        }
+        if (bb != want || sp != strike || cl != s.claimFunded || bb > ghostEscrow[id]) {
+            _fail("F3 latched exercise terms", abi.encode(bb, sp, cl, want, strike));
+            return;
+        }
+        ghostBase[id] += ghostEscrow[id] - bb;
+        ghostEscrow[id] = 0;
+        if (sp >= cl) ghostQuote[id] += sp - cl;
+        else ghostQuote[id] -= cl - sp;
+        floorExercises++;
+    }
+
+    /// @notice An LP redeems a knocked-out series whose floor is still pending, after its expiry (warping to
+    ///         the expiry first when needed): the redemption releases the floor to the LPs and pays.
+    /// @param lpSeed Picks the LP tried first.
+    /// @param idSeed Picks the series tried first among all ids.
+    function redeemAfterExpiry(uint256 lpSeed, uint256 idSeed) external synced {
+        uint256 id = _pendingFloor(idSeed, false);
+        if (id == 0) return;
+        uint40 expiry = hook.harnessSeries(id).expiry;
+        if (block.timestamp < expiry) vm.warp(expiry);
+        address lp = lps[lpSeed % 2];
+        (uint128 shares,) = hook.sharesOf(id, lp);
+        if (shares == 0) lp = lps[(lpSeed % 2) ^ 1];
+        (shares,) = hook.sharesOf(id, lp);
+        if (shares == 0) return;
+        _redeem(lp, id);
     }
 
     /// @notice Anyone closes a void or lapsed series.
@@ -363,7 +514,9 @@ contract RangeCallHandler is Test {
         if (id == 0) return;
         IRangeCall.Phase p = hook.phase(id);
         if (p != IRangeCall.Phase.Void && p != IRangeCall.Phase.Lapsed) return;
+        uint256 x = _xNow(hook.harnessSeries(id));
         try hook.close(id) {
+            ghostX[id] = x;
             counts[uint256(Action.Close)]++;
         } catch (bytes memory err) {
             _fail("close", err);
@@ -376,13 +529,27 @@ contract RangeCallHandler is Test {
     function redeem(uint256 lpSeed, uint256 idSeed) external synced {
         if (lastId == 0) return;
         uint256 id = idSeed % lastId + 1;
-        if (hook.harnessSeries(id).status < IRangeCall.Status.Exercised) return;
+        RangeCallHook.Series memory s = hook.harnessSeries(id);
+        if (s.status < IRangeCall.Status.Exercised) return;
+        // A pending floor before expiry: `redeem` must revert (F5, checked by the invariant), so no call here.
+        if (s.escrow != 0 && block.timestamp < s.expiry) return;
         address lp = lps[lpSeed % 2];
         (uint128 shares,) = hook.sharesOf(id, lp);
         if (shares == 0) return;
+        _redeem(lp, id);
+    }
+
+    /// @dev `redeem` by `lp`, which holds shares; a pending floor is released to the LPs first.
+    function _redeem(address lp, uint256 id) internal {
+        bool pending = hook.harnessSeries(id).escrow != 0;
         (uint256 b, uint256 q) = (_bal(base, lp), _bal(quote, lp));
         vm.prank(lp);
         try hook.redeem(id) {
+            if (pending) {
+                ghostBase[id] += ghostEscrow[id];
+                ghostEscrow[id] = 0;
+                floorRedeems++;
+            }
             ghostBase[id] -= _bal(base, lp) - b;
             ghostQuote[id] -= _bal(quote, lp) - q;
             counts[uint256(Action.Redeem)]++;
@@ -447,12 +614,27 @@ contract RangeCallHandler is Test {
             if (s.status != known[id]) {
                 if (s.status == IRangeCall.Status.Live) {
                     saleHash[id] = keccak256(abi.encode(s.base0, s.notionalQuote, s.premium));
+                    escrowAtSale[id] = ghostEscrow[id];
                 } else if (s.status >= IRangeCall.Status.Exercised) {
+                    if (known[id] == IRangeCall.Status.PreSale) escrowAtSale[id] = ghostEscrow[id];
                     ghostBase[id] += s.lpBase;
                     ghostQuote[id] += s.lpQuote + (s.status == IRangeCall.Status.KnockedOut ? s.claimFunded : 0);
+                    if (s.status != IRangeCall.Status.KnockedOut) {
+                        // A live exercise delivers the floor or adds it to the LP pot; a closure adds it to the pot.
+                        ghostEscrow[id] = 0;
+                    } else if (s.escrow != 0) {
+                        floorPending[id] = true;
+                        latchSnap[id] = s;
+                    }
                     closureHash[id] = closureOf(s);
                 }
                 known[id] = s.status;
+            } else if (floorPending[id] && s.escrow == 0) {
+                // I25 restated: the one closure update allowed, by the floor's settlement.
+                floorPending[id] = false;
+                floorSettles[id]++;
+                _checkFloorSettle(s, latchSnap[id]);
+                closureHash[id] = closureOf(s);
             }
             if (!liquidityFrozen[id] && block.timestamp >= s.auctionStart) {
                 liquidityFrozen[id] = true;
@@ -475,9 +657,56 @@ contract RangeCallHandler is Test {
                 s.feeBase,
                 s.feeQuote,
                 s.closeSqrtPriceX96,
-                s.closedAt
+                s.closedAt,
+                s.escrow
             )
         );
+    }
+
+    /// @dev The floor's settlement on a knocked-out series may change only `lpBase` (by the floor not bought),
+    ///      `lpQuote` (by the strike), `baseBought`, `strikePaid` and `escrow` (to 0); everything else of the
+    ///      latch's closure stays.
+    function _checkFloorSettle(RangeCallHook.Series memory s, RangeCallHook.Series storage o) internal {
+        bool kept = s.status == IRangeCall.Status.KnockedOut && s.claimFunded == o.claimFunded && s.feeBase == o.feeBase
+            && s.feeQuote == o.feeQuote && s.closeSqrtPriceX96 == o.closeSqrtPriceX96 && s.closedAt == o.closedAt
+            && o.baseBought == 0 && o.strikePaid == 0;
+        bool moved = s.baseBought <= o.escrow && uint256(s.lpBase) + s.baseBought == uint256(o.lpBase) + o.escrow
+            && s.lpQuote == o.lpQuote + s.strikePaid && (s.baseBought == 0 || s.claimPaid);
+        if (!kept || !moved) _fail("I25 floor settlement", abi.encode(kept, moved));
+    }
+
+    /// @notice Runs the holder's `exerciseWithMinBase(id, max, minBase, minClaim, maxStrike, "")` and reverts
+    ///         with its outcome, so nothing it did persists: `abi.encode(ok, revertData, baseBought, strikePaid,
+    ///         claimAmount, base the holder received)`. Not a target of the run.
+    /// @param id Series id.
+    /// @param minBase Smallest base to buy.
+    /// @param minClaim Smallest claim.
+    /// @param maxStrike Largest strike payment.
+    function probeExercise(uint256 id, uint128 minBase, uint256 minClaim, uint256 maxStrike) external {
+        buyer.approveQuote(type(uint256).max);
+        uint256 b = _bal(base, address(buyer));
+        bytes memory out;
+        vm.prank(address(buyer));
+        try hook.exerciseWithMinBase(id, type(uint128).max, minBase, minClaim, maxStrike, "") returns (
+            uint256 bb, uint256 sp, uint256 cl
+        ) {
+            out = abi.encode(true, bytes(""), bb, sp, cl, _bal(base, address(buyer)) - b);
+        } catch (bytes memory err) {
+            out = abi.encode(false, err, uint256(0), uint256(0), uint256(0), uint256(0));
+        }
+        assembly ("memory-safe") {
+            revert(add(out, 0x20), mload(out))
+        }
+    }
+
+    /// @notice §6.3 `strikeQuote(n)` of a series, recomputed with FullMath.
+    /// @param s The series.
+    /// @param n Base amount.
+    /// @return Quote at the strike.
+    function strikeQuoteOf(RangeCallHook.Series memory s, uint256 n) public view returns (uint256) {
+        (uint160 sL, uint160 sU) = _sqrt(s);
+        if (b0) return FullMath.mulDivRoundingUp(FullMath.mulDivRoundingUp(n, sL, 1 << 96), sL, 1 << 96);
+        return FullMath.mulDivRoundingUp(FullMath.mulDivRoundingUp(n, 1 << 96, sU), 1 << 96, sU);
     }
 
     /// @notice The LPs of the run.
@@ -501,6 +730,35 @@ contract RangeCallHandler is Test {
         (uint256 a0, uint256 a1) = hook.activeSeries();
         if (seed & 1 == 0) return a0 != 0 ? a0 : a1;
         return a1 != 0 ? a1 : a0;
+    }
+
+    /// @dev The first series from `seed` on (cyclically) that is knocked out with its floor pending; with
+    ///      `exercisable`, also unclaimed and before expiry. 0 when there is none.
+    function _pendingFloor(uint256 seed, bool exercisable) internal view returns (uint256) {
+        uint256 n = lastId;
+        for (uint256 k; k < n; ++k) {
+            uint256 id = (seed % n + k) % n + 1;
+            RangeCallHook.Series memory s = hook.harnessSeries(id);
+            if (s.status != IRangeCall.Status.KnockedOut || s.escrow == 0) continue;
+            if (exercisable && (s.claimPaid || block.timestamp >= s.expiry)) continue;
+            return id;
+        }
+        return 0;
+    }
+
+    /// @dev Base principal a removal of the whole position of `s` returns now, branching like `Pool.modifyLiquidity`.
+    function _xNow(RangeCallHook.Series memory s) internal view returns (uint256) {
+        if (s.liquidity == 0) return 0;
+        (uint160 sP, int24 t,,) = manager.getSlot0(key.toId());
+        (uint160 sL, uint160 sU) = _sqrt(s);
+        if (b0) {
+            if (t < s.tickLower) return SqrtPriceMath.getAmount0Delta(sL, sU, s.liquidity, false);
+            if (t < s.tickUpper) return SqrtPriceMath.getAmount0Delta(sP, sU, s.liquidity, false);
+            return 0;
+        }
+        if (t < s.tickLower) return 0;
+        if (t < s.tickUpper) return SqrtPriceMath.getAmount1Delta(sL, sP, s.liquidity, false);
+        return SqrtPriceMath.getAmount1Delta(sL, sU, s.liquidity, false);
     }
 
     function _otherActive(uint256 id) internal view returns (uint256) {

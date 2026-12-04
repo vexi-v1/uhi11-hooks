@@ -199,7 +199,19 @@ abstract contract RangeCallSeriesTest is RangeCallFixture {
     // ------------------------------------------------------------------------------------------------
 
     function _construct(Currency c0, Currency c1, uint24 fee_, address cur, uint256 minLot, bytes4 err) internal {
-        bytes memory args = abi.encode(manager, c0, c1, fee_, SPACING, SQRT_PRICE_1_1, b0, cur, minLot);
+        _construct(c0, c1, fee_, cur, minLot, floorBps(), err);
+    }
+
+    function _construct(
+        Currency c0,
+        Currency c1,
+        uint24 fee_,
+        address cur,
+        uint256 minLot,
+        uint16 floor_,
+        bytes4 err
+    ) internal {
+        bytes memory args = abi.encode(manager, c0, c1, fee_, SPACING, SQRT_PRICE_1_1, b0, cur, minLot, floor_);
         address target = address(HOOK_NAMESPACE | (uint160(77) << 16) | HOOK_FLAGS);
         vm.etch(target, abi.encodePacked(vm.getCode("RangeCallHook.sol:RangeCallHook"), args));
         (bool ok, bytes memory ret) = target.call("");
@@ -221,6 +233,8 @@ abstract contract RangeCallSeriesTest is RangeCallFixture {
         _construct(currency0, currency1, FEE, address(0), MIN_LOT, IRangeCall.ZeroAddress.selector);
         _construct(currency0, currency1, FEE, curator, floor - 1, IRangeCall.InvalidMinLot.selector);
         _construct(currency0, currency1, 3000, curator, floor, bytes4(0));
+        _construct(currency0, currency1, 3000, curator, floor, 10_001, IRangeCall.InvalidFloor.selector);
+        _construct(currency0, currency1, 100, curator, floor, 10_000, bytes4(0)); // another fee, another pool
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -230,11 +244,12 @@ abstract contract RangeCallSeriesTest is RangeCallFixture {
     /// The default series opens, emits `SeriesOpened`, takes a watch entry and counts in the record.
     function test_openSeries_defaultsSucceed_andRecord() public {
         Args memory a = _defaults();
+        vm.recordLogs();
         vm.expectEmit(true, true, false, true, address(hook));
         emit IRangeCall.SeriesOpened(1, curator, a.lo, a.hi, a.start, a.end, a.expiry, a.reserve, a.maxBase);
         uint256 id = _call(a);
         assertEq(id, 1);
-        assertEq(hook.record(curator).opened, 1);
+        assertEq(_tally(address(hook), vm.getRecordedLogs()).opened, 1);
         (uint256 e0, uint256 e1) = hook.activeSeries();
         assertEq(e0, 1);
         assertEq(e1, 0);
@@ -360,13 +375,14 @@ abstract contract RangeCallSeriesTest is RangeCallFixture {
     /// S2: a third series reverts with `TooManySeries`.
     function test_I16_openSeries_atMostTwo() public {
         Args memory a = _defaults();
+        vm.recordLogs();
         assertEq(_call(a), 1);
         assertEq(_call(_withRange(a, 300, 700)), 2);
         _fails(_withRange(a, 400, 600), IRangeCall.TooManySeries.selector);
         (uint256 e0, uint256 e1) = hook.activeSeries();
         assertEq(e0, 1);
         assertEq(e1, 2);
-        assertEq(hook.record(curator).opened, 2);
+        assertEq(_tally(address(hook), vm.getRecordedLogs()).opened, 2);
         assertEq(hook.MAX_ACTIVE_SERIES(), 2);
     }
 
