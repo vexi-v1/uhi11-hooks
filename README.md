@@ -113,7 +113,9 @@ the pre-floor gas and hook addresses.
   most 7 days. The premium is not held back: `claimPremium` still pays the LP's share while the floor is
   pending.
 - **Local only.** Every fork transaction ran on a local Anvil fork (chain 31337). Nothing has been
-  deployed to a public network, and no real bidder has priced a right.
+  deployed to a public network, and no real bidder has priced a right. A run of the whole lifecycle on
+  Robinhood Chain with real tokens, a few dollars in size, is scripted and rehearsed on a fork of the
+  latest block in both token orders. It has not been sent. [tools/rangecall-live](tools/rangecall-live/README.md)
 
 ## Who it is for
 
@@ -193,6 +195,7 @@ test/common/HookTest.sol    fixture: real PoolManager, official test routers, tw
 test/<hook>/                tests for the hook
 docs/<hook>/                specification (SPEC.md), results (RESULT.md), build notes
 research/                   fork runs and replays; each folder states what is real and what is local
+tools/                      holder checks (rangecall-holder) and the rehearsed live run (rangecall-live)
 ```
 
 ## Partner integrations
