@@ -1,7 +1,9 @@
 # RangeCall — build specification
 
-Status: specification, revision 2. It was revised after three reviews; every finding and its decision is
-listed in section 12. Nothing in this document is implemented yet; `PROGRESS.md` tracks the build.
+Status: specification, revision 3, implemented. Revision 2 was revised after three reviews; every
+finding and its decision is listed in section 12. Revision 3 adds the escrowed floor. Section 0
+states it in full and lists the earlier text it supersedes. Where section 0 and a later section
+disagree, section 0 wins. `PROGRESS.md` tracks the revision 2 build; `RESULT.md` reports both.
 
 RangeCall is a Uniswap v4 hook. LPs place base tokens in a hook-owned sell range above the price and the
 hook auctions one transferable purchase right over that range. The range stays in the pool, serving swaps
@@ -36,6 +38,172 @@ Words used throughout:
 Source references of the form `PoolManager.sol L104` or `libraries/Hooks.sol L131` are relative to
 `lib/v4-periphery/lib/v4-core/src/`. References that start with `src/` or `test/` are relative to
 `lib/v4-periphery/lib/v4-core/`.
+
+---
+
+## 0. Revision 3: the escrowed floor
+
+A curator's hook is deployed with a floor share. Every deposit pulls that share of its range base as
+well, and the hook holds it as PoolManager claims **outside the pool**, so swaps never reach it. The
+holder can buy the floor at `K1`:
+
+- together with the range in a live exercise;
+- alone after a knock-out, until expiry.
+
+`claim()` takes the knock-out cash and gives the floor up to the LPs. The floor is the only firm
+delivery, and it is firm only until expiry. The range part still depends on swaps.
+
+### 0.1 Interface changes
+
+| Item | Revision 3 |
+| --- | --- |
+| Constructor | Tenth and last argument `uint16 floorBps_`. Reverts `InvalidFloor()` if it is above 10,000. Stored as `uint16 public immutable floorBps`. The floor is in bps of the range base, so 2500 makes the floor 20% of all base deposited. `floorBps = 0` reproduces revision 2 apart from gas. |
+| `Series` | `uint128 escrow` is appended as storage slot s13. It is the floor base still owed to the holder, held as the hook's ERC-6909 claims, and 0 once settled. The raw `sstore` of `openSeries` is unchanged. |
+| Views | New `seriesSlots(uint256 id) returns (bytes32[14])`. Removed from the hook: `records`, `record(address)`, `lpVsPlain(uint256)`, `receipt(uint256)` and every Record write. `receipt(IRangeCall hook, uint256 id)` is now on `RangeCallExerciseLens`. It decodes `seriesSlots`, through the internal library `RangeCallReceipts.read`, and `Receipt` gains `uint256 escrow` as its last field. `quote()` stays on the hook. |
+| Errors | New `InvalidFloor()` and `FloorPending()`. |
+| Events | New `FloorSettled(uint256 indexed id, uint256 baseBought, uint256 toLps)`. `Deposited.baseIn`, `Withdrawn.baseOut` and the return values of `deposit` and `withdraw` now include the floor. |
+| Curator record | No longer stored. It can be rebuilt from `SeriesOpened`, `Sold`, `Exercised`, `KnockedOut` and `Closed` plus the series slots; the test fixture's `_tally` does this. An `Exercised` event on a series whose stored status is still `KnockedOut` is a floor exercise. The fold counts that series once, as knocked out, and adds only its base bought, its strike and its floor term against a plain LP. |
+| Exercise ABI | Both `exercise` (five arguments) and `exerciseWithMinBase` are kept. |
+
+### 0.2 Rules
+
+With `e = escrow`, and `x, y, feeBase, feeQuote` from §6.2:
+
+1. **Deposit.**
+   - `floorIn = mulDivRoundingUp(baseIn, floorBps, 10_000)`, where `baseIn` is the range part.
+   - Revert `BaseInAboveMax` if `baseIn + floorIn > maxBaseIn`.
+   - Pull `baseIn + floorIn` in one settlement, mint `floorIn` base claims and set `escrow += floorIn`.
+   - `maxBase` and `LotTooLarge` still bound the range part only.
+2. **Withdraw.**
+   - `floorOut = mulDiv(escrow, liquidity, series.liquidity)`, computed before `series.liquidity`
+     falls. The last LP's share equals `series.liquidity`, so it takes exactly the remainder.
+   - The callback burns `floorOut` claims and takes `rangeOut + floorOut` in one call.
+3. **Auction (§6.6).** The bounds become
+   `auctionBounds(notionalQuote + strikeQuote(e), capQuote(base0 + e), reserveBps, AUCTION_START_MULTIPLE)`. `base0`,
+   `notionalQuote`, the minimum lot (`LotTooSmall`) and the `Sold` event stay range-only.
+4. **`quote()`.**
+   - `claimNow` comes from the range-only `x`. Then `baseNow = x + e` and
+     `strikeForAll = strikeQuote(baseNow)`.
+   - A `KnockedOut` series still reports zeros. The lens quotes the latched exercise.
+5. **Live exercise (phase `Live`).**
+   - Remove the range and compute the claim from the range `x, y` only (§6.4).
+   - Then `x += e`: burn the escrow claims inside the same unlock and set `escrow = 0`.
+   - `baseBought = min(baseToBuy, x)`, `lpBase = x − baseBought + feeBase`.
+   - Everything else as §5.2. The status becomes `Exercised`.
+6. **Latched exercise (status `KnockedOut`).**
+   - *Gate:* the caller holds the right, `e != 0`, `!claimPaid` and `now < expiry`. Otherwise revert
+     `WrongPhase(phase)`. With `floorBps = 0` a knocked-out right therefore still reverts
+     `WrongPhase(KnockedOut)`, exactly as in revision 2.
+   - *No release:* the watch entry was already freed by the latch.
+   - *Effects:* burn the right; `claimAmount = claimFunded`; `baseBought = min(baseToBuy, e)`;
+     `strikePaid = strikeQuote(baseBought)`.
+   - *Guards:* the same four as a live exercise, in the same order: `ClaimBelowMin`, `StrikeAboveMax`,
+     `BaseBelowMin`, `NothingToExercise`.
+   - *Bookkeeping:*
+     - `claimPaid = true`, store `baseBought` and `strikePaid`;
+     - `lpBase += e − baseBought` and `unpaidBase += e − baseBought`;
+     - `lpQuote += strikePaid` and `unpaidQuote += strikePaid − claimAmount`;
+     - `escrow = 0`.
+   - *Settlement:* burn `e` base claims and mint `e − baseBought`. Burn `claimAmount` quote claims and
+     mint `strikePaid`. Then the shared tail of §7.6 runs: take, optional `onExercise`, pull.
+   - *Events:* `Exercised(id, holder, baseBought, strikePaid, claimAmount, sqrtPriceX96 now)` and
+     `FloorSettled(id, baseBought, e − baseBought)`.
+   - *Unchanged:* status stays `KnockedOut`; `closedAt` and `closeSqrtPriceX96` stay as the latch
+     wrote them.
+7. **`claim()`.**
+   - Pays `claimFunded` as before.
+   - If `e != 0`, it releases the floor to the LPs: `lpBase += e`, `unpaidBase += e`, `escrow = 0`,
+     and emits `FloorSettled(id, 0, e)`.
+8. **`redeem()`.** Checks run in this order:
+   - the status gate;
+   - if `e != 0` (only possible while `KnockedOut`): revert `FloorPending()` before `expiry`; at or
+     after `expiry`, release the floor exactly as `claim()` does;
+   - `NoShares`.
+
+   So every LP's pro-rata share is taken from the same final pot.
+9. **`close` (`Void` → `Unsold`, `Lapsed` → `Expired`).** `lpBase = x + feeBase + e` and `escrow = 0`.
+   Only `x + feeBase` is minted, because the floor is already claims. `Closed.lpBase` includes `e`. No
+   `FloorSettled` is emitted.
+10. **The latch (§5.3)** is unchanged apart from the removed record update. `afterSwap`, the watch slot,
+    the stale check and the right's transfer rule do not touch the escrow. A knocked-out right with
+    its claim unpaid stays transferable, so the floor moves with it.
+
+### 0.3 State machine additions
+
+| # | From → To | Caller | Preconditions | Effects |
+| --- | --- | --- | --- | --- |
+| T9b | KnockedOut (stays) | holder: `exercise` / `exerciseWithMinBase` | `escrow != 0`, claim unpaid, `now < expiry`; guards of rule 6 | Rule 6; burn the right; `Exercised`, `FloorSettled` |
+| T12 | KnockedOut (stays) | holder: `claim` | As revision 2 | As revision 2, plus rule 7 |
+| T13 | any closed status (stays) | LP: `redeem` | As revision 2; `FloorPending` while `escrow != 0` and `now < expiry` | Rule 8, then as revision 2 |
+
+In the phase table of §4.1, `KnockedOut` gains "exercise for the floor (holder, before `expiry`,
+while the floor is pending)", and `redeem` there waits for `expiry` while the floor is pending.
+
+### 0.4 Invariants restated and added
+
+These rows replace the rows of the same number in §9. F1–F7 are new.
+
+| # | Invariant |
+| --- | --- |
+| I3 | Custody. For base: `PoolManager.balanceOf(hook, base) >= Σ over series (escrow + unpaidBase)`. For quote: as in revision 2. Equality holds, with a zero ERC-20 balance, when nobody donated. |
+| I9 | Conservation, exact. Quote: `y + feeQuote + strikePaid == claimFunded + lpQuote` after every closure step: live exercise, latch, latched exercise, `claim`, release at `redeem`. Base: `x + feeBase + escrowAtSale == baseBought + lpBase + escrow`, where `escrowAtSale` is the escrow fixed at the sale (for an unsold close, the escrow at close). `escrow` is 0 except on a knocked-out series whose floor is pending. |
+| I10 | Strike. `strikePaid == strikeQuote(baseBought)`. Live: `baseBought = min(baseToBuy, x + escrow)`, and the claim comes from the range only. Latched: `baseBought = min(baseToBuy, escrowAtSale)` and `claimAmount = claimFunded`. The holder's balances change by exactly `+baseBought` base and `claimAmount − strikePaid` quote (without a callback). |
+| I11 | Pays once. A right pays by one live exercise, one latched exercise or one `claim`, and then no longer exists. A knocked-out right can be exercised only for a pending floor, before expiry, while its claim is unpaid. After that, `exercise` and `claim` revert `NotHolder`. |
+| I12 | Hard lapse. At `now >= expiry` the latched exercise also reverts `WrongPhase(KnockedOut)`, the first `redeem` releases the floor to the LPs, and the holder receives nothing from it. `claim` still pays `claimFunded` (I13). At `expiry − 1` the latched exercise still works. |
+| I18 | Receipt. `receipt` is on the lens. For `floorBps = 0` the revision 2 amount identities against a shadow position still hold. With a floor, `lpVsPlain` values the floor bought after a knock-out at `closeSqrtPriceX96`, the knock-out price, and includes floor base that a plain LP never held. It is not comparable with revision 2 figures. The curator record rebuilt from events equals the sum of the lens receipts, with a floor exercise after a knock-out counted once. |
+| I22 | Liveness, as revision 2, with one exception. On a knocked-out series whose floor is pending, `redeem` waits until `expiry`, at most `MAX_TERM` after `auctionStart`, and the LP's base, quote and fees wait with it (`claimPremium` is not held back). A swap that reaches a cap tick never reverts because of the hook, at any `floorBps` up to 10,000 (tested with the widest range and a minimum lot). |
+| I25 | Write-once fields, as revision 2, with one allowed change. On a `KnockedOut` series the closure fields may change exactly once, when `escrow` goes from pending to 0 (rule 6, 7 or 8). Then `lpBase + baseBought == lpBase_latch + escrow_latch` and `lpQuote == lpQuote_latch + strikePaid`. `claimFunded`, `feeBase`, `feeQuote`, `closeSqrtPriceX96` and `closedAt` are unchanged. |
+| I26 | Push-proof exercise. With a floor, the full-purchase call needs `maxStrike >= strikeQuote(base0 + escrowAtSale)`; `notionalQuote` alone is too small. With that bound it cannot fail because of an earlier swap, since `strikeQuote` is monotone and `x <= base0`. The stateful run checks only `maxStrike = type(uint256).max` (F4). The tighter bound follows from monotonicity and is not separately tested. |
+| F1 | Floor custody. The hook's base claims equal `Σ (escrow + unpaidBase)` plus donations, and each `escrow` equals a ghost ledger of floor pulls and sends. |
+| F2 | Floor conservation. After the sale `escrow` stays fixed until settlement. For every closed series `x + feeBase + escrowAtSale == baseBought + lpBase + escrow`. `escrow == 0` after an exercise or a `close`. |
+| F3 | Delivery bound. `baseBought <= x + escrowAtSale`, and `baseBought <= escrowAtSale` after a latch. `strikePaid == strikeQuote(baseBought)`. |
+| F4 | The headline. Before `expiry`, after any swap sequence including a latch inside a third party's swap, the holder's `exerciseWithMinBase(id, max, escrowAtSale, minClaim, maxStrike)` succeeds. On a `Live` series it buys at least `escrowAtSale`. On a knocked-out series with the floor pending it delivers exactly `escrowAtSale` at `strikeQuote(escrowAtSale)`, plus `claimFunded`. Without a floor, or at or after `expiry`, the latched exercise reverts `WrongPhase(KnockedOut)`. |
+| F5 | While the floor is pending before `expiry`, every LP's `redeem` reverts `FloorPending`. |
+| F6 | Exact amounts. A deposit pays `rangeIn + ceil(rangeIn · floorBps / 10,000)`. A withdrawal returns `rangeOut + floor(escrow · L / liquidity)`, and the last LP takes the remainder. Checked inside the handler's deposit and withdraw actions. |
+| F7 | When `liquidity == 0`, or no LP has shares left, `escrow == 0`. |
+
+Where they are tested:
+
+- `RangeCallInvariants.invariant_V1_I3_I6_I16_I24_I25` checks F1–F5 and F7 after every call, through
+  `RangeCallInvariantsFloor{2500,10000}Base{0,1}Test`. The handler checks F6.
+- `RangeCallInvariantsFloor.test_V3_floorWalk_everySettlementPath` walks every settlement path.
+- `RangeCallFloor.t.sol` holds the rule-by-rule unit tests, including
+  `test_F4_latchInAThirdPartySwap_thenTheFloorAtTheStrike`,
+  `test_F5_I13_latchExpiryRedeem_releasesTheFloor_claimStillPays`,
+  `test_F_knockOutSwap_sameDeltaAsAFloorZeroTwin` and
+  `test_F_maxFloor_minLot_widestRange_latchNeverRevertsTheSwap`.
+- `RangeCallExerciseLens.t.sol` (`RangeCallExerciseLensFloor*`) checks the lens quote against
+  settlement.
+
+### 0.5 Known limits added
+
+These continue the list of §1.4.
+
+12. The floor earns no swap fees. After a knock-out its value to the holder grows without limit as the
+    price rises, while the auction's start price is capped at `capQuote(base0 + escrow)`.
+13. After a knock-out with the floor pending, every LP `redeem` waits until expiry. That is the whole
+    payout, not only the floor. A holder who sits on the right, or a right sent to an unusable
+    address, keeps LP funds in the hook for up to `MAX_TERM`.
+14. `lpVsPlain` with a floor is a reporting estimate (I18), not a ledger value.
+15. Floor rounding: each deposit's floor is rounded up and each withdrawal's share rounded down. The
+    dust goes to the remaining LPs, so an LP that withdraws in many pieces can lose a few wei.
+16. A live exercise at `floorBps = 0` reads and clears slot s13, which revision 2 did not do.
+17. Tools that read receipts need a hook with `seriesSlots`. Hooks deployed under revision 2 do not
+    have it.
+
+### 0.6 Earlier text this revision supersedes
+
+| Where | Superseded text | Revision 3 |
+| --- | --- | --- |
+| §1.1, D14 | Receipts and the curator record in the hook | Receipt on the lens; record rebuilt from events (§0.1) |
+| §3.1, §3.2, §3.4 | No `floorBps`, no `escrow`; the `records` mapping | §0.1 |
+| §4.3 T1, T6–T11 | "record …" effects | No record writes |
+| §5.1 | Nine constructor arguments | Ten (§0.1) |
+| §5.2 `deposit`, `withdraw`, `exercise`, `claim`, `redeem`, `close` | Range-only amounts; a knocked-out right cannot be exercised | Rules 1, 2, 5–9 |
+| §5.5 | `receipt`, `record`, `lpVsPlain` on the hook | §0.1 |
+| §6.6 | `N`, `C` from `base0` | Rule 3 |
+| §6.7 | `Record` struct | Removed; `Receipt.escrow` added |
+| §9 | I3, I9, I10, I11, I12, I18, I22, I25, I26 | §0.4 |
 
 ---
 

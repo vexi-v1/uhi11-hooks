@@ -1,0 +1,58 @@
+{
+  "title": "RangeCall floor hook on a 4663 fork: premium against the curator's reserve, on a rising and a falling real path",
+  "writtenUtc": "2026-12-04T02:58:00Z",
+  "writtenBefore": "Written before run.py of this folder was adapted and before any fork run of this folder. Known when writing: the evidence and README of research/stock-fork-floorhook (UP path, floorBps 0 and 2500, reserve 20 bp), the hook source at the branch head, the cached 7-day hourly marks (used for the DOWN window and the rough valuation below), and the verifiers' objections.",
+  "objections": {
+    "O1": "The premium is set by the reserve rule with one bidder and is several times below a rough option value, so the holder's gain is a pricing transfer.",
+    "O2": "No path that ends below the strike was run."
+  },
+  "fixed": {
+    "assets": ["NVDA (stock is currency1)", "SPCX (stock is currency0)"],
+    "quote": "USDG",
+    "floorBps": 2500,
+    "fork": "one Anvil fork of chain 4663 per (path, reserve, run) at the stage-1 pin (research/stock-pools/results/pin.json, block 129,185,073); NVDA then SPCX on the same fork; anvil --mnemonic-seed-unsafe 4663011, gas price 0.1 gwei, local chain id 31337",
+    "unchangedFromFloorhook": "range rule (strike edge 120 ticks above the window's first mark rounded away from the price to the tick spacing, width 960 ticks), lot liquidity for 100 stock tokens, background liquidity = the real pool's active liquidity at the first mark, auction schedule (start T0+60, end T0+3660, expiry auction start + 5 days), the single bid at T0+1859 (half-way through the auction), hourly path replay by one constructed swap per mark on both pools, Safe 1.4.1 holder, Universal Router 2.1.2 top-ups on the hookless twin"
+  },
+  "paths": {
+    "UP": "the window of research/stock-fork-floorhook: largest rise of the stock price between two hourly marks at most 96 h apart within the 7 days ending at the pin (NVDA h20 -> h111, SPCX h88 -> h154).",
+    "DOWN": {
+      "rule": "the mirror rule on the same cached marks: largest fall of the stock price between two hourly marks at most 96 h apart; ties go to the earliest start; the path is every hourly mark from the start to the trough. The range is placed from the DOWN window's own first mark (strike edge 120 ticks above it).",
+      "why": "It is the same mechanical rule as UP with the sign flipped, so neither window is picked by looking at a fork outcome. Splicing a different final mark onto the UP window would make a path that never happened. The largest fall is as selected (and as unrepresentative) as the largest rise; the two are a pair of extremes, not an expectation.",
+      "windowsFromTheMarks": "NVDA h111 -> h162 (fall 850 ticks), SPCX h114 -> h131 (fall 359 ticks). Computed from the cached marks before any fork run; no fork outcome was looked at."
+    }
+  },
+  "reserveGrid": {
+    "hookBounds": "src/rangecall/RangeCallHook.sol: MIN_RESERVE_BPS = 10, MAX_RESERVE_BPS = 200 (lines 66-68), checked in _checkTerms (line 317); reserveBps is a per-series argument of openSeries (curator).",
+    "reserveBps": [20, 35, 50, 70],
+    "committed": 20,
+    "premiumAtTheCommittedBidTime": "The auction is a linear descending (Dutch) price from S = max(R, min(capQuote(base0 + escrow), 4 R)) to R = ceil((notional + strikeQuote(escrow)) * reserveBps / 10000) (RangeCallMath.auctionBounds / auctionPrice, RangeCallHook._auctionPrice lines 834-841). While 4 R is below the cap (reserveBps below about 120 here), a bid half-way through pays about 2.5 R. At reserve 20 the committed run paid 92.31 USDG (NVDA) and 82.45 USDG (SPCX), i.e. about 4.62 and 4.12 USDG per reserve basis point.",
+    "roughOptionValue": {
+      "method": "European approximation at the bid: lognormal, zero drift and rate, sigma = realized volatility of the 168 hourly log-returns of the 7-day cached marks annualized with 8,760 h (NVDA 0.705, SPCX 0.507), term = expiry - bid = 5 d - 1,800 s, spot = UP window's first mark. Range right payoff on 100 tokens = min(cap, max(0, rangeValue(P) - K1 * base0)); floor payoff = 25 * max(P - K1, 0). Ignores the knock-out latch and early exercise. Rough by construction.",
+      "floorCallUSDG": {"NVDA": 99.7, "SPCX": 58.1},
+      "floorCallNote": "matches the verifiers' ~100 / ~58 USDG",
+      "rangeRightUSDG": {"NVDA": 209.4, "SPCX": 149.2},
+      "totalUSDG": {"NVDA": 309.1, "SPCX": 207.3},
+      "reserveBpsWhosePremiumMatchesTheTotal": {"NVDA": 67, "SPCX": 50}
+    },
+    "why": "20 is the committed value. 35, 50 and 70 step the premium from about 1.75x to 3.5x of the committed one; at 70 the premium at the committed bid time is about the rough total value of NVDA (about 323 vs 309 USDG) and above that of SPCX (about 289 vs 207 USDG); 50 is about the rough total value of SPCX. All four are inside the hook's bounds. The cap of the start price does not bind at these values."
+  },
+  "holderRule": {
+    "want": "the lot's range base base0 (Sold event)",
+    "decision": "at the window's last mark. If the stock price at the mark is above the strike K1 (mark tick on the strike side of the strike edge tick), exercise everything the hook offers (range remainder + floor) with lens calldata and top up want - offered on the hookless twin, in one Safe transaction (as in stock-fork-floorhook). Otherwise do not exercise: buy want on the twin in one Safe transaction, and let the right lapse at expiry (anyone calls close, then the writer redeems).",
+    "alternative": "cash-plus-spot: cash-only exercise (baseToBuy 0) + all-spot buy in one Safe transaction. Below the strike the claim is 0, the cash-only exercise reverts (NothingToExercise) and the alternative is the all-spot buy alone; the reverting batch is executed and recorded.",
+    "belowStrikeIrrationalBranch": "below the strike, the exercise-everything branch is also executed from the same parent and reverted, to show what taking the floor would have cost; it is not the holder's result.",
+    "holderNets": "alternative net USDG - holder net USDG (both buy exactly want), and the same minus the holder's own premium"
+  },
+  "writerComparator": "a plain LP that deposits the same range liquidity into the hookless twin and also holds the floor amount (ceil(rangeBase * 2500 / 10000) stock) in its wallet; both valued at the decision mark. Writer - comparator = writer redemption - plain withdrawal - floorIn stock, stock valued at the decision mark.",
+  "twoBidCell": {
+    "applies": "The auction is a descending-price auction where the first bid wins at the current price (bid: price = _auctionPrice(...), revert if price > maxPrice, then _goLive; lines 379-403). An earlier bid therefore pays more than the reserve.",
+    "cell": "NVDA, UP, reserve 20, one extra fork run per repetition. Bidder A (the Safe) bids 600 s after the auction start with maxPrice = the quote one second earlier and wins at that time's price. Bidder B (another local account, funded and approved) submits its bid at the committed bid time T0+1859 with maxPrice = what the single bidder paid in the committed cell; it must revert because the series is already sold. The rest of the lifecycle runs with A as the holder.",
+    "recorded": "both bids' transactions (status, gas), A's premium against R and against the single-bid premium"
+  },
+  "runs": "every (asset, path, reserve) cell twice (two separate fork runs per (path, reserve), both assets per fork), plus the two-bid cell twice. Anvil port 18671.",
+  "recordedPerCell": ["premium paid (USDG and bp of range notional)", "holder net vs the cash-plus-spot alternative, and after own premium", "writer - comparator at the decision mark", "lens quote equals execution (exercise branches) and V4Quoter equals execution (top-ups)", "token conservation for the focal tx, the alternative tx and the whole lifecycle", "focal tx hash and gas"],
+  "acceptance": {
+    "repeatability": "run1 vs run2 of each (path, reserve) and of the two-bid cell: only local block hashes may differ",
+    "negativeResults": "reported as they are; a check failure stops the run and is reported, not re-ruled"
+  }
+}

@@ -123,6 +123,23 @@ After the range hits its cap, `--safe-route cashPlusSpot` can collect the funded
 
 **One-purchase approvals after a cap.** When a funded claim makes the purchase affordable but either ordinary allowance is insufficient, add `--scoped-spot-approval` to `--safe-route cashPlusSpot --base …`. The claim is collected first. Each insufficient grant is replaced with the exact quoted gross spot ceiling. ERC-20 grant replacement currently checks Ethereum USDC’s proxy, implementation slot and both runtime hashes at the pinned block. A different implementation requires a new verification. Recheck the plan after any upgrade before execution. Its existing nonzero grant is reset to zero first. With sufficient ERC-20 allowance, the batch can use an existing or replacement Permit2 grant for other supported tokens. A replacement Permit2 grant expires at the router deadline. After the swap the batch clears any unused amount from each replaced grant, including when the price improves. A sufficient unexpired grant is used normally and its remainder stays available. Permit2's nonce is unchanged by an approval. Review the original balances, expiration, nonce and per-layer replacement flags under `safeBatch.authorizations`. On failure the claim, Safe nonce and both grants roll back. Preparation requires a successful simulation of the entire batch. [Signed hard-budget purchase and per-layer controls](../../research/v4-september/budget-cap/README.md)
 
+**Cap the net closing debit.** Add `--max-close-net-quote-raw N` to an exact BASE `--safe-route cashPlusSpot` command to set the largest net QUOTE debit, in token atoms, that the holder accepts before signing. The CLI compares `N` with the batch's worst case: the router's maximum QUOTE input for the spot leg minus the cash claim guaranteed by the first call. For a funded cap claim, the hook's receipt must show that exact claim unpaid. For a live right, the cash-only exercise must fix that claim as its minimum. A claim at or above the spot ceiling gives a negative maximum, which every limit, including 0, accepts. Gas is not included. To keep a gas reserve, subtract it from the remaining budget before passing the limit.
+
+```sh
+python3 tools/rangecall-holder/compare.py --rpc "$RPC" --chain-id 1 --block "$BLOCK_HASH" \
+  --holder "$SAFE" --hook "$RANGECALL_HOOK" --lens "$EXERCISE_LENS" --series "$SERIES_ID" \
+  --base-raw 750000000000000000 --spot-pool-id "$ORDINARY_POOL_ID" --spot-venues v3-and-v4 \
+  --safe-route cashPlusSpot --scoped-spot-approval --max-close-net-quote-raw 1997804883
+```
+
+`safeBatch.closeQuoteLimit` reports `limitRaw`, `maximumSpotInputRaw`, `minimumClaimRaw`, `maximumNetDebitRaw` and `shortfallRaw`. Within the limit, the rest of the output is byte for byte the output of the same command without the flag. Over the limit, `safeBatch.status` is `unavailable`, and no `safeTransaction`, `safeTransactionHash` or `innerCalls` is returned. The reason states the exact shortfall:
+
+```text
+Maximum net closing debit is 1999310836 raw QUOTE, exceeding the 1997890786 limit by 1420050 raw QUOTE.
+```
+
+The CLI rejects the flag before any read for other routes, fixed QUOTE budgets, `--before-bid`, `--liquidate` and values outside 0 to 2^256 − 1. On the September 27 private replays, each holder passed 2,000 USDC less the morning premium, minus both transactions' fees at historical gas prices rounded up once. The 27% lot's batch fitted with 0.539442 USDC to spare. The 24% lot was refused 1.420050 USDC short. [Fork acceptance through this CLI](../../research/v4-september/budget-cap/net-limit/check.py) · [Results](../../research/v4-september/budget-cap/net-limit/results.json)
+
 A Safe that owns a live right can prepare the entire acquisition in one unsigned transaction. Supply its address as `--holder`. Use the actual live hook, lens, series, desired BASE amount, ordinary pool fee and tick spacing. Specify `--safe-route partialPlusSpot` to take the remaining deliverable BASE and buy the shortfall, or `--safe-route cashPlusSpot` to take the claim and buy the full amount.
 
 ```sh

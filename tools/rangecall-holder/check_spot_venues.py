@@ -10,6 +10,7 @@ import compare
 import safe_prepare as builder
 import spot_venues as venues
 from check_safe import HOLDER, TOKEN0, TOKEN1, array, dynamic, word
+from run import SERIES_SLOTS, slots_from_receipt
 
 HOOK = "0x" + "44" * 20
 LENS = "0x" + "55" * 20
@@ -77,7 +78,7 @@ class VenueChecks(unittest.TestCase):
                 self.assertEqual((obj["to"], *args[:2]), (venues.FACTORY, quote, base))
                 fee = args[2]
                 return packed(fee if fee in tiers else 0)
-            receipt = [0] * 20
+            receipt = [0] * 21
             receipt[0], receipt[9] = 4, 7
             return packed(
                 *{
@@ -87,7 +88,7 @@ class VenueChecks(unittest.TestCase):
                     "decimals()": [18],
                     "phase(uint256)": [7],
                     "balanceOf(address,uint256)": [1],
-                    "receipt(uint256)": receipt,
+                    SERIES_SLOTS: slots_from_receipt(receipt),
                     "balanceOf(address)": [2**250],
                     "claim(uint256)": [7],
                 }[sig]
@@ -245,6 +246,24 @@ class VenueChecks(unittest.TestCase):
         self.assertEqual(inactive["spotAtPremium"]["status"], "unavailable")
         self.assertEqual(inactive["spotAtEntryBudget"]["quoteSpendRaw"], 10)
 
+    def test_net_close_ceiling_rejects_incompatible_cli_modes_before_rpc(self):
+        from contextlib import redirect_stderr
+        from io import StringIO
+        import sys
+
+        common = ["compare.py", "--rpc", "http://127.0.0.1", "--holder", HOLDER, "--hook", HOOK, "--series", "1"]
+        exact = ["--base-raw", "1", "--safe-route", "cashPlusSpot"]
+        for extra in (exact + ["--before-bid"], ["--base-raw", "1"], ["--base", "1", "--safe-route", "physical"],
+                      ["--quote-budget-raw", "1", "--safe-route", "cashPlusSpot"],
+                      ["--liquidate", "--safe-route", "cashOnly"]):
+            with patch.object(sys, "argv", common+extra+["--max-close-net-quote-raw","0"]), redirect_stderr(StringIO()) as log, self.assertRaises(SystemExit):
+                compare.main()
+            self.assertIn("exact BASE cashPlusSpot", log.getvalue())
+        for n in (-1,2**256):
+            with patch.object(sys, "argv", common+exact+["--max-close-net-quote-raw",str(n)]), redirect_stderr(StringIO()) as log, self.assertRaises(SystemExit):
+                compare.main()
+            self.assertIn("nonnegative uint256", log.getvalue())
+
     def test_factory_discovery_rejects_missing_provenance_and_malformed_pool(self):
         def rpc(method, address, pin):
             self.assertEqual((method, pin), ("eth_getCode", PIN))
@@ -359,6 +378,9 @@ class VenueChecks(unittest.TestCase):
                 cashPlusSpot=route,
             )
 
+            receipt = [0] * 21
+            receipt[0], receipt[4], receipt[9] = 4, 400, 7
+
             def rpc(method, obj, pin):
                 self.assertEqual(pin, PIN)
                 if method == "eth_getCode":
@@ -376,7 +398,7 @@ class VenueChecks(unittest.TestCase):
                             ("getOwners()", [32, 1, int(HOLDER, 16)]),
                             ("getThreshold()", [1]),
                             ("nonce()", [9]),
-                            ("receipt(uint256)", [0] * 20),
+                            (SERIES_SLOTS, slots_from_receipt(receipt)),
                             ("allowance(address,address)", [maximum]),
                             ("allowance(address,address,address)", [maximum, 180, 0]),
                             (builder.HASH_TX, [1]),
@@ -392,6 +414,36 @@ class VenueChecks(unittest.TestCase):
                 funded = builder.prepare(rpc, data, "cashPlusSpot", scoped_spot_approval=True)
                 self.assertEqual(funded["safeTransaction"], result["safeTransaction"])
                 self.assertEqual(len(funded["innerCalls"]), 2)
+                expected = maximum - 7
+                for limit in (expected, 2**256 - 1):
+                    checked = builder.prepare(rpc, data, "cashPlusSpot", max_close_net_quote_raw=limit)
+                    self.assertEqual(checked["closeQuoteLimit"]["maximumNetDebitRaw"], str(expected))
+                    self.assertEqual(checked["closeQuoteLimit"]["shortfallRaw"], "0")
+                    self.assertEqual({k: v for k,v in checked.items() if k != "closeQuoteLimit"}, result)
+                for limit in (0, expected - 1):
+                    refused = builder.prepare(rpc, data, "cashPlusSpot", max_close_net_quote_raw=limit)
+                    self.assertEqual(refused["closeQuoteLimit"]["shortfallRaw"], str(expected - limit))
+                    self.assertEqual(refused["status"], "unavailable")
+                    self.assertFalse({"safeTransaction", "safeTransactionHash", "innerCalls"} & refused.keys())
+                # A live zero-BASE exercise must guarantee the full cash amount before buying spot.
+                protected = compare.calldata(compare.EXERCISE, 1, 0, 0, 7, 0, "0x")
+                active_route = dict(route, cashTransaction={"data": protected})
+                active = dict(data, phase="Live", cashPlusSpot=active_route, holderHookAllowanceRaw=0)
+                self.assertEqual(builder.prepare(rpc, active, "cashPlusSpot", max_close_net_quote_raw=expected)["status"], "prepared")
+                loose = compare.calldata(compare.EXERCISE, 1, 0, 0, 6, 0, "0x")
+                active_route["cashTransaction"] = {"data": loose}
+                self.assertNotIn("safeTransaction", builder.prepare(rpc, active, "cashPlusSpot", max_close_net_quote_raw=expected))
+                # A funded receipt can make the spot purchase a net credit or exactly free.
+                for amount in (maximum, maximum + 1, 2**256 - 1):
+                    receipt[9] = amount
+                    credited = dict(data, cashPlusSpot=dict(route, cashClaimRaw=amount, netQuoteRaw=maximum-amount))
+                    checked = builder.prepare(rpc, credited, "cashPlusSpot", max_close_net_quote_raw=0)
+                    self.assertEqual(checked["status"], "prepared")
+                    self.assertEqual(checked["closeQuoteLimit"]["maximumNetDebitRaw"], str(maximum-amount))
+                receipt[9] = 8
+                mismatched = builder.prepare(rpc, data, "cashPlusSpot", max_close_net_quote_raw=expected)
+                self.assertNotIn("safeTransaction", mismatched)
+                receipt[9] = 7
                 def short_grant(layer):
                     def read(method, obj, pin):
                         if method == "eth_call" and obj["data"][:10] == signature(layer):

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
+import {Vm} from "forge-std/Vm.sol";
 import {HookTest} from "../common/HookTest.sol";
 import {RangeCallHookHarness} from "./RangeCallHookHarness.sol";
 import {IRangeCall} from "../../src/rangecall/IRangeCall.sol";
@@ -56,6 +57,12 @@ abstract contract RangeCallFixture is HookTest {
     /// @dev Selects the token order of the suite.
     function _baseIsCurrency0() internal pure virtual returns (bool);
 
+    /// @dev Floor of the hooks the fixture deploys, in basis points of the range base; 0 is the hook without
+    ///      a floor.
+    function floorBps() internal view virtual returns (uint16) {
+        return 0;
+    }
+
     /// Deploys the PoolManager, the routers, two tokens and the hook (which creates its pool); funds the swapper.
     function setUp() public virtual {
         vm.warp(1_750_000_000);
@@ -73,7 +80,7 @@ abstract contract RangeCallFixture is HookTest {
         return RangeCallHookHarness(
             _deployHook(
                 "RangeCallHookHarness.sol:RangeCallHookHarness",
-                abi.encode(manager, currency0, currency1, FEE, SPACING, SQRT_PRICE_1_1, b0, curator, MIN_LOT),
+                abi.encode(manager, currency0, currency1, FEE, SPACING, SQRT_PRICE_1_1, b0, curator, MIN_LOT, floorBps()),
                 HOOK_FLAGS,
                 slot
             )
@@ -322,7 +329,9 @@ abstract contract RangeCallFixture is HookTest {
         hook = RangeCallHookHarness(
             _deployHook(
                 "RangeCallHookHarness.sol:RangeCallHookHarness",
-                abi.encode(manager, currency0, currency1, FEE, SPACING, SQRT_PRICE_1_1, b0, curator, minLot),
+                abi.encode(
+                    manager, currency0, currency1, FEE, SPACING, SQRT_PRICE_1_1, b0, curator, minLot, floorBps()
+                ),
                 HOOK_FLAGS,
                 slot
             )
@@ -369,6 +378,85 @@ abstract contract RangeCallFixture is HookTest {
     function _valueQuote(uint160 sP, uint256 n) internal view returns (uint256) {
         if (b0) return FullMath.mulDiv(FullMath.mulDiv(n, sP, Q96), sP, Q96);
         return FullMath.mulDiv(FullMath.mulDiv(n, Q96, sP), Q96, sP);
+    }
+
+    /// @dev A curator's record (§6.7), which the hook no longer stores: counts and sums over its series.
+    struct Tally {
+        uint32 opened;
+        uint32 sold;
+        uint32 unsold;
+        uint32 exercised;
+        uint32 knockedOut;
+        uint32 lapsed;
+        uint256 cumNotionalQuote;
+        uint256 cumPremium;
+        uint256 cumClaimFunded;
+        uint256 cumBaseBought;
+        uint256 cumStrikePaid;
+        int256 cumVsPlain;
+    }
+
+    /// @dev Rebuilds the record of hook `h` from its events in `logs`, with the update rules the hook used
+    ///      to apply on chain: `SeriesOpened` counts an open; `Sold` a sale with its notional and premium;
+    ///      `Exercised` adds the claim, the purchase and `lpVsPlain`; `KnockedOut` adds the claim and
+    ///      `premium - claimFunded`; `Closed` counts `Expired` as a lapse (`+premium`) and `Unsold` as unsold.
+    ///      The premium of a series is read from its storage slot (s4).
+    ///      With a floor, an `Exercised` on a series whose status is still `KnockedOut` is the exercise of the
+    ///      floor after the knock-out: the series already counts as knocked out and its claim and premium are
+    ///      already in, so it adds only the purchase and its value term, priced at the closure price (s12),
+    ///      as the receipt's `lpVsPlain` does. Each sold series then counts exactly once.
+    function _tally(address h, Vm.Log[] memory logs) internal view returns (Tally memory t) {
+        for (uint256 i; i < logs.length; ++i) {
+            Vm.Log memory l = logs[i];
+            if (l.emitter != h || l.topics.length == 0) continue;
+            bytes32 sig = l.topics[0];
+            if (sig == IRangeCall.SeriesOpened.selector) {
+                ++t.opened;
+                continue;
+            }
+            if (sig == IRangeCall.Sold.selector) {
+                (uint256 price,, uint256 notional) = abi.decode(l.data, (uint256, uint256, uint256));
+                ++t.sold;
+                t.cumNotionalQuote += notional;
+                t.cumPremium += price;
+                continue;
+            }
+            if (
+                sig != IRangeCall.Exercised.selector && sig != IRangeCall.KnockedOut.selector
+                    && sig != IRangeCall.Closed.selector
+            ) continue;
+            bytes32[14] memory w = IRangeCall(h).seriesSlots(uint256(l.topics[1]));
+            int256 premium_ = int256(uint256(w[4]));
+            if (sig == IRangeCall.Exercised.selector) {
+                (uint256 bought, uint256 paid, uint256 c, uint160 sP) =
+                    abi.decode(l.data, (uint256, uint256, uint256, uint160));
+                t.cumBaseBought += bought;
+                t.cumStrikePaid += paid;
+                if (uint8(uint256(w[1]) >> 96) == uint8(IRangeCall.Status.KnockedOut)) {
+                    // The floor bought after a knock-out: counted, claimed and premium-credited by `KnockedOut`.
+                    uint256 floorValue = bought == 0 ? 0 : _valueQuote(uint160(uint256(w[12])), bought);
+                    t.cumVsPlain -= int256(floorValue) - int256(paid);
+                    continue;
+                }
+                ++t.exercised;
+                t.cumClaimFunded += c;
+                uint256 value = bought == 0 ? 0 : _valueQuote(sP, bought);
+                t.cumVsPlain += premium_ - int256(c) - (int256(value) - int256(paid));
+            } else if (sig == IRangeCall.KnockedOut.selector) {
+                (uint256 c,) = abi.decode(l.data, (uint256, uint160));
+                ++t.knockedOut;
+                t.cumClaimFunded += c;
+                t.cumVsPlain += premium_ - int256(c);
+            } else {
+                (uint8 st,,,) = abi.decode(l.data, (uint8, uint256, uint256, uint160));
+                if (st == uint8(IRangeCall.Status.Expired)) {
+                    ++t.lapsed;
+                    t.cumVsPlain += premium_;
+                } else {
+                    ++t.unsold;
+                }
+            }
+        }
     }
 
     /// @dev The rounding unit `u = strikeQuote(1)`.
@@ -451,14 +539,16 @@ abstract contract RangeCallFixture is HookTest {
     ///      This is not an I4 check: the PoolManager reverts every unlock that leaves a delta open, so a delta
     ///      read here, after the entry point returned, is always zero. I4 is checked inside an unlock, by the
     ///      probe router and by the mock buyer during `onExercise`.
+    ///      With a floor (F1) the base claims also hold each series' pending escrow; at `floorBps = 0` it is 0.
     function _assertCustody(uint256 lastId) internal view {
         uint256 sumBase;
         uint256 sumQuote;
         for (uint256 i = 1; i <= lastId; ++i) {
-            sumBase += hook.harnessSeries(i).unpaidBase;
-            sumQuote += hook.harnessSeries(i).unpaidQuote;
+            RangeCallHookHarness.Series memory s = hook.harnessSeries(i);
+            sumBase += uint256(s.unpaidBase) + s.escrow;
+            sumQuote += s.unpaidQuote;
         }
-        assertEq(_claims(base), sumBase, "I3 base claims == ledgers");
+        assertEq(_claims(base), sumBase, "I3/F1 base claims == escrow + ledgers");
         assertEq(_claims(quoteC), sumQuote, "I3 quote claims == ledgers");
         assertEq(_erc20(currency0, address(hook)), 0, "I3 no ERC-20 0");
         assertEq(_erc20(currency1, address(hook)), 0, "I3 no ERC-20 1");

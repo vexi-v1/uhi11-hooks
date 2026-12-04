@@ -1,0 +1,73 @@
+{
+  "checked_at": "2026-12-04 (Asia/Taipei)",
+  "method": "Pages fetched with curl (static HTML) and a page-to-text fetcher; strings below were found verbatim in the fetched HTML unless marked otherwise. The course pages behind login and Atrium's 2026-12-01 email were not accessible.",
+  "status_values": ["official_public", "official_email_not_public", "team_inference"],
+  "rules": [
+    {
+      "rule": "UHI11 theme title is 'Active Management and Curation'",
+      "status": "official_public",
+      "source": "https://atrium.academy/sponsors",
+      "evidence": "Static HTML contains 'UHI11: Active Management and Curation' (theme list and FAQ cadence table)."
+    },
+    {
+      "rule": "UHI11 theme is also styled 'Curated Liquidity' with focus 'Active Management & Curation' and five example hook families (curator-controlled vault/token-gated modules; curated LP networks / copy-trading for LPs; auto-rebalancing from off-chain signals, oracles or ML; performance fees, strategy backtesting, migration between hook strategies; reputation-weighted curation)",
+      "status": "official_public",
+      "source": "https://blog.atrium.academy/uniswap-hook-incubator-2025-wrapped",
+      "evidence": "Page text read by fetcher. docs/design-evidence.md calls the theme 'Active Management and Curated Liquidity', which matches neither public string exactly."
+    },
+    {
+      "rule": "Hookathon Mon 2026-11-16 to Thu 2026-12-03; Demo Day Fri 2026-12-11; orientation Thu 2026-10-01",
+      "status": "official_public",
+      "source": "https://atrium.academy/sponsors",
+      "evidence": "FAQ cadence table."
+    },
+    {
+      "rule": "Final submission due 2026-12-04 15:59 Asia/Taipei",
+      "status": "official_email_not_public",
+      "source": "workflow task text; public page lists the hookathon as ending Thursday 2026-12-03 without a time zone",
+      "evidence": "Not found on any public page checked."
+    },
+    {
+      "rule": "Weights: Original Idea 30%, Unique Execution 25%, Impact 20%, Functionality 15%, Presentation Pitch 10%",
+      "status": "official_email_not_public",
+      "source": "Atrium email 2026-12-01 (quoted in docs/design-evidence.md); course page note 2026-10-15 and UHI10 Workshop 9 captions ~36:49 (quoted in judges-and-winners/REPORT.md)",
+      "evidence": "Not present on atrium.academy/uniswap, atrium.academy/sponsors or the 2025-wrapped blog post; a web search for the criterion names returned no Atrium page."
+    },
+    {
+      "rule": "Each criterion scored 0-5",
+      "status": "official_email_not_public",
+      "source": "course page note 2026-10-15 (team record, login page)",
+      "evidence": "Not publicly verifiable."
+    },
+    {
+      "rule": "Gates: public repo, video <= 5 min, no AI voice, valid v4 hook, code written during hookathon (fork start/end commit stated), partner-integration statement in README, original work, tests or front end",
+      "status": "official_email_not_public",
+      "source": "course page 'guidelines-and-process' as read by the team 2026-10-15; UHI10 Workshop 9 captions",
+      "evidence": "Behind login; not re-read."
+    },
+    {
+      "rule": "Judges are investors: 'Top crypto VCs (Variant Fund, a16z, Dragonfly Capital, USV) judge the projects'; 'Investors from crypto-native funds involved as demo day judges'",
+      "status": "official_public",
+      "source": "https://atrium.academy/uniswap",
+      "evidence": "Static HTML. Programme-wide, not UHI11-specific; no per-cohort judge names published."
+    },
+    {
+      "rule": "Prizes: 'the best idea meeting the theme criteria' per hookathon; Uniswap Foundation is title sponsor of the prize pool",
+      "status": "official_public",
+      "source": "https://blog.atrium.academy/uniswap-hook-incubator-2025-wrapped ; https://atrium.academy/uniswap",
+      "evidence": "UHI11 prize amounts not published on these pages."
+    },
+    {
+      "rule": "The lead instructor does first-pass scoring and scores originality generously (a familiar problem with a new mechanism counts as fairly original)",
+      "status": "team_inference",
+      "source": "UHI10 Workshop 9 caption notes (judges-and-winners/REPORT.md section 1.2-1.3)",
+      "evidence": "Caption-based notes, audio unchecked."
+    },
+    {
+      "rule": "Asset-specific (tokenised-stock / RWA) entries win less often",
+      "status": "team_inference",
+      "source": "judges-and-winners/REPORT.md check row 6; directory-scan.json here",
+      "evidence": "Tokenized Stocks tag: 3 prize-tagged of 25 non-UHI10 rows (12.0%) vs 22.5% cohort-weighted expectation; one-sided binomial tail 0.15, i.e. within chance."
+    }
+  ]
+}

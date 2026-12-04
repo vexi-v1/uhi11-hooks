@@ -1,0 +1,41 @@
+{
+  "title": "research/stock-fork ported to the floor hook (ten-argument constructor, lens receipt), floorBps 0 and 2500",
+  "writtenUtc": "2026-12-03T22:57:00Z",
+  "writtenBefore": "Written before the ported script existed and before any fork run of this folder. Known when writing: the committed evidence of research/stock-fork/evidence/run1 (its amounts are the floorBps 0 target), the hook source at the current branch head, and the method and results of research/stock-floor.",
+  "source": {
+    "copiedFrom": "research/stock-fork/run.py, path.py, compare.py (verified at commit c5a04ce); forklib.py from research/stock-floor (self-contained transport, endpoint from the environment, port from UHI_FLOOR_ANVIL_PORT)",
+    "originalUnchanged": "research/stock-fork is not edited"
+  },
+  "unchangedFromTheCommittedRun": [
+    "one Anvil fork of chain 4663 at the stage-1 pin (research/stock-pools/results/pin.json, block 129,185,073), NVDA then SPCX on the same fork",
+    "anvil --mnemonic-seed-unsafe 4663011, gas price 0.1 gwei, local chain id 31337",
+    "the real hourly path rule of path.py (largest rise within 96 h of the 7-day window), read from the same cached archive marks",
+    "range rule: strike edge 120 ticks above the open, width 960 ticks; lot liquidity for 100 stock tokens; reserve 20 bp; auction schedule; bid at T0 + 1859",
+    "the decision at the peak mark: focal = one Safe 1.4.1 MultiSendCallOnly transaction with the lens-prepared exerciseWithMinBase for everything the hook offers plus a Universal Router 2.1.2 exact-output top-up on the hookless twin; control = cash-only exercise + all-spot buy in one Safe transaction; three failing one-atom-off batches; plain LP withdrawal; writer redemption"
+  ],
+  "portChanges": [
+    "RangeCallHook constructor takes a tenth argument uint16 floorBps",
+    "hook.receipt(uint256) no longer exists: the receipt is read through RangeCallExerciseLens.receipt(address,uint256), which decodes hook.seriesSlots(uint256); the committed script read hook.receipt(1) after the bid but never used the value",
+    "the hook, lens and v4 test routers are built with the default profile into FOUNDRY_OUT (scratch) instead of out/all",
+    "new fields are added only under the top-level key 'port', so every committed field keeps its path"
+  ],
+  "runs": {
+    "floorBps0": "two runs, evidence/floor0-run1 and evidence/floor0-run2",
+    "floorBps2500": "two runs, evidence/floor2500-run1 and evidence/floor2500-run2",
+    "anvilPort": 18661
+  },
+  "holderRuleWithFloor": {
+    "want": "the lot's range base base0 (Sold event), exactly as in the committed run; the floor does not change the quantity the holder needs",
+    "exercise": "buy everything the hook offers at the decision mark: quote(1).baseNow, which with a floor is range remainder + escrow; minBase = that amount; lens prepareExerciseWithMinBase(hook, 1, baseNow, baseNow, 0, '')",
+    "topUp": "want - baseNow from the hookless twin with an exact-output Universal Router swap, amountInMaximum = the V4Quoter quote",
+    "ifOffersExceedWant": "not expected (range remainder + 25 % floor is below 100 tokens on both tokens in the committed path); if it happened, the run stops with a check failure and is reported as such, not re-ruled",
+    "control": "cash-only exercise (baseToBuy 0) + all-spot buy of want; with a floor this forfeits the floor to the LP pot"
+  },
+  "writerComparison": "writer redemption vs the plain LP's withdrawal of the same range at the same mark; with a floor the writer also put in the escrow, so the plain LP is credited with holding that many stock tokens in its wallet (value at the closing mark). Identity checked: writer = (plain stock + floorIn - bought, plain USDG + premium + strike - claim). With floorBps 0 this is the committed identity and the committed number",
+  "acceptance": {
+    "floorBps0VsCommitted": "field-by-field walk of NVDA.json, SPCX.json and fork.json against research/stock-fork/evidence/run1. Allowed to differ: gas (gasUsed, bidGas, focalGas, cashPlusSpotGas, gasSaved, ownerGasPaidWei), transaction and block hashes, the hook address and everything derived from it (hookSalt, hookPoolId, hookedKey, receipt 'to' of hook calls, pool id in keys), hookRuntimeBytes, anvilPort. Every other field, in particular every token amount, must be identical; any other difference is reported as a finding with its exact values",
+    "repeatability": "run1 vs run2 of each floor setting: only local block hashes may differ",
+    "floorBps2500": "lens quote equals execution in raw units; token conservation (sum 0, deltas equal Transfer logs, no outside address) for the focal tx, the control tx and the whole lifecycle; hook address ends in 2040; deployed runtime equals the artifact outside immutables",
+    "negativeResults": "reported as they are"
+  }
+}

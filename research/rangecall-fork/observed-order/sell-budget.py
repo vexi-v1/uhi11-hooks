@@ -122,7 +122,7 @@ class SellStudy(v3.VenueStudy):
                 wallet=wallet(who),
                 right=safe.read(hook, "balanceOf(address,uint256)", who, 1)[0],
                 nonce=safe.nonce(),
-                receipt=safe.read(hook, "receipt(uint256)", 1),
+                receipt=d.read_receipt(safe.read, hook, 1),
                 hookWallet=wallet(hook),
                 poolWallet=wallet(pool),
                 poolSlot=safe.read(pool, "slot0()"),

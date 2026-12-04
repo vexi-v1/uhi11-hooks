@@ -29,7 +29,7 @@ def compare(safe, hook, lens, token, quote, key, budget, minimum, source, refere
             wallet=[safe.read(t, "balanceOf(address)", safe.address)[0] for t in (token, quote)],
             right=safe.read(hook, "balanceOf(address,uint256)", safe.address, 1)[0],
             nonce=safe.nonce(),
-            receipt=safe.read(hook, "receipt(uint256)", 1),
+            receipt=d.read_receipt(safe.read, hook, 1),
             slot=safe.read(f.STATE, "getSlot0(bytes32)", f.pool_id(key)),
         )
 

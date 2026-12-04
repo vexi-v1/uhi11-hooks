@@ -192,6 +192,7 @@ abstract contract RangeCallRightTest is RangeCallFixture {
     /// its owner claims, exactly `claimFunded`, once; afterwards the right does not exist. A knocked-out
     /// right cannot be exercised. LPs then collect the premium and the pot.
     function test_knockedOutRight_transferBeforeClaim_notAfter() public {
+        vm.recordLogs();
         _swapToDocTick(800);
         assertEq(_phaseOf(id), uint8(IRangeCall.Phase.KnockedOut), "knocked out");
         uint256 base0 = _baseOut(lo, hi, liq);
@@ -203,7 +204,9 @@ abstract contract RangeCallRightTest is RangeCallFixture {
         assertEq(s.claimFunded, expectedClaim, "claimFunded");
         assertGt(expectedClaim, 0, "a real claim");
         assertEq(hook.balanceOf(holder, id), 1, "supply one while the claim is unpaid");
-        assertEq(hook.record(curator).cumVsPlain, int256(premium) - int256(expectedClaim), "record");
+        assertEq(
+            _tally(address(hook), vm.getRecordedLogs()).cumVsPlain, int256(premium) - int256(expectedClaim), "record"
+        );
 
         vm.prank(holder);
         vm.expectRevert(_wrongPhase(IRangeCall.Phase.KnockedOut));

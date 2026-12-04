@@ -1,0 +1,22 @@
+{
+  "title": "Adversarial verification of research/stock-fork-floorhook (key v-port)",
+  "writtenUtc": "2026-12-03T23:40:00Z",
+  "writtenBefore": "Written before any verifier code was run and before any rerun or archive read by the verifier. Known when writing: the builder's evidence JSON, README, PREREG.json and run.py (read, not executed).",
+  "independence": "The verifier re-executes the builder's run.py only as the transaction driver (on Anvil port 18666, its own FOUNDRY_OUT). Every number below is re-derived by the verifier's own code from raw receipts (logs), raw eth_call/eth_getCode on the fork or on the 4663 archive, and its own TickMath / strike / cap / auction integer math (check/mathlib.py). No function of run.py, summary.py or compare_committed.py is used for arithmetic.",
+  "checks": {
+    "C1_committedDiff": "Own walk of floor0-run1 and floor0-run2 (builder) vs research/stock-fork/evidence/run1: every leaf that differs must be gas, a tx/block hash, the hook address or a value derived from it (salt, pool id, key, receipt 'to'), hook runtime size, or the anvil port. Any other differing leaf, in particular any token amount, is a failure.",
+    "C2_rerunReproduces": "Verifier reruns at floorBps 0 and 2500 on port 18666: every leaf equal to the builder's run1 of the same floorBps except tx/block hashes, the anvil port and the hook address (and derived values; the CREATE2 salt search is deterministic, so the hook address is expected identical).",
+    "C3_rawDeposit": "From the raw writer/plain deposit receipts: writer ERC-20 stock into the PoolManager = plain + ceil(plain * floorBps / 10000); the PoolManager ERC-6909 mint to the hook of the stock id equals that floor.",
+    "C4_rawBid": "Premium from the raw Safe->hook USDG Transfer equals the Sold event and equals the verifier's own auction price (reserve 20 bp of notional + strikeQuote(escrow), start min(capQuote(base0 + escrow), 4 * reserve), linear) at the bid block timestamp.",
+    "C5_rawFocal": "From the raw focal receipt: Exercised (baseBought, strike, claim, closeSqrt), the twin Swap (USDG in, stock out), the Safe's net stock and USDG from Transfer logs. strike == own strikeQuote(baseBought) at K1 from own TickMath; floor strike part == strike - own strikeQuote(rangePart); per-token floor strike rounds up (against the holder).",
+    "C6_rawControl": "From the raw cash+spot receipt (captured before the builder reverts the branch): Safe net stock == want, net USDG; saving = cash net - focal net.",
+    "C7_rawWriter": "From the raw redeem and plain-withdraw receipts: writer and plain amounts; identity writer = (plain + floorIn - bought, plain + premium + strike - claim); writer-minus-(plain + held floor) at the closing mark from own price math, to 6 dp.",
+    "C8_floorEffect": "Across floorBps 0 and 2500 reruns: saving difference == spot USDG avoided - floor strike part, exactly in raw units; extra premium; writer difference.",
+    "C9_conservation": "Own eth_getLogs fold of stock and USDG Transfers over each lifecycle block range, against own balanceOf reads at the start and end blocks for every address that appears.",
+    "C10_hook": "Own eth_getCode: address ends in 2040 (v4 flags beforeInitialize | afterSwap), runtime equals the artifact deployedBytecode outside immutableReferences, runtime size, artifact SHA-256.",
+    "C11_archive": "Read-only 4663 archive at the pin: both real pools have code, token0/token1/fee as claimed, factory.getPool returns the pool; token decimals 18/6; at least 6 hourly marks per pool (incl. start and peak) re-read from the archive equal the cached marks; own re-selection of the largest 96 h rise over all 169 marks gives the same start and peak; at least 3 10,000-block windows per pool recounted from raw Swap logs equal research/stock-pools cache aggregates (count, sum |amount0|, sum |amount1|).",
+    "C12_labels": "PREREG predates run.py edits and evidence (file birth times); the path is labelled selected/in-sample, not random; no URL, endpoint host or absolute local path in any file of the directory."
+  },
+  "tolerance": "Exact equality in raw integer units everywhere except decimal USDG figures already rounded to 6 dp by the builder (compared after the same rounding).",
+  "verdict": "confirmed only if C1-C12 all hold; any material failure gives confirmed=false. Negative findings are reported as they are."
+}

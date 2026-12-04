@@ -2,6 +2,7 @@
 pragma solidity ^0.8.26;
 
 import {IRangeCall} from "../../src/rangecall/IRangeCall.sol";
+import {RangeCallReceipts} from "../../src/rangecall/RangeCallExerciseLens.sol";
 import {IRangeCallCallback} from "../../src/rangecall/IRangeCallCallback.sol";
 
 import {IPoolManager} from "v4-core/src/interfaces/IPoolManager.sol";
@@ -350,7 +351,7 @@ contract RangeCallLaggingTrader {
         ERC20(Currency.unwrap(k.currency1)).approve(address(router), type(uint256).max);
         premium = hook.bid(id, type(uint256).max, address(this));
         router.swap(k, SwapParams(zeroForOne, -1e30, limit), PoolSwapTest.TestSettings(false, false), "");
-        hook.exercise(id, type(uint128).max, 0, hook.receipt(id).notionalQuote, "");
+        hook.exercise(id, type(uint128).max, 0, RangeCallReceipts.read(hook, id).notionalQuote, "");
     }
 }
 

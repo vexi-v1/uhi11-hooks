@@ -6,7 +6,7 @@ One LP supplies the same total liquidity and sells a single right over all, half
 
 ## What the buyer actually pays
 
-Nine local Anvil runs use the production RangeCall, the real v4 PoolManager and the official test routers. At the original close, the gross strike for the same 100 BASE is **102.020031989393413798 QUOTE** at every size. A separately mined exact-output spot swap from the same decision state costs **104.111353946834373219 QUOTE**, including the fee and price impact. Buyer lifecycle cost includes the auction premium plus the gross strike less the cash claim.
+Nine local Anvil runs use the RangeCall hook at commit `c5a04ce` (before the escrowed floor), the real v4 PoolManager and the official test routers. At the original close, the gross strike for the same 100 BASE is **102.020031989393413798 QUOTE** at every size. A separately mined exact-output spot swap from the same decision state costs **104.111353946834373219 QUOTE**, including the fee and price impact. Buyer lifecycle cost includes the auction premium plus the gross strike less the cash claim.
 
 | Share sold | Opening BASE under the right | Remaining BASE at original close | Premium | Cash claim | Net QUOTE at exercise | Lifecycle QUOTE for 100 BASE |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -50,7 +50,7 @@ Both buyer routes need one QUOTE approval on first use, each measured at 46,487 
 
 ## Reproduce
 
-With initialized submodules, Foundry, cached solc 0.8.26 and Python 3, run from the repo root.
+With initialized submodules, Foundry, cached solc 0.8.26 and Python 3, run from the repo root of a checkout of commit `c5a04ce`: the runner deploys the hook as it was before the escrowed floor (nine constructor arguments, `receipt(uint256)` on the hook), and the current hook takes a tenth `floorBps` argument and serves receipts through `RangeCallExerciseLens`, so the deploy reverts on later commits.
 
 ```sh
 python3 research/rangecall-sizing/measure.py > /tmp/rangecall-sizing.json

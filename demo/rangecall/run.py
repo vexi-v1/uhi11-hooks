@@ -25,6 +25,12 @@ MAX_SQRT_PRICE_MINUS_ONE = 1461446703485210103287273052203988822378723970341
 POOLS_SLOT = 6
 POSITIONS_OFFSET = 6
 UINT128_MASK = 2**128 - 1
+WORD_MASK = 2**256 - 1
+# The last argument is floorBps; 0 keeps a series without an escrowed floor.
+HOOK_CONSTRUCTOR = "address,address,address,uint24,int24,uint160,bool,address,uint256,uint16"
+LENS_RECEIPT = "receipt(address,uint256)"
+SERIES_SLOTS = "seriesSlots(uint256)"
+RECEIPT_WORDS = 21
 
 
 def cast(*args):
@@ -45,6 +51,81 @@ def words(raw):
 def check(condition, message):
     if not condition:
         raise RuntimeError(message)
+
+
+def _bits(value, offset, width):
+    return (value >> offset) & ((1 << width) - 1)
+
+
+def _int24_word(value):
+    return (value - (1 << 24) if value >> 23 else value) & WORD_MASK
+
+
+def receipt_from_slots(slots, base_is_currency0=None):
+    """Decode the hook's seriesSlots(id) into the 21 ABI words of RangeCallExerciseLens.receipt(hook, id).
+
+    Mirrors RangeCallReceipts.read. base_is_currency0 is a bool or a zero-argument callable; it is only
+    needed, and a callable is only invoked, when the series bought base (lpVsPlain prices that base).
+    """
+    if len(slots) != 14:
+        raise ValueError("Expected the 14 raw series slots")
+    s0, s1, s2 = slots[:3]
+    bought, strike, premium, claim_funded = slots[6], slots[7], slots[4], slots[5]
+    value = 0
+    if bought:
+        base0 = base_is_currency0() if callable(base_is_currency0) else base_is_currency0
+        if base0 is None:
+            raise ValueError("baseIsCurrency0 is needed to value bought base")
+        price = _bits(slots[12], 0, 160)
+        value = bought * price // Q96 * price // Q96 if base0 else bought * Q96 // price * Q96 // price
+    return [
+        _bits(s1, 96, 8),  # status
+        _bits(s0, 0, 160),  # curator
+        _int24_word(_bits(s0, 160, 24)),  # tickLower
+        _int24_word(_bits(s0, 184, 24)),  # tickUpper
+        _bits(s1, 40, 40),  # expiry
+        _bits(s2, 0, 128),  # liquidity
+        s2 >> 128,  # base0
+        slots[3],  # notionalQuote
+        premium,
+        claim_funded,
+        int(_bits(s1, 104, 8) != 0),  # claimPaid
+        bought,
+        strike,
+        _bits(slots[8], 0, 128),  # lpBase
+        slots[9],  # lpQuote
+        _bits(slots[10], 0, 128),  # feeBase
+        slots[10] >> 128,  # feeQuote
+        _bits(slots[12], 0, 160),  # closeSqrtPriceX96
+        _bits(slots[12], 160, 40),  # closedAt
+        (premium - claim_funded - (value - strike)) & WORD_MASK,  # lpVsPlain
+        _bits(slots[13], 0, 128),  # escrow
+    ]
+
+
+def read_receipt(read, hook, series):
+    """Read a series receipt off a hook without a lens. read(to, signature, *args) returns ABI words."""
+    return receipt_from_slots(read(hook, SERIES_SLOTS, series), lambda: read(hook, "baseIsCurrency0()") == [1])
+
+
+def slots_from_receipt(receipt, unpaid_base=0, unpaid_quote=0):
+    """Pack receipt words back into raw series slots, for offline mocks. Fields a receipt omits are zero."""
+    if len(receipt) != RECEIPT_WORDS:
+        raise ValueError("Expected a 21-word receipt")
+    tick = [w & ((1 << 24) - 1) for w in receipt[2:4]]
+    return [
+        receipt[1] | tick[0] << 160 | tick[1] << 184,
+        receipt[4] << 40 | receipt[0] << 96 | receipt[10] << 104,
+        receipt[5] | receipt[6] << 128,
+        *receipt[7:10],
+        *receipt[11:13],
+        receipt[13] | unpaid_base << 128,
+        receipt[14],
+        receipt[15] | receipt[16] << 128,
+        unpaid_quote,
+        receipt[17] | receipt[18] << 160,
+        receipt[20],
+    ]
 
 
 class Node:
@@ -123,7 +204,7 @@ def fresh_node():
 
 
 def initcode(name, signature, *args):
-    artifact = ROOT / "out/all" / (name + ".sol") / (name + ".json")
+    artifact = ROOT / (os.environ.get("FOUNDRY_OUT") or "out/all") / (name + ".sol") / (name + ".json")
     creation = json.loads(artifact.read_text())["bytecode"]["object"]
     return creation + cast("abi-encode", "ctor(" + signature + ")", *args)[2:]
 
@@ -139,8 +220,7 @@ def exercise_demo(n, present=False):
     tokens = [deploy("MockERC20", "string,string,uint8", name, name, 18) for name in ("AssetA", "AssetB")]
     base, quote = sorted(tokens, key=str.lower)
     lens = deploy("RangeCallExerciseLens", "")
-    code = initcode("RangeCallHook", "address,address,address,uint24,int24,uint160,bool,address,uint256",
-                    manager, base, quote, 500, 10, Q96, "true", admin, 10**6)
+    code = initcode("RangeCallHook", HOOK_CONSTRUCTOR, manager, base, quote, 500, 10, Q96, "true", admin, 10**6, 0)
     mined = cast("create2", "--no-random", "--threads", 1, "--deployer", FACTORY,
                  "--ends-with", "2040", "--init-code-hash", cast("keccak", code))
     hook = re.search(r"Address:\s*(0x[0-9a-fA-F]{40})", mined).group(1)
@@ -398,7 +478,7 @@ def exercise_demo(n, present=False):
                     holderRight=words(n.call(holder, hook, "balanceOf(address,uint256)", holder, 1))[0],
                     writerSharesAndPremiumClaimed=words(n.call(writer, hook, "sharesOf(uint256,address)", 1, writer)),
                     writerClaimablePremium=words(n.call(writer, hook, "claimPremium(uint256)", 1))[0],
-                    seriesReceipt=words(n.call(holder, hook, "receipt(uint256)", 1)),
+                    seriesReceipt=words(n.call(holder, lens, LENS_RECEIPT, hook, 1)),
                     liveQuote=words(n.call(holder, hook, "quote(uint256)", 1)))
 
     pre_failure = live_state()
@@ -458,7 +538,7 @@ def exercise_demo(n, present=False):
     check(after == [before[0] + bought, before[1] + claim - strike], "Holder settlement mismatch")
     check(lp_after == lp_before, "The LP's wallet changed before redemption")
     liquidity_after_exercise = range_liquidity()
-    fee_base, fee_quote = words(n.call(writer, hook, "receipt(uint256)", 1))[15:17]
+    fee_base, fee_quote = words(n.call(writer, lens, LENS_RECEIPT, hook, 1))[15:17]
     # A zero-liquidity change on the plain twin collects only fees. eth_call leaves its withdrawal intact.
     plain_fee_delta = words(n.call(control, router, MODIFY, twin, f"(200,690,0,{ZERO_WORD})", "0x"))[0]
     plain_fee_base, plain_fee_quote = plain_fee_delta >> 128, plain_fee_delta & UINT128_MASK

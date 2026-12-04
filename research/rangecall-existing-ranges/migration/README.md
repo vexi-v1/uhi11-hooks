@@ -44,7 +44,7 @@ python3 research/rangecall-existing-ranges/migration/verify.py
 python3 research/rangecall-existing-ranges/migration/verify.py --require-standing research/rangecall-existing-ranges/migration/standing-grants.json.gz
 ```
 
-To run again with fresh keys, initialize the pinned dependencies and compile. The replay needs an Ethereum archive serving the source block and its fee history. The default endpoint or `UHI_ARCHIVE_RPC` supplies reads. All signed calls run on a private Anvil. Use a new output path. Token results are deterministic, while signature calldata changes gas by small amounts.
+To run again with fresh keys, use a checkout of commit `c5a04ce`, initialize the pinned dependencies and compile. The study needs that commit because it deploys the hook as it was before the escrowed floor (nine constructor arguments) and its preview calls `receipt(uint256)` on the hook, which the current hook no longer has. The replay needs an Ethereum archive serving the source block and its fee history. The default endpoint or `UHI_ARCHIVE_RPC` supplies reads. All signed calls run on a private Anvil. Use a new output path. Token results are deterministic, while signature calldata changes gas by small amounts.
 
 ```sh
 git submodule update --init --recursive
@@ -53,7 +53,7 @@ python3 research/rangecall-existing-ranges/migration/study.py --mine /tmp/rangec
 python3 research/rangecall-existing-ranges/migration/verify.py /tmp/rangecall-migration.json
 ```
 
-For a Safe that already owns a matching ordinary NFT, give the preview the **intended, trusted RangeCall hook**, series, and a read-only RPC for that deployment. It pins the block, checks the ordinary NFT, series phase, ticks, both price boundaries and the Safe deployment, then simulates the full-position batch. A successful preview prints the unsigned transaction with its nonce, a two-minute decrease deadline, an exact WETH approval and a maximum deposit. The fork evidence includes an exact byte match between this preview and the successful signed batch. A failed or indeterminate simulation returns no signing payload. The simulation covers the inner calls at that block. Inclusion, guard behavior, owner authorizations and future state can change the outcome. This entry point supports Ethereum USDC/WETH 500, tick spacing 10, WETH as token1 and a standard Safe 1.4.1. The experiment ran the RangeCall deployment on its private fork.
+For a Safe that already owns a matching ordinary NFT, give the preview the **intended, trusted RangeCall hook** (deployed from commit `c5a04ce` or earlier, because the preview calls `receipt(uint256)` on it), series, and a read-only RPC for that deployment. It pins the block, checks the ordinary NFT, series phase, ticks, both price boundaries and the Safe deployment, then simulates the full-position batch. A successful preview prints the unsigned transaction with its nonce, a two-minute decrease deadline, an exact WETH approval and a maximum deposit. The fork evidence includes an exact byte match between this preview and the successful signed batch. A failed or indeterminate simulation returns no signing payload. The simulation covers the inner calls at that block. Inclusion, guard behavior, owner authorizations and future state can change the outcome. This entry point supports Ethereum USDC/WETH 500, tick spacing 10, WETH as token1 and a standard Safe 1.4.1. The experiment ran the RangeCall deployment on its private fork.
 
 ```sh
 python3 research/rangecall-existing-ranges/migration/prepare.py \

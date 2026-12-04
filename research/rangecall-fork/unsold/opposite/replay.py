@@ -75,7 +75,7 @@ def capture(n):
             shares=read(h, "sharesOf(uint256,address)", 1, s.address)[0],
             otherShares=read(h, "sharesOf(uint256,address)", 1, other)[0],
             hookClaims=[read(fork.MANAGER, "balanceOf(address,uint256)", h, int(t, 16))[0] for t in tokens],
-            receipt=read(h, "receipt(uint256)", 1),
+            receipt=d.read_receipt(read, h, 1),
             nonce=s.nonce(),
         )
 

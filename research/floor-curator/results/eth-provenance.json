@@ -1,0 +1,101 @@
+{
+ "chainId": 1,
+ "windowUtc": [
+  "2026-09-04",
+  "2026-12-02"
+ ],
+ "pinnedHead": 26552746,
+ "startBlock": 25900226,
+ "endBlock": 26545881,
+ "seedFromBlock": 25898426,
+ "endpoint": {
+  "label": "chainstack-eth",
+  "host": "chainstack (archive)",
+  "roles": [
+   "logs",
+   "headers",
+   "eth_call"
+  ],
+  "envVar": "CHAINSTACK_RPC_1"
+ },
+ "candidates": [
+  {
+   "venue": "v3",
+   "fee": 500,
+   "address": "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640",
+   "name": "swaps-v3-88e6a0c2",
+   "swapsInWindow": 593801,
+   "swapsBeforeWindow": 1664,
+   "usdcVolume": "6541218920.995109"
+  },
+  {
+   "venue": "v3",
+   "fee": 100,
+   "address": "0xe0554a476a092703abdb3ef35c80e0d76d32939f",
+   "name": "swaps-v3-e0554a47",
+   "swapsInWindow": 1766137,
+   "swapsBeforeWindow": 5689,
+   "usdcVolume": "4726474796.798499"
+  },
+  {
+   "venue": "v3",
+   "fee": 3000,
+   "address": "0x8ad599c3a0ff1de082011efddc58f1908eb6e6d8",
+   "name": "swaps-v3-8ad599c3",
+   "swapsInWindow": 62129,
+   "swapsBeforeWindow": 145,
+   "usdcVolume": "889467537.598855"
+  },
+  {
+   "venue": "v4",
+   "fee": 500,
+   "address": "0x000000000004444c5dc75cb358380d2e3de08a90",
+   "poolId": "0x4f88f7c99022eace4740c6898f59ce6a2e798a1e64ce54589720b7153eb224a7",
+   "name": "swaps-v4-4f88f7c9",
+   "swapsInWindow": 53146,
+   "swapsBeforeWindow": 311,
+   "usdcVolume": "5601713.928456"
+  },
+  {
+   "venue": "v3",
+   "fee": 10000,
+   "address": "0x7bea39867e4169dbe237d55c8242a8f2fcdcc387",
+   "name": "swaps-v3-7bea3986",
+   "swapsInWindow": 2798,
+   "swapsBeforeWindow": 3,
+   "usdcVolume": "1427650.100035"
+  }
+ ],
+ "selected": {
+  "venue": "v3",
+  "fee": 500,
+  "address": "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640",
+  "poolId": null,
+  "token0": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+  "token1": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+  "stockIsCurrency0": false
+ },
+ "boundaryRule": "opening = last block before 00:00 UTC, bid = first block at or after 01:59:00, decision = last block before 23:59:00; each checked against headers (ts(b) and ts(b +/- 1))",
+ "verification": {
+  "rule": "slot0().sqrtPriceX96 at every opening, bid and decision block equals the post-swap sqrtPriceX96 of the last cached swap at or before that block",
+  "checked": 270,
+  "equal": 270,
+  "mismatches": []
+ },
+ "counters": {
+  "http": 619,
+  "items": 883,
+  "rate429": 0,
+  "fetched": {
+   "headers": 0,
+   "calls": 270
+  },
+  "byLabel": {
+   "chainstack-eth": {
+    "http": 619,
+    "items": 883,
+    "rate429": 0
+   }
+  }
+ }
+}

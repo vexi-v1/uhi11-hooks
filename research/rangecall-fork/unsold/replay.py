@@ -80,7 +80,7 @@ class WriterStudy:
             "nonce": s.nonce(),
             "phase": s.read(h, "phase(uint256)", ID)[0],
             "shares": s.read(h, "sharesOf(uint256,address)", ID, s.address)[0],
-            "series": s.read(h, "receipt(uint256)", ID),
+            "series": d.read_receipt(s.read, h, ID),
             "right": s.read(h, "balanceOf(address,uint256)", s.address, ID)[0],
         }
 

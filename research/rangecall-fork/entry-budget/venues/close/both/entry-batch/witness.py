@@ -155,7 +155,7 @@ def capture():
                 return dict(
                     wallet=wallet(who),
                     right=safe.read(hook, "balanceOf(address,uint256)", who, 1)[0],
-                    series=safe.read(hook, "receipt(uint256)", 1),
+                    series=d.read_receipt(safe.read, hook, 1),
                     nonce=safe.nonce(),
                     hookGrant=safe.read(f.USDC, "allowance(address,address)", who, hook)[0],
                     tokenGrant=safe.read(f.USDC, "allowance(address,address)", who, PERMIT2)[0],

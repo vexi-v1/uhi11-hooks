@@ -1,0 +1,57 @@
+{
+  "title": "Size-aware RangeCall daily term replay on thin, high-turnover stock-token pools (Robinhood Chain 4663)",
+  "writtenUtc": "2026-12-04T03:40:00Z",
+  "writtenBefore": "Written before any size-aware outcome was computed and before any quote was taken. Known at writing time: the stage-1 ranking (research/stock-pools/results/04-top.json), the term rule of research/stock-replay/PREREG.json, the scout counts of single swaps moving the price by >= 10/20/50/100 bp (ANT 2083/705/209/87, NVDA 1557/476/81/16, SPCX 321/40/4/1, QQQ 482/97/5/0), and the Uniswap v3 QuoterV2 address (found by enumerating the v3 factory deployer's CREATE addresses; see 00_quoter.py). No term outcome of the marginal replay (research/stock-replay/results/02-*) existed when this was written.",
+  "hypothesis": "On thin, high-turnover stock-token pools a buyer of real size pays price impact in the spot pool; RangeCall physical delivery from a pre-committed range delivers that size at the strike with no impact. With real depth the buyer and the writer can both be ahead whenever gross < premium < gross + impact saved.",
+  "sample": {
+    "chainId": 4663,
+    "tokens": [
+      {"symbol": "NVDA", "pool": "0xd4eb21209c4d6093f80b5b84f5c45cc093ea14a3", "venue": "uniswap-v3 NVDA/USDG 0.05%", "role": "primary"},
+      {"symbol": "ANT", "pool": "0x75ae79fd767a7cc410ab4eed13f8d3498e878d6a", "venue": "uniswap-v3 ANT/USDG 0.05%", "role": "primary"},
+      {"symbol": "SPCX", "pool": "0xc61284332117c3fb23a2a56cceffd07f7af60029", "venue": "uniswap-v3 SPCX/USDG 0.05%", "role": "primary"},
+      {"symbol": "QQQ", "pool": "0xd60a5d14db690b7afad71f76b108071d7175597d", "venue": "uniswap-v3 QQQ/USDG 0.05%", "role": "supplementary (reported, not in the verdict)"}
+    ],
+    "excluded": "SPY (v4) is not in this study: the task names NVDA, ANT, SPCX (v3 USDG) with QQQ supplementary.",
+    "days": "Same as research/stock-replay/PREREG.json: every UTC day whose opening block already has a pool price from an earlier swap, through 2026-12-02. Price path = the cached post-swap states research/stock-replay/cache/swaps-<SYM>.json.gz (read only). Day boundary blocks are recomputed here from block headers with the same definitions (opening = last block before 00:00 UTC, bid = first block at or after 01:59:00, decision = last block before 23:59:00, exercise = decision + 1, term end = next day's opening)."
+  },
+  "sizes": {
+    "S_usd": [10000, 50000, 100000, 250000],
+    "deposit": "the writer's range holds S USD of stock at the opening price: D = S / openingPrice stock units, in the repo's 200..690-tick range above the opening centre (the range must hold S of stock, so the writer must be able to fund that much)",
+    "buyerTarget": "0.75 x D stock (the existing 0.75 target fraction)"
+  },
+  "termRule": "Identical to research/stock-replay/PREREG.json termRule (strike 200 ticks and cap 690 ticks above the opening centre rounded to 10 toward the higher stock price; 20 bp reserve of strike notional; late bid at the first block at or after 01:59 UTC, Dutch start max(reserve, min(4 x reserve, cap cash)) declining linearly 01:00-02:00; eligibility skips 'entered before bid' and 'too close' (< 50 ticks); cap latch on any swap after the bid ending beyond the far bound; exercise if price above strike at decision and exercise blocks; physical = min(0.75, remaining stock fraction)). Eligibility, outcome, premium (as a fraction of S) and the marginal gross are size-independent; the code imports the term logic from research/stock-replay/02_replay.py unchanged.",
+  "costModel": {
+    "quote": "Buyer's ordinary route = the same v3 pool, priced with the official Uniswap v3 QuoterV2 on chain 4663 (eth_call at the stated block on an archive node). Exact output of the needed stock amount, USDG in; the quote includes the 0.05% pool fee and all price impact across initialized ticks. If QuoterV2 were absent the swap would be simulated from slot0, liquidity, tick bitmap and ticks at that block; it is present, so the quoter is primary.",
+    "marginal": "marginal price = slot0 sqrtPriceX96 of the pool at the same block (cross-checked with the cached swap path)",
+    "excessCost": "Q(x) - x * marginal: fee plus price impact of buying x at once. Reported also split into fee and pure impact (impact = Q(x) * (1 - 0.0005) - x * marginal, approximately; the fee leg is reported for transparency).",
+    "routes": {
+      "wait": "C_W = Q_ex(0.75 D) at the exercise block",
+      "earlySpot": "C_E = premium + Q_ex(0.75 D - u_e), where u_e = stock bought with the premium amount at the bid block (QuoterV2 exact input of the premium in USDG)",
+      "rangeCall": "delivery: C_RC = premium + phys*D*strike - cashClaim + Q_ex((0.75 - phys) D); cap latch: premium - capCash + Q_ex(0.75 D); lapse: premium + Q_ex(0.75 D)"
+    },
+    "impactSaved": "On physical-delivery terms: saved = Q_ex(0.75 D) - Q_ex((0.75 - phys) D) - phys*D*lateMarginal (the excess cost the holder avoids by receiving phys*D from the range at the strike). On lapse and cap-latch terms the holder buys at size like everyone else: saved = 0.",
+    "buyerVsWait": "C_W - C_RC = grossMarginal + saved - premium",
+    "buyerVsEarly": "C_E - C_RC",
+    "buyerVsBetter": "min(buyerVsWait, buyerVsEarly) (the buyer against the better ordinary route)",
+    "writerVsPlainLp": "premium - grossMarginal. The plain-LP comparison is unchanged by depth (the writer's delivered stock and the plain LP's stock are both marked at the late marginal price; neither sells into the pool). Stated, not hidden.",
+    "units": "bp of S (the opening value of the deposit) and USD; before gas, financing, carry"
+  },
+  "metrics": {
+    "perTokenSize": ["eligible terms", "physical deliveries", "cap latches", "lapses", "mean premium bp", "mean impact saved bp on delivery terms and over all eligible terms", "mean buyerVsWait, buyerVsEarly, buyerVsBetter bp", "mean writerVsPlainLp bp", "buyer-ahead (vsWait > 0 and vsEarly > 0), writer-ahead (> 0), both-ahead counts and share", "premium interval on delivery terms: (grossMarginal, grossMarginal + saved) in bp, with the share of delivery terms where the pre-registered premium falls inside it", "quote failures (pool cannot fill the size)"],
+    "descriptive": ["excess cost of buying 0.75 D at once at the bid block (all eligible terms) and at the exercise block (all eligible terms), in bp"]
+  },
+  "bars": {
+    "cell": "a token-size cell passes if both-ahead holds on >= 25% of eligible terms OR (mean writerVsPlainLp >= 0 AND mean buyerVsBetter >= 0)",
+    "verdict": "the hypothesis is supported at size S if at least one primary token (NVDA, ANT, SPCX) passes at S; QQQ is reported but does not count",
+    "note": "Both-ahead on a term requires premium > grossMarginal and premium < grossMarginal + saved (and the early-spot analogue). On lapse and cap-latch terms saved = 0, so they cannot be both-ahead; the share bar therefore needs physical deliveries on >= 25% of eligible terms."
+  },
+  "variantNotPreregistered": {
+    "label": "MIDPOINT PREMIUM, NOT THE PRE-REGISTERED RULE (ex-post, uses the realised outcome)",
+    "rule": "on delivery terms where saved > 0, premium := grossMarginal + saved / 2; all other terms keep the rule premium",
+    "purpose": "shows the size of the shared surplus (saved) in USD per term at each size; it is not a tradable pricing rule"
+  },
+  "counterArguments": {
+    "aggregator": "On physical-delivery terms only (the only terms where the route matters for the comparison), the size order is also routed across the token's other liquid pools at the same block (v3 USDG/WETH pools via QuoterV2 single- and two-hop quotes; v4 USDG pools via the v4 Quoter where a pool key is known), with a greedy split in 10% chunks over each venue's quoted cost curve. Reported: saved under the aggregator route vs single pool.",
+    "twap": "Splitting over time: lower bound on remaining excess cost if the order is cut into 10 equal slices and the price fully recovers between slices = 10 x excess(0.075 D) at the exercise block (fee stays). Recovery is measured, not assumed: on the cached swap paths, for single stock-buy swaps that moved the price >= 20 bp in the last 30 days, the fraction of the move reverted after 60 s, 10 min and 60 min. TWAP also carries price drift risk that RangeCall delivery at a fixed strike does not; that is noted, not priced."
+  }
+}

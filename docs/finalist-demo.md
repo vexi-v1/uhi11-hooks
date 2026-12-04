@@ -1,68 +1,71 @@
-# RangeCall in under four minutes
+# RangeCall in four minutes
 
-My Safe already owns a RangeCall. It needs 0.75 WETH, and the LP’s sell range still has 0.683635 WETH. From the finalist repo root, with Python 3.10+ and Foundry 1.3.5 installed, run the inventory choice.
+## The sentence (15 seconds)
+
+"A stock holder's sell range earns a call premium. A fixed share of the inventory is held out of the
+pool for the buyer. So even after public swaps sweep the range and knock it out, the buyer can still
+take that share physically at the strike. The swept part settles in cash. No oracle."
+
+Do not say "guaranteed size at a known price" about the live range: swaps can empty it. Only the
+escrowed floor is firm, and only until expiry.
+
+## Part 1: the floor survives a knock-out (Robinhood Chain fork, about 2 minutes)
+
+A local Anvil fork of Robinhood Chain (4663) at block 120,990,887, the last block before
+2026-11-23 UTC, with the official v4 PoolManager and the real NVDA and USDG token contracts. NVDA is
+currency1. Two copies of the current hook sit on the same ticks: hook A with `floorBps = 2500` and
+twin B with `floorBps = 0`, next to a hookless pool. One Safe buys both rights in one transaction.
+The price path is **real but sampled**: 27 end-of-block marks of the real v3 pool on that day, each
+replayed by one trader swap per pool. The day was picked because it knocked out. The NVDA knock-out
+lands at the 14:00 UTC mark, about 4 minutes after the real crossing, because that crossing reversed
+inside its own block. A run takes about 40 s with a warm cache.
+[Receipts and caveats](../research/stock-floor/README.md)
+
+```sh
+export CHAINSTACK_RPC_4663=<archive endpoint for chain 4663>   # never written to a file
+python3 research/stock-floor/run.py --out research/stock-floor/evidence/run3
+```
+
+| Live cue | Say or show |
+| --- | --- |
+| The sale | "The LPs' NVDA range is sold as one right. A quarter of the range size again sits in escrow, outside the pool." |
+| The knock-out | "A public swap runs through the whole range. The hook closes the position inside that swap and sets aside the cash claim. The swapper's amounts are the same as with no floor." Real block 121,460,230 (14:00 UTC); local knock-out swap `0xd664f5e4…12f2`, 358,210 gas against 233,370 on the hookless pool. |
+| The exercise | "Ten hours after the knock-out the holder still exercises: 25.000000000033971108 NVDA at the strike, 3,456.569891 USDG, plus the funded 342.910202 USDG claim. The twin hook without a floor pays the same claim and delivers 0 NVDA." Safe tx `0xa6c56106…4dfd` (280,473 gas) against the twin's `claim()` `0xdcf78934…6af0`. |
+| The guard | "One atom tighter on the strike limit and the whole transaction reverts, with state unchanged." Safe tx `0x7eb4e977…3eed`: status 0, no logs, inner revert `StrikeAboveMax()`. Every captured balance, claim, phase and right is the same before and after. |
+| The writer | "On this day the floor writer ends 982.092377 USDG behind a plain LP that kept the same 25 NVDA, and the no-floor writer 313.921101 USDG behind. The holder's gain is the writer's loss. The floor buys certainty of size, not value." |
+
+## Part 2: the inventory decision (Ethereum fork, about 1 minute)
+
+This receipt comes from the hook before the floor existed. At `floorBps = 0` the current hook settles
+the same amounts. The Safe already owns a right. It needs 0.75 WETH, and the LP's range still holds
+0.683635 WETH. From the repo root, with Python 3.10+ and Foundry 1.3.5:
 
 ```sh
 python3 research/rangecall-fork/offline/replay.py inventory --evidence reviewer-inventory.json
 ```
 
-Read the `Exercised` and `Swap` entries under the same receipt, then the `Holder` balances. The LP range supplied 0.683635 WETH and an ordinary pool supplied 0.066365 WETH. The Safe ends with 0.75 WETH and 643.999172 USDC. The separate writer withdrawal appears under `After redeem`. The 3.760085-USDC premium was paid before this decision. Use a fresh evidence filename each time.
+Read the `Exercised` and `Swap` entries under the same receipt, then the `Holder` balances:
 
-An anonymous download and extraction of the [public source](https://github.com/vexi-v1/uhi11-hooks/archive/10e62fbabee9396069daa9c14323b614c5cb0bc0.tar.gz) followed by that command took **1.554 seconds** on a Mac with Python and Foundry already installed. Execution took 0.539 seconds with outbound TCP and UDP blocked. The saved fork uses chain 31337. The Safe owner authorized the choices when the checkpoint was built, and the reviewer’s new relayer signs the transaction that appears under `Mined`. [Compare the cash alternative and both LPs](../research/rangecall-fork/SAFE.md#who-accounts-for-the-holders-22030079-usdc-saving).
+- The range supplied 0.683635 WETH and an ordinary pool supplied 0.066365 WETH. The Safe ends with
+  0.75 WETH and 643.999172 USDC.
+- Taking cash and buying all 0.75 on the matched pool would leave 621.969093 USDC. The saving is
+  22.030079 USDC before gas.
+- The writer redeems 19.777109 USDC less than a matched plain LP.
 
-With Python 3.10+ and internet access on macOS or glibc Linux, use the [source with the temporary tool download](https://github.com/vexi-v1/uhi11-hooks/archive/16152930cf77719d08efca5a044800a5b76c15b7.tar.gz) and add `--fetch-foundry` to the same command. [Two signed cold starts](../research/rangecall-fork/offline/README.md#starting-with-python-alone).
+The replay restores a saved fork state, chain 31337, and needs no archive endpoint. Use a new evidence
+filename each run. Add `--fetch-foundry` on a machine with only Python.
+[Receipts and the cash alternative](../research/rangecall-fork/SAFE.md) · [Offline replay](../research/rangecall-fork/offline/README.md) · [Two hosted runs](../research/rangecall-fork/hosted/README.md)
 
-## Live presentation with a fresh Safe owner signature
+The interactive runs also work on the current hook at `floorBps = 0`, with the same token amounts as
+the committed receipts and lower gas. `python3 demo/rangecall/run.py --present` (local Anvil, no
+endpoint) took about 3 s. `research/rangecall-fork/run.py --safe --present` needs an Ethereum archive
+endpoint.
 
-For the interactive version, prepare the [Solidity build and archive access](../README.md#finalist-demo). The audience chooses which route the Safe owner signs first. The speaking cues take about two minutes.
+## Close (30 seconds)
 
-```sh
-python3 research/rangecall-fork/run.py --safe --present --evidence safe-demo.json
-```
-
-| Live cue | Say or show |
-| --- | --- |
-| Start the runner | “My Safe owns a RangeCall and needs 0.75 WETH. The LP kept its range open to other traders after selling the right.” |
-| At the prompt | Read both USDC quotes for the same 0.75 WETH. Both complete batches have been simulated for this Safe at the same block. Point to the common recipient and nonce, then the distinct unsigned Safe hash beside each quote. |
-| Choose a route | Press Enter for range inventory plus spot, or type `cash` to claim cash and buy all 0.75 WETH on spot. One Safe transaction executes both calls. Show the local receipt hash, gas and wallet balances. The owner authorizes a Safe message and signs the outer Ethereum transaction. |
-| Compare the same holder’s choices | The runner restores the same starting state and executes the other route. Read the matched-pool cost difference and extra gas from this run. The premium was paid before either choice. |
-| Close with the LP | Show the inventory-route writer control. The writer’s wallet stays unchanged during that exercise. A later redemption pays it. Compare the two LPs’ withdrawals at the same mark, including premium and fees. |
-
-Setup, approvals, the bid and swaps to the closing mark precede the prompt. The holder CLI then
-prepares both options using read-only calls. The selected batch is the first transaction signed and mined after the prompt.
-After its receipt and wallet balances appear, the runner restores the initial state for each
-alternative. Type `cancel` or use Ctrl-D to exit with both settlement plans unsigned.
-
-New evidence files identify the authorized route, Safe digest, outer transaction hash and
-settlement order under `presentationSelection`. Offline verification checks the selected plan’s
-nonce, calldata and signatures against the saved receipt. The sibling blocks share one parent.
-To observe the actual signing and submission order for both choices and cancellation, run the
-integration check with a fresh output directory.
-
-```sh
-proof=$(mktemp -d)
-for answer in enter cash cancel; do
-  python3 research/rangecall-fork/check_present_choice.py "$answer" "$proof" || exit 1
-done
-```
-
-To recover the signers and verify the saved receipts offline:
-
-```sh
-python3 research/rangecall-fork/run.py --verify safe-demo.json
-```
-
-The published sample leaves the Safe with 0.75 WETH in both branches. The exercise route spends 1,352.240743 USDC and the same-depth alternative spends 1,374.270822 USDC. The difference is 22.030079 USDC before gas. The inventory-route writer is 19.777109 USDC behind the ordinary LP at the common mark. [Verified receipt and limits](../research/rangecall-fork/SAFE.md) · [Offline 100 BASE demonstration](../demo/rangecall/PRESENT.md).
-
-A December 3 anonymous shallow clone at revision `aae2bd8` completed checkout, build, the default
-Enter choice with saved evidence, and offline signature verification in **112.0 seconds** on Apple
-Silicon. The stages took 48.2, 33.3, 29.8 and 0.8 seconds. Foundry 1.3.5 and Solidity 0.8.26 were
-already installed, and Anvil used its default storage cache. The chosen transaction contained
-the inventory transfer and the ordinary spot transfer at Ethereum block 26,423,850's fork state.
-[Read the two events with cast](../research/rangecall-fork/SAFE.md#what-moved-in-the-focal-transaction).
-
-Two fresh runners executed each audience choice first. Their signed JSON files can be verified
-offline with the same command. [Inventory-first and cash-first receipts](../research/rangecall-fork/hosted/README.md).
-
-
-A CoW customer signed a sell-kind order spending 1,400 USDC for at least 0.757277 WETH and received 0.765171 WETH. It was first recorded 15 seconds before settlement. An independent wallet on a private fork targeted that observed output and spent 1,383.473728 USDC including its earlier premium. The writer finished 15.529221 USDC behind a matched ordinary LP. The real buyer had zero USDC at the morning auction. [Fixed-budget replay of the customer’s signed limit](../research/rangecall-fork/observed-order/safe-budget/README.md) · [Output-matched replay](../research/rangecall-fork/observed-order/README.md) · [Two buyers who had already posted limit orders](../research/rangecall-fork/observed-order/STANDING.md).
+"Without price impact, the buyer's gain is the writer's loss. On 132 NVDA days the writer averaged
++9.38 bp against a plain LP and the buyer −9.38 bp against waiting. They were never both ahead. We tested whether buyers would pay to
+avoid price impact, and the data did not support it. What RangeCall sells is size: a holder who
+already plans to sell higher earns a premium, and a solver or desk buys a floor of stock that a
+running market cannot take away before expiry. All of it ran on local forks. There is no real bidder
+yet." [Limits and evidence](design-evidence.md#5-honest-limits)

@@ -74,7 +74,7 @@ class Account:
                 for a in (self.address, customer, gp, hook, pool)
             },
             "right": self.read(hook, "balanceOf(address,uint256)", self.address, 1)[0],
-            "hookReceipt": self.read(hook, "receipt(uint256)", 1),
+            "hookReceipt": d.read_receipt(self.read, hook, 1),
             "slot": self.read(pool, "slot0()"),
             "fill": self.read(gp, "filledAmount(bytes)", uid)[0],
             "allowance": self.read(f.USDC, "allowance(address,address)", customer, relayer)[0],

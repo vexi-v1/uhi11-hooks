@@ -15,7 +15,7 @@ from urllib.request import Request, urlopen
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "demo/rangecall"))
-from run import KEY, ZERO, calldata, cast, words
+from run import KEY, RECEIPT_WORDS, ZERO, calldata, cast, read_receipt, words
 
 MAINNET_MANAGER = "0x000000000004444c5dc75cb358380d2e3de08a90"
 MAINNET_QUOTER = "0x99bd42b2b22e531f283b7f8a86dff631eb16a9d1"
@@ -238,8 +238,8 @@ def decision(rpc, options):
 
     receipt = None
     if budget is not None:
-        receipt = read(hook, "receipt(uint256)", options.series)
-        if len(receipt) != 20:
+        receipt = read_receipt(read, hook, options.series)
+        if len(receipt) != RECEIPT_WORDS:
             raise ValueError("Malformed RangeCall receipt")
         out["holderQuoteBalanceRaw"] = uint(quote, "balanceOf(address)", holder)
 
@@ -260,9 +260,12 @@ def decision(rpc, options):
     capped = phase == "KnockedOut"
     if capped:
         # The live quote intentionally returns zero after closure. The receipt records the funded payout.
-        receipt = receipt or read(hook, "receipt(uint256)", options.series)
-        if len(receipt) != 20 or receipt[0] != 4 or receipt[10] != 0:
+        receipt = receipt or read_receipt(read, hook, options.series)
+        if len(receipt) != RECEIPT_WORDS or receipt[0] != 4 or receipt[10] != 0:
             raise ValueError("Expected a closed range with an unpaid knock-out claim")
+        if receipt[20]:
+            # claim() would forfeit the escrowed floor; floor delivery after a knock-out is not priced here.
+            raise ValueError("The knocked-out series still holds an escrowed floor, which this tool does not price")
         claim, inventory = receipt[9], 0
     else:
         _, claim, inventory, _, _ = read(hook, "quote(uint256)", options.series)
@@ -872,11 +875,18 @@ def main():
                         help="prepare one unsigned standard Safe transaction from this comparison")
     parser.add_argument("--scoped-spot-approval", action="store_true",
                         help="replace insufficient ordinary grants for one funded cap claim and exact BASE purchase")
+    parser.add_argument("--max-close-net-quote-raw", type=int,
+                        help="maximum net QUOTE debit in atoms for an exact BASE cashPlusSpot Safe batch")
     parser.add_argument("--deadline-seconds", type=int, default=120,
                         help="router deadline in seconds from the pinned block (default 120)")
     parser.add_argument("--human", action="store_true", help="print a wallet summary instead of JSON")
     options = parser.parse_args()
     fixed_budget = options.quote_budget_raw is not None or options.quote_budget is not None
+    if options.max_close_net_quote_raw is not None:
+        if options.safe_route != "cashPlusSpot" or fixed_budget or options.before_bid or options.liquidate:
+            parser.error("--max-close-net-quote-raw requires an exact BASE cashPlusSpot Safe purchase at close")
+        if not 0 <= options.max_close_net_quote_raw < 2**256:
+            parser.error("--max-close-net-quote-raw must be a nonnegative uint256 in QUOTE atoms")
     if options.scoped_spot_approval and (options.safe_route != "cashPlusSpot" or fixed_budget):
         parser.error("--scoped-spot-approval requires --safe-route cashPlusSpot and an exact BASE target")
     if options.spot_venues == "v3-and-v4" and options.liquidate:
@@ -909,7 +919,8 @@ def main():
             from safe_prepare import prepare
             minimum_supplied = options.min_base_raw is not None or options.min_base is not None
             result["safeBatch"] = prepare(rpc, result, options.safe_route, options.deadline_seconds,
-                                          minimum_supplied=minimum_supplied, scoped_spot_approval=options.scoped_spot_approval)
+                                          minimum_supplied=minimum_supplied, scoped_spot_approval=options.scoped_spot_approval,
+                                          max_close_net_quote_raw=options.max_close_net_quote_raw)
         canonical = rpc("eth_getBlockByNumber", hex(result["block"]["number"]), False)
         if not canonical or canonical["hash"] != result["block"]["hash"]:
             raise ValueError("Observation block changed during comparison")

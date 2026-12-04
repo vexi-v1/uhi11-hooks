@@ -61,22 +61,7 @@ interface IRangeCall {
         uint160 closeSqrtPriceX96;
         uint40 closedAt;
         int256 lpVsPlain;
-    }
-
-    /// @notice Running record of everything a curator opened.
-    struct Record {
-        uint32 opened;
-        uint32 sold;
-        uint32 unsold;
-        uint32 exercised;
-        uint32 knockedOut;
-        uint32 lapsed;
-        uint256 cumNotionalQuote;
-        uint256 cumPremium;
-        uint256 cumClaimFunded;
-        uint256 cumBaseBought;
-        uint256 cumStrikePaid;
-        int256 cumVsPlain;
+        uint256 escrow;
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -182,6 +167,13 @@ interface IRangeCall {
     /// @param sqrtPriceX96 Pool price at the closure.
     event Closed(uint256 indexed id, Status status, uint256 lpBase, uint256 lpQuote, uint160 sqrtPriceX96);
 
+    /// @notice The floor of a knocked-out series was settled: the holder bought part of it at the strike and
+    ///         the rest went to the LPs.
+    /// @param id Series id.
+    /// @param baseBought Floor base bought by the holder.
+    /// @param toLps Floor base added to the LPs' base pot.
+    event FloorSettled(uint256 indexed id, uint256 baseBought, uint256 toLps);
+
     /// @notice An LP redeemed its share of a closed series.
     /// @param id Series id.
     /// @param lp The LP.
@@ -285,6 +277,10 @@ interface IRangeCall {
     error RightNotTransferable();
     /// @notice A state-changing entry point was re-entered.
     error Reentrancy();
+    /// @notice The constructor's floor is above 10,000 basis points.
+    error InvalidFloor();
+    /// @notice The floor of a knocked-out series is still exercisable; LPs redeem after expiry.
+    error FloorPending();
 
     // ------------------------------------------------------------------------------------------------
     // State-changing functions
@@ -446,20 +442,11 @@ interface IRangeCall {
         view
         returns (uint256 price, uint256 claimNow, uint256 baseNow, uint256 strikeForAll, bool untouched);
 
-    /// @notice The receipt of a series.
+    /// @notice The raw storage slots of a series, in the order of the hook's `Series` struct. The
+    ///         `RangeCallExerciseLens` decodes them into a `Receipt`.
     /// @param id Series id.
-    /// @return The receipt.
-    function receipt(uint256 id) external view returns (Receipt memory);
-
-    /// @notice The record of a curator.
-    /// @param curator The curator.
-    /// @return The record.
-    function record(address curator) external view returns (Record memory);
-
-    /// @notice The LPs' result against the same range without the right, in quote.
-    /// @param id Series id.
-    /// @return The signed difference.
-    function lpVsPlain(uint256 id) external view returns (int256);
+    /// @return The fourteen slots.
+    function seriesSlots(uint256 id) external view returns (bytes32[14] memory);
 
     /// @notice Shares of an LP in a series.
     /// @param id Series id.

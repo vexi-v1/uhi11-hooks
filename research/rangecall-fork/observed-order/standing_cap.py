@@ -123,7 +123,7 @@ class Study(v3.VenueStudy):
             return read(hook, "balanceOf(address,uint256)", who, 1)[0]
 
         def receipt():
-            return read(hook, "receipt(uint256)", 1)
+            return d.read_receipt(read, hook, 1)
 
         def core_liquidity():
             return read(

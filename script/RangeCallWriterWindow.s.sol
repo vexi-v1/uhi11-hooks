@@ -7,6 +7,7 @@ import {FullMath} from "v4-core/src/libraries/FullMath.sol";
 import {Currency} from "v4-core/src/types/Currency.sol";
 import {PoolKey} from "v4-core/src/types/PoolKey.sol";
 import {IRangeCall} from "../src/rangecall/IRangeCall.sol";
+import {RangeCallReceipts} from "../src/rangecall/RangeCallExerciseLens.sol";
 import {RangeCallHook} from "../src/rangecall/RangeCallHook.sol";
 import {RangeCallBidWindow} from "./RangeCallBidWindow.s.sol";
 
@@ -133,7 +134,7 @@ contract RangeCallWriterWindow is RangeCallBidWindow {
         returns (Scenario memory s)
     {
         (s.shares,) = hook.sharesOf(id, lp);
-        s.totalLiquidity = hook.receipt(id).liquidity;
+        s.totalLiquidity = RangeCallReceipts.read(hook, id).liquidity;
         if (s.shares == 0) return s;
         // A below-minimum presale lot can become funded by the proposed deposit.
         uint256 now_ = vm.getBlockTimestamp();

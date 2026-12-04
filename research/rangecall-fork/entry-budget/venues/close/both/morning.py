@@ -180,7 +180,7 @@ def insufficient_balance(safe, group, wallet):
     pool = f.pool_id(f.key(key[3], hook))
 
     def observed():
-        series = safe.read(hook, "receipt(uint256)", 1)
+        series = d.read_receipt(safe.read, hook, 1)
         lower, upper = series[2:4]
         return dict(
             wallet=wallet(),

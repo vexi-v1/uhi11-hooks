@@ -1,0 +1,37 @@
+{
+  "title": "RangeCall escrowed floor on an Ethereum fork with real BTC (8 decimals) and real USDC",
+  "writtenUtc": "2026-12-03T22:05:00Z",
+  "writtenBefore": "Written before any Ethereum log, pool price, volume or BTC price path was fetched for this folder. Nothing about BTC/USDC prices in the window below was looked at.",
+  "chainId": 1,
+  "pinnedHead": {
+    "rule": "the last Ethereum block whose header timestamp is before 2026-12-03T00:00:00Z (1796256000). At writing time it is 2026-12-03T22:01Z, so 2026-12-02 is the last complete UTC day.",
+    "lastCompleteUtcDay": "2026-12-02"
+  },
+  "poolRanking": {
+    "window": "the 30 complete UTC days before the pinned head: blocks with timestamp in [2026-11-03T00:00:00Z, 2026-12-03T00:00:00Z)",
+    "eligibleCandidates": "every Uniswap v3 pool from the canonical factory 0x1F98431c8aD98523631AE4a59f267346ea31F984 for (WBTC 0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599, USDC 0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48) and (cbBTC 0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf, USDC) at fee tiers 100, 500, 3000, 10000; and every Uniswap v4 pool of the official PoolManager 0x000000000004444c5dC75cB358380D2e3dE08A90 whose Initialize event pairs WBTC or cbBTC with USDC (any fee, spacing or hook).",
+    "sideTable": "the same v3 and v4 pools paired with USDT 0xdAC17F958D2ee523a2206206994597C13D831ec7 are ranked and recorded, but are not eligible: the run must use real USDC.",
+    "volume": "sum over the pool's Swap events in the window of |USDC amount| (v3: amount of the USDC side, pool delta; v4: amount of the USDC side, swapper delta), in USDC. Pools ranked by this sum; the top eligible pool is the price source.",
+    "baseToken": "the BTC token of the winning pool (WBTC or cbBTC). Its decimals are read on chain and expected to be 8; USDC expected 6."
+  },
+  "dayRule": {
+    "days": "the 60 complete UTC days 2026-10-04 .. 2026-12-02",
+    "dayBoundaries": "opening = last block before 00:00 UTC; bid = first block at or after 01:59:00 UTC; decision = last block before 23:59:00 UTC; end = last block before the next 00:00 UTC (same definitions as research/stock-replay 01_fetch.py)",
+    "rise": "open = pool price (USDC per BTC) at the end of the opening block; high = the highest post-swap price over the pool's Swap events in blocks (opening, end]; rise = high / open - 1",
+    "geometry": "research/stock-floor (stock-replay PREREG): u = tick if BTC is currency0, else -tick; center = ceil(u_open / 10) * 10; strike edge u = center + 200; cap u = center + 690; width 490",
+    "eligibility": "the stock-replay eligibility, because the hook voids an auction whose range is entered before the sale: skip a day if any swap in (opening, bid] ends inside or beyond the strike edge ('entered before bid'), or if the bid block's price is within 50 ticks of the strike edge ('too close')",
+    "selection": "rank the 60 days by rise (descending; ties to the earlier day); the selected day is the first eligible day in that order. Every skipped day is recorded with its reason."
+  },
+  "term": {
+    "marks": "end-of-block price of the chosen pool at: the opening block; the first block at or after every whole UTC hour 01:00..23:00; the bid block; the cap block (block of the first swap after the bid block that ends beyond the cap edge, stock-replay capLatch) and the block before it, if such a swap exists; the decision block",
+    "schedule": "auction 01:00 to 02:00 UTC, reserve 20 bp, expiry next 00:00 UTC; one Safe 1.4.1 wins both auctions at the bid mark",
+    "hooks": "hook A floorBps 2500, twin hook B floorBps 0, plus a hookless plain pool; fee 500; all at the real opening sqrtPriceX96; background liquidity = the real pool's active liquidity at the opening block, uniform over a band",
+    "lot": "1 BTC target range lot (the hook fixes the exact base from the liquidity); floor = ceil(range base x 2500 / 10000) in 8-decimal units"
+  },
+  "ifNoKnockOut": {
+    "statement": "If no replayed mark after the bid is beyond the cap, the report says the real path did not knock out.",
+    "liveExercise": "REAL path: from one parent at the sampled mark after the bid with the highest BTC price that is inside or above the strike edge (if none, the decision mark), hook A live exercise takes range remainder + floor and twin B takes the remainder; lens quote = execution; conservation.",
+    "constructedSweep": "CONSTRUCTED: after the real path through the decision mark, one trader swap per pool to the price at u = cap + 10 ticks knocks both series out; the same decision branches as research/stock-floor (focal floor exercise, control claim on B, claim on A, lapse, failing txs, writers vs plain LP) run at that constructed price, labelled CONSTRUCTED everywhere."
+  },
+  "repeatability": "the full run twice into two evidence folders; compare.py allows only local Anvil block-hash fields to differ"
+}

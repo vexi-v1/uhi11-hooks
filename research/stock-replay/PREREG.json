@@ -1,0 +1,72 @@
+{
+  "title": "RangeCall daily terms on high-volume Robinhood Chain stock tokens versus the WETH/USDC result",
+  "writtenUtc": "2026-12-03T19:20:00Z",
+  "writtenBefore": "Written before any stock-token swap path was fetched or any term outcome was computed. Only the stage-1 volume ranking (research/stock-pools/results) and public earnings dates were known.",
+  "sample": {
+    "chainId": 4663,
+    "tokens": [
+      {"symbol": "NVDA", "pool": "0xd4eb21209c4d6093f80b5b84f5c45cc093ea14a3", "venue": "uniswap-v3 NVDA/USDG 0.05%", "stockIsCurrency0": false, "why": "token rank 1 by 30-day volume; highest-volume USD-quoted NVDA pool (the NVDA/WETH pool ranks higher but prices NVDA in WETH, so its path mixes ETH moves)"},
+      {"symbol": "ANT", "pool": "0x75ae79fd767a7cc410ab4eed13f8d3498e878d6a", "venue": "uniswap-v3 ANT/USDG 0.05%", "stockIsCurrency0": false, "why": "token rank 2; pool rank 1"},
+      {"symbol": "SPCX", "pool": "0xc61284332117c3fb23a2a56cceffd07f7af60029", "venue": "uniswap-v3 SPCX/USDG 0.05%", "stockIsCurrency0": true, "why": "token rank 3"},
+      {"symbol": "SPY", "pool": "0xe5923c8a8be481ec89a2ca784a2bbfa4235de6d88f92260fd66b660c4babf907", "venue": "uniswap-v4 SPY/USDG 0.05%, no hook (poolId)", "stockIsCurrency0": true, "why": "token rank 4"}
+    ],
+    "supplementary": [
+      {"symbol": "QQQ", "pool": "0xd60a5d14db690b7afad71f76b108071d7175597d", "venue": "uniswap-v3 QQQ/USDG 0.05%", "stockIsCurrency0": false, "why": "named by the owner; token rank 20. Reported, but not part of the top-4 verdict"}
+    ],
+    "days": "Every UTC calendar day from the first day whose opening block (last block before 00:00 UTC) already has a pool price from an earlier swap, through 2026-12-02 (the last complete day before the stage-1 pinned head 129,185,073 at 2026-12-03T18:10:01Z). No day is dropped, including days with few or no swaps, launch days, weekends and holidays.",
+    "pricePath": "The pool's own Swap events in chain order (post-swap sqrtPriceX96 and tick), including several swaps in one block. Pool state at a block = the last swap at or before that block. Block timestamps from headers."
+  },
+  "termRule": {
+    "source": "research/rangecall-v4/replay.py term() and research/rangecall-reserve/replay.py priced(), the rule behind the WETH/USDC 53-date result (research/rangecall-reserve/wallet-holdout)",
+    "opening": "last block before 00:00 UTC; center = opening tick rounded to a multiple of 10 toward the higher stock price",
+    "range": "sell range of the stock above the price: near (strike) bound 200 ticks and far (cap) bound 690 ticks above the center in stock-price terms. For stock = currency1 this is center-200 / center-690 in raw ticks (as WETH in the repo); for stock = currency0 it is center+200 / center+690. Width 490 ticks, the repo's width. Note: the repo centers the range on the opening price, not the bid-time price; the repo rule is used.",
+    "deposit": "one unit of stock at the opening price (all results in bp of that opening value)",
+    "auction": "late bid at the first block at or after 01:59:00 UTC; reserve 20 bp of strike notional; Dutch start = max(reserve, min(4 x reserve, cap cash)); linear decline from 01:00 to 02:00 UTC; a fill is assumed (no competing bidder, demand is not observed)",
+    "eligibility": "skip if any swap in (opening, bid] ended inside or beyond the near bound ('entered before bid'), or if the bid block's price is within 50 ticks of the near bound ('too close')",
+    "capLatch": "any swap after the bid block ending beyond the far bound latches the cap: holder receives the fixed cap cash claim, the range is fully converted, the right closes",
+    "exercise": "decision = last block before 23:59 UTC, exercise = next block; exercise if the stock price is above the strike at both and no cap latch happened through the exercise block; the holder takes min(0.75, remaining stock) physically, pays strike for it, receives the funded cash claim; any shortfall to 0.75 is bought at the exercise-block price",
+    "lapse": "no latch and no exercise: the right expires; the buyer buys 0.75 at the exercise-block price",
+    "buyerTarget": "0.75 of the opening deposit, as the WETH study's 0.75 WETH need on a 1-WETH range"
+  },
+  "metrics": {
+    "units": "bp of the opening value of the one-unit deposit; before gas, financing and carry",
+    "markModel": "marginal-size model replay at the pool's own swap prices, like research/annual-replay: every spot purchase is at the marginal pool price with no slippage; the writer is compared with a plain LP at identical ticks and liquidity, removed at the same moment (cap latch block or exercise/close), so ordinary range fees cancel",
+    "buyerVsWait": "gross - premium, gross = cash claim + physical x (late price - strike)",
+    "buyerVsEarlySpot": "gross - premium x (late price / bid-time price): the alternative spends the premium on stock at the bid block and buys the rest late",
+    "buyerAhead": "buyerVsWait > 0 AND buyerVsEarlySpot > 0",
+    "writerVsPlainLp": "premium - gross; writerAhead = writerVsPlainLp > 0",
+    "bothAhead": "buyerAhead AND writerAhead on the same term",
+    "buyerMeanForBarII": "mean over eligible terms of min(buyerVsWait, buyerVsEarlySpot), i.e. the buyer against the better ordinary route on each date (the WETH study's 'vsBoth')"
+  },
+  "bars": {
+    "i": "a token passes if bothAhead holds on at least 25% of its eligible terms",
+    "ii": "a token passes if mean writerVsPlainLp >= 0 AND mean buyer (buyerMeanForBarII) >= 0 over its eligible terms",
+    "verdict": "a token passes if (i) or (ii) holds in the primary model. RangeCall is 'better on stock tokens than on ETH' only if at least one of the top-4 tokens passes; otherwise report which side the transfer favors and by how much, versus ETH.",
+    "analyticNoteRecordedBeforeMeasuring": "In the primary marginal model buyerVsWait + writerVsPlainLp = 0 on every term by construction (the premium and the holder's gross are pure transfers; fees cancel). Hence bothAhead is impossible on any term, so bar (i) cannot pass, and bar (ii) can pass only if both means are exactly 0. The bars are kept exactly as specified; a pass would indicate a model error. The WETH result has the same structure (0 of 53 both-ahead).",
+    "sensitivityFeeInclusive": "Secondary, pre-registered, not used for the verdict: every ordinary spot purchase (wait, early spot, shortfall) pays the pool fee (5 bp for all five pools) on its quote amount; physical delivery from the range pays none. Then buyerVsWait_f = gross + physical x late price x fee - premium and buyerVsEarlySpot_f = gross + physical x late price x fee - premium x late/bid price; writer unchanged. Joint wins become possible only on physical-delivery dates. Bars (i) and (ii) are evaluated on this variant too and reported separately."
+  },
+  "subsets": {
+    "weekend": "terms whose UTC date is a Saturday or Sunday (US cash market closed for the whole term)",
+    "events": {
+      "NVDA": ["2026-11-17 (Q3 FY2027 results released after the US close that day, per NVIDIA's press release)", "2026-11-18 (first US session after the release)"],
+      "SPCX": ["2026-08-04 and 2026-08-05 (Q2 2026 results after the close on Aug 4, multiple sources)", "2026-10-20 and 2026-10-21 (Q3 2026 date from a single aggregator source, uncorroborated)"],
+      "ANT": ["no earnings release in the sample (IPO priced around 2026-11-18/19; first report expected 2027); the first full UTC day of pool trading is reported separately as a listing event"],
+      "SPY": ["ETF, no earnings"],
+      "QQQ": ["ETF, no earnings"]
+    },
+    "note": "Event dates are only reported if they fall inside a token's sample. They are descriptive subsets; no bar is applied to them separately."
+  },
+  "alsoReport": [
+    "per token: offered days, eligible terms, skips by reason, cap latches, physical deliveries, lapses, counts of buyer-ahead / writer-ahead / both-ahead, mean buyer (vs wait, vs early spot, vs both) and writer bp, mean premium bp",
+    "break-even reserve: the reserve (bp of strike notional, same 4x start and 01:59 bid) at which the mean writer result is exactly 0 on the token's sample (descriptive, not a recommendation)",
+    "the WETH/USDC reference from research/rangecall-reserve/wallet-holdout/results.json.gz: 53 eligible of 55, buyer beats both on 7, writer beats plain on 46, both on 0; values converted to bp of the late 1-WETH value where a bp comparison is shown",
+    "the single best real day for a demo, chosen by this fixed rule: among eligible terms with a physical delivery, the one with the largest fee-inclusive joint margin min(buyerVsBoth_f, writer); if none, the largest buyer gain on a cap latch; state the blocks"
+  ],
+  "supplySide": {
+    "pools": "ANT/USDG v3 (highest 30-day volume v3 stock pool in stage 1) and NVDA/USDG v3 (recompute of the 2026-11-17 finding: 425 of 660 owners with every open position above the price)",
+    "atBlock": "a head pinned at run time",
+    "count": "open positions (liquidity > 0) whose lower bound in stock-price terms is above the current price (100% stock, earning no fees now); owners (NFT holder for position-manager positions, the pool-level owner otherwise); total stock amount and USD value at the head price",
+    "geometry": "a position 'fits RangeCall geometry' if its near bound is at least 50 ticks beyond the current price (the hook's bid buffer) and its width is at least 490 ticks (it can host the repo's 200-to-690 range around some opening price); also reported: width exactly in 400-600 ticks",
+    "premium": "income at the 20 bp reserve with the 01:59 late bid (1.05 x reserve) per day, per stranded stock unit = 0.0021 x strike price; strike = the position's near bound price. Reported in USD per day for the whole stranded inventory that fits the geometry, as an upper bound assuming every unit sells one right per day; demand is not observed"
+  }
+}

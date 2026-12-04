@@ -1,204 +1,198 @@
 # RangeCall
 
-**RangeCall is our choice for the UHI11 final submission.** A Uniswap v4 LP can auction a purchase
-right over a sell range that keeps serving swaps. The holder can buy the remaining base at the
-strike and claim the sale proceeds above strike on the portion already sold. If a swap reaches the
-cap, the hook locks in the cash settlement. Ordinary swap fees belong to the LP.
+**A stock holder's sell range earns a call premium. A fixed share of the inventory is held out of the
+pool for the buyer, so even after public swaps sweep the range and knock it out, the buyer can still
+take that share physically at the strike until expiry. The swept part settles in cash. No oracle.**
 
-**My Safe needs 0.75 WETH.** It paid 3.760085 USDC earlier for the right to buy from a v4 LP’s sell range. Other traders have since bought part of the range. In one transaction the Safe takes the remaining 0.683635 WETH and buys the last 0.066365 WETH in an ordinary v4 pool.
+RangeCall is a Uniswap v4 hook (`src/rangecall`). LPs deposit base tokens (for example NVDA) into a
+hook-owned sell range above the price. The hook's curator opens the series. A Dutch auction then sells
+one transferable right over it (ERC-6909, supply one). After the sale the range stays in the pool. It
+keeps serving swaps and earning fees, and those swaps decide how much base is left to deliver. Before
+expiry the holder can buy whatever base the range still holds at the strike `K1`. It also receives a
+cash claim on the part swaps already bought. If a swap fills the whole range, the hook closes the
+position inside that swap and sets aside the capped cash claim (the "latch"). A later price reversal
+cannot undo that.
 
-### Run the holder’s transaction
+**The escrowed floor.** The curator's hook is deployed with a floor share, `floorBps`. Every deposit
+also pulls `floorBps` of its range base, which the hook holds as PoolManager claims outside the pool.
+Swaps never touch that share. A live exercise buys the range's remaining base plus the floor. After a
+knock-out the holder can still buy the floor at `K1` until expiry, or take the cash claim and give the
+floor up to the LPs. At `floorBps = 2500` the floor is 20% of the inventory. **Only the floor is firm,
+and only until expiry.** The amount left in the live range depends on swaps and can fall to zero.
 
-Download and extract the [public source used for this replay](https://github.com/vexi-v1/uhi11-hooks/archive/16152930cf77719d08efca5a044800a5b76c15b7.tar.gz), or use this finalist checkout. From its root, with Python 3.10+ and Foundry 1.3.5 (`anvil` and `cast`) installed, run this command.
+**Status: prototype. Not audited. Do not use with real funds.** MIT licensed.
+
+## Theme fit: Active Management and Curation
+
+UHI11's published theme is *Active Management and Curation* ([sponsors page](https://atrium.academy/sponsors)).
+In RangeCall each hook has one curator. Within hard limits, the curator opens each series: strike and
+width (480 to 960 ticks), reserve price (10 to 200 bp), auction schedule, term (at most 7 days) and
+size cap. The floor share is fixed when the curator's hook is deployed. Many LPs can deposit into one
+series. They share the premium, the fees and the outcome pro rata. The curator takes no fee and cannot
+touch funds. Its track record (series opened, sold, exercised, knocked out, lapsed, premium and
+result against a plain LP) can be rebuilt from the hook's events; the test suite does exactly that
+(`_tally` in the fixture). How this maps to the judging criteria
+is in [Design and evidence](docs/design-evidence.md#1-theme-fit-and-what-we-know-about-judging). That
+document marks which judging facts are public, which come from Atrium's email, and which are our
+inference.
+
+## What is new
+
+A single-sided range above the price is already an implicit covered call (Lambert 2021; Panoptic). Here
+is how RangeCall differs from the closest prior work. The full table, with sources, is in
+[Design and evidence](docs/design-evidence.md#2-what-is-new-against-prior-art).
+
+| Prior work | What it already does | What RangeCall adds |
+| --- | --- | --- |
+| Panoptic V1/V2, Stryke CLAMM | Options over concentrated liquidity. Buying removes the liquidity from the pool. | The range keeps trading after the sale. |
+| OpSwap (UHI6, Uniswap prize), Options Hook (UHI3), Lumis (UHI1, Brevis prize), Cally | Collateralised option tokens, a P2P options book, synthetic options from LP and borrowing, covered calls on any token | One auctioned right bound to one live v4 range. Delivery tracks what is left in it. |
+| Call Hook (Robinhood Chain, testnet per its site), Hedgehood (Robinhood Chain) | Covered calls on stock tokens. Per their public pages (read by an external research pass on 2026-12-04, not re-verified here), Call Hook keeps the LP's range trading at a fixed ask and settles in cash at expiry, and Hedgehood settles in cash at a Chainlink close. | A Dutch-auction price; physical delivery of the remaining stock at `K1` at any time before expiry; a latch that funds the cash claim inside the crossing swap; no oracle |
+| RangeCover (UHI10), BackStop (UHI9 prize) | Escrowed cash cover and IL insurance for LPs | (Closest to our backup FloorRange.) RangeCall escrows base for the *buyer*. |
+
+What none of them does is the combination: an auctioned, transferable, expiring right over a v4 range
+that keeps trading, with delivery tracked against the remaining inventory. A cap latch inside the
+crossing swap funds the cash claim. Since this revision, an escrowed floor also survives the latch.
+Our directory scan was by keyword and was not exhaustive, and Robinhood Chain products were checked
+only from their public pages.
+
+## Evidence
+
+| Claim | Evidence |
+| --- | --- |
+| The floor behaves as specified in both token orders | 446 RangeCall tests in 60 suites; 695 tests in 97 suites for the whole repository (CI seed 1203). Floor invariants F1–F7 are checked after every call of a stateful fuzz (64 runs × 150 calls) at `floorBps` 2500 and 10,000 in both token orders, next to the existing `floorBps = 0` run. [SPEC §0](docs/rangecall/SPEC.md#0-revision-3-the-escrowed-floor) · [RESULT](docs/rangecall/RESULT.md#the-escrowed-floor) |
+| Public swaps are unaffected | Permissions `0x2040` only (`beforeInitialize`, `afterSwap`), no return delta, static fee. A knock-out swap returns the same `BalanceDelta` as a twin hook with `floorBps = 0` (`test_F_knockOutSwap_sameDeltaAsAFloorZeroTwin`). |
+| It fits | `RangeCallHook` runtime 23,576 B, 1,000 B under EIP-170 (optimizer runs 800, no via-IR). The production hook is deployed by CREATE2 in a test. |
+| Floor after a real knock-out (Robinhood Chain fork, current hook) | Official PoolManager, real NVDA and USDG. Swaps replay the real 2026-11-23 price path (27 archive end-of-block marks) and knock out both hooks inside a trader's swap. Ten hours later the floor hook (`floorBps = 2500`) delivers 25.000000000033971108 NVDA at the strike, 3,456.569891 USDG, plus the 342.910202 USDG claim. Its `floorBps = 0` twin's `claim()` pays the same cash and 0 NVDA. SPCX (currency0) gives the same result. A selected knock-out day: the NVDA writer ends 982.092377 USDG behind a plain LP that kept the same floor shares. An independent re-derivation passed 132 of 132 checks. [research/stock-floor](research/stock-floor/README.md) · [Check](research/stock-floor/check/evidence/verify.json) |
+| Floor on the highest-volume stock token, every day (Robinhood Chain fork, current hook) | Official PoolManager, real ANT and USDG. All 13 complete days of the ANT/USDG pool (2026-11-20 to 2026-12-02) under one rule written first: 8 lapse, 2 void, 1 live exercise, 2 knock-outs. On both knock-out days the floor hook delivers 25 ANT at the strike and the `floorBps = 0` twin pays cash only. Means per day: holder +56.59 USDG with the floor against +33.92 without; writer −46.11 against −23.44 versus a plain LP (ANT rose over the sample; 13 days is not a forecast). Independently re-derived. | [research/stock-floor-ant](research/stock-floor-ant/README.md) |
+| Floor on BTC (Ethereum fork, current hook): negative on real data | Official PoolManager, real WBTC (8 decimals) and USDC. In 60 days the real path of the selected WBTC/USDC pool never passes the cap, so there is no real knock-out; the floor-after-knock-out case is shown only on a sweep labelled CONSTRUCTED. The real live exercise on the pre-registered day is below the strike and loses 1,255.23 USDC against the twin. Independently re-derived. | [research/floor-btc](research/floor-btc/README.md) |
+| Floor on real stock tokens, every day for 30 days (Robinhood Chain forks, current hook) | Official PoolManager, real NVDA, SPCX and USDG. Every UTC day from 2026-11-04 to 2026-12-03 (60 token-days, none dropped), one fork per token and day, floor 25% next to a `floorBps = 0` twin, under one rule written first. NVDA: 21 lapse, 2 void, 6 live exercise, 1 knock-out. SPCX: 22 lapse, 1 void, 1 unsold, 5 live exercise, 1 knock-out. On a typical day the holder loses the premium (median −40.41 USDG for NVDA, −35.91 for SPCX, with the floor). The positive means (NVDA +34.36, SPCX +5.37) come almost entirely from one day, 2026-11-23 (95% and 185% of the mean). The floor's effect is a transfer between holder and writer: holder with minus without the floor averages +24.04 USDG for NVDA and −0.41 for SPCX. Independently re-classified from archive data on 60 of 60 days. | [research/stock-floor-everyday](research/stock-floor-everyday/README.md) |
+| Curator table: floor share and reserve per asset (model checked against the forks) | NVDA, SPCX, ANT, QQQ and ETH on real swap paths, floor share 0 to 100%. The model matches the committed fork runs on 98 of 98 amounts (largest gap 0.0425 bp) and 15 of 15 outcomes. The floor delivers stock on 13.6% of sold days for NVDA, 15.5% SPCX, 27.3% ANT, 4.1% QQQ, 8.0% ETH. Buyer plus writer is zero on every row. The per-asset break-even reserves are in-sample and rest on single days (one day is 55% of NVDA's floor value); the first-half reserve failed out of sample on NVDA, ANT and ETH. Independently re-derived. | [research/floor-curator](research/floor-curator/README.md) |
+| Floor on a memecoin (Robinhood Chain fork, current hook) | Official PoolManager, real CASHCAT and WETH: the highest-volume eligible memecoin pool ($67.25M in 30 days; the one larger pool, MOW at $227.56M, trades against native ETH). 14 days under one rule: 6 void, 5 lapse, 3 knock-outs. On 2026-11-27 the floor delivers 55,000 CASHCAT at the strike after the knock-out and the twin pays cash only (holder +0.189522 WETH with the floor against +0.130384 without, after premiums; a difference of +0.059138 WETH). Voids dominate: the price enters the range before the bid on 6 days. The premium (26.2 bp of notional with the floor, 21.0 bp without) comes from the 20 bp reserve rule with one bidder; demand is not observed. Ethereum cross-check on PEPE: no knock-out. The verifier corrected two README statements and reproduced every computed result except two: it did not rescan the whole-chain 4663 ranking (111,847 traded pools), so "highest-volume eligible" rests on the builder's table, and it did not re-capture the inner revert reasons of the failing transactions. | [research/floor-meme](research/floor-meme/README.md) |
+| Real stock tokens on the current hook, floor 0 and 25% (Robinhood Chain fork) | The NVDA and SPCX Safe lifecycle below, ported to the current hook. At floor 0 every token amount equals the earlier run. At 25% the same Safe transaction takes 25 escrowed tokens at the strike in place of 25 spot tokens: the holder saves 317.93 USDG more on NVDA (235.82 SPCX) for 18.46 (16.49) more premium, and the writer is 273.79 (208.46) further behind a plain LP holding the floor. Same hindsight-chosen window. Independently re-derived. | [research/stock-fork-floorhook](research/stock-fork-floorhook/README.md) |
+| Curator's reserve and a falling path (Robinhood Chain fork, current hook, floor 25%) | Real NVDA and SPCX, reserve 20 to 70 bp, each cell run twice. The reserve is the curator's per-series parameter and the auction is a falling-price auction: at 70 bp the NVDA premium (323.08 USDG) is about a rough option value, and a bid 600 s in paid 3.5 times the reserve while the later bid reverted. On the falling path the holder does not exercise and loses exactly the premium; the writer is ahead by exactly that premium. On the rising path the writer is behind a plain LP at every reserve the hook allows (200 bp executed). Both paths are the week's extreme windows, chosen by a rule written first. The verifier reproduced every number and corrected the README wording. | [research/stock-fork-reserve](research/stock-fork-reserve/README.md) |
+| Real stock tokens, both token orders (Robinhood Chain fork, earlier hook without a floor) | Official PoolManager, real NVDA (currency1) and SPCX (currency0) against USDG. One Safe transaction takes 20.257560 NVDA from the range at the strike and buys the other 79.742440 NVDA on spot. That is 264.110991 USDG less than taking cash and buying all 100 on spot (SPCX: 295.572394 less). The writer ends 620.184294 USDG behind a plain LP (SPCX: 517.137829). The price window was chosen to show an exercise. [Stock fork](research/stock-fork/run.py) |
+| Ethereum finalist receipt (earlier hook without a floor) | A Safe needs 0.75 WETH. It takes the range's last 0.683635 WETH and buys 0.066365 WETH on spot in one transaction. It saves 22.030079 USDC before gas against cash plus all-spot. The writer ends 19.777109 USDC behind a plain LP. Fresh runners reproduced it. [Receipts](research/rangecall-fork/SAFE.md) · [Presenter guide](docs/finalist-demo.md) |
+
+The last two rows used hooks from before the floor (the stock fork's hook is 24,495 B, commit `c5a04ce`).
+At `floorBps = 0` the current hook passes every earlier test with unchanged expected amounts; only gas
+differs. The local demo, the Ethereum finalist fork and the holder tools' check were re-run on the
+current hook at `floorBps = 0` before this commit, and every token amount matched the committed
+receipts. Gas was lower on the successful paths (local demo: bid 275,390 → 230,273, exercise
+471,408 → 377,733), but the demo's failed stale-fill transaction uses more (148,845 → 175,621). The
+committed demo receipts, transaction hashes, signed bytes and hook address come from the pre-floor hook
+(commit `327616b`); a fresh demo run at this commit gives the same token amounts with a different hook
+address and different transaction hashes. The committed receipts, the hosted runs and their READMEs keep
+the pre-floor gas and hook addresses.
+
+## Honest limits
+
+- **No added value without price impact.** In a replay that marks trades at the pool's own price, the
+  buyer's gain equals the writer's loss on every term. On NVDA/USDG over 132 daily terms the writer
+  averaged +9.38 bp against a plain LP and the buyer −9.38 bp against waiting (−9.57 bp against the better of waiting
+  and buying early). They were never both ahead. On Ethereum WETH/USDC the buyer
+  came out ahead on 7 of 53 dates and the writer on the other 46. The floor gives size certainty, not
+  extra value. [Stock replay](research/stock-replay/results/02-summary.json) · [ETH holdout](research/rangecall-reserve/wallet-holdout/README.md)
+- **The reserved-depth idea was tested and not supported.** We asked whether a buyer would pay to
+  avoid price impact. Across four Robinhood Chain stock pools in 30 days, the 1,318 stock buys that
+  moved the price by 20 bp or more paid $17.5k of impact in total. Within 60 s, 83% of those moves
+  were reversed, almost all by other addresses. A size-aware replay reported some cells where both
+  sides came out ahead. An independent check rejected them: the SPCX passes rested on terms dropped
+  outside the pre-registration. The one remaining cell (NVDA at $250k) fails once the buyer splits the
+  order or routes across venues. [Census](research/stock-depth/census/results/03-census.json) · [Check](research/stock-depth/verify-depth/results/v5-stats.json) · [Splitting and routing](research/stock-depth/replay/results/05-counter.json)
+- **Pricing.** The floor earns no swap fees. Its upside after a knock-out has no cap, but the auction's
+  start price is capped at `capQuote(base0 + escrow)`.
+- **LPs wait.** After a knock-out with the floor still pending, every LP `redeem` reverts with
+  `FloorPending` until expiry. That holds back the LP's base, quote and fees, not only the floor, for at
+  most 7 days. The premium is not held back: `claimPremium` still pays the LP's share while the floor is
+  pending.
+- **Local only.** Every fork transaction ran on a local Anvil fork (chain 31337). Nothing has been
+  deployed to a public network, and no real bidder has priced a right.
+
+## Who it is for
+
+- **A holder who already plans to sell higher.** In the NVDA/USDG v3 pool on Robinhood Chain, about
+  360 owners hold $1.19M of all-NVDA ranges above the price. Those ranges earn no fees until the
+  price reaches them. Most sit far away or are wider than the hook allows: only 51 positions (about
+  $41k, 43 owners) have a width RangeCall accepts (480 to 960 ticks) with the near bound at least 50
+  ticks above the price, and only 2 of those (about $2.7k) are within 3% of the price. (The census's
+  looser rule, width at least 490 ticks with no upper limit, counts $1.11M.) Moving into RangeCall would
+  also mean migrating from v3 to v4 and re-cutting the range.
+  [Supply census](research/stock-replay/results/03-supply.json) · [Check](research/stock-replay/check/supply-check.json) · [Positions](research/stock-replay/results/03-stranded-NVDA.csv)
+- **A solver or desk** that wants an option on future routing. It can buy a known minimum quantity at a
+  known price, and that floor stays available even if the price runs through the range.
+
+## Rerun
+
+Requires [Foundry](https://book.getfoundry.sh/) 1.3.5 and Python 3.10+.
+
+```sh
+git submodule update --init --recursive
+FOUNDRY_PROFILE=rangecall forge test                       # 446 tests
+FOUNDRY_PROFILE=rangecall forge test --match-contract 'RangeCallFloor|RangeCallInvariantsFloor' -vv
+forge test --offline --fuzz-seed 1203                      # whole repository, 695 tests
+FOUNDRY_PROFILE=rangecall forge build --sizes 2>&1 | grep -E '\| RangeCall(Hook|ExerciseLens) '
+```
+
+`forge build --sizes` exits 1 because the test-only harness is larger than EIP-170. The hook itself is
+not.
+
+The Ethereum finalist replay needs no archive endpoint. It restores a saved fork state and mines the
+holder's Safe transaction ([details](research/rangecall-fork/offline/README.md)):
 
 ```sh
 python3 research/rangecall-fork/offline/replay.py inventory --evidence reviewer-inventory.json
 ```
 
-With only Python installed on macOS or glibc Linux, append `--fetch-foundry` to download verified temporary tools. A Mac took 148 seconds for the inventory choice and a clean Linux container took 55 for cash, starting from extracted source. [Python-only replay and receipts](research/rangecall-fork/offline/README.md#starting-with-python-alone).
+The Robinhood Chain fork runs need an archive RPC for chain 4663. The floor fork reads it from the
+environment variable `CHAINSTACK_RPC_4663` and never prints or writes it. Do not put the endpoint in
+a file in this repository. About 40 s per run with a warm cache, about 2.5 min without one:
 
-Look for `Mined` and `Holder`. A fresh local relayer signs the transaction on the saved Ethereum fork, chain 31337, using the Safe owner’s prior authorization. The relayer pays native gas at 1 gwei in this replay. The Safe goes from **0 WETH and 1,996.239915 USDC** to **0.75 WETH and 643.999172 USDC**. Taking cash and buying the same quantity on the matched ordinary pool leaves 621.969093 USDC. The holder saves **22.030079 USDC before gas**. After a separate redemption the writer finishes **19.777109 USDC behind** a matched ordinary LP at the same closing price. [Compare both signed choices](research/rangecall-fork/SAFE.md#who-accounts-for-the-holders-22030079-usdc-saving) · [Four-minute presenter guide](docs/finalist-demo.md).
+```sh
+export CHAINSTACK_RPC_4663=<archive endpoint for chain 4663>
+python3 research/stock-floor/run.py --out research/stock-floor/evidence/run3
+python3 research/stock-floor/compare.py research/stock-floor/evidence/run1 \
+  research/stock-floor/evidence/run3 research/stock-floor/evidence/repeatability-run3.json
+```
 
-Would this buyer have paid the premium? On the selected day, with 10 USDC available in the morning, buying the right saved 20.166329 USDC over buying ordinary spot in two stages. With 500 USDC available early, ordinary spot saved 9.035346 USDC. Both comparisons include gas at the two historical times. [Signed purchases across five venues](research/rangecall-fork/entry-budget/venues/close/README.md).
+`compare.py` exits 0 when only local Anvil block hashes differ.
 
-With 25 USDC available in the morning, the buyer beat both ordinary purchase strategies on seven of 53 eligible dates outside the demo. The writer beat ordinary liquidity on the other 46. In a separate 28-day sample with a 2,000-USDC total budget, either the 10- or 20-bp right could fund 14 orders, compared with 12 for each ordinary policy. The two extra orders depended on cash claims triggered inside v4. All four comparison v3 pools stayed below the cap at those events. [53 eligible offers and a signed counterexample](research/rangecall-reserve/wallet-holdout/README.md) · [28-day funding matrix](research/v4-september/FUNDING.md) · [Signed purchase on September 23](research/v4-september/budget-cap/README.md) · [Cap prices across five pools](research/v4-september/cap-marks/README.md).
+`research/stock-fork/run.py` (the earlier stock fork) still deploys the nine-argument constructor
+and reads the env file named by `UHI_4663_RPC_ENV`. Run it from a checkout of commit `c5a04ce`:
+`UHI_4663_RPC_ENV=<env file> python3 research/stock-fork/run.py --out research/stock-fork/evidence/run3`.
 
-A same-day CoW customer spent **1,400 USDC for 0.765171 WETH** and had required at least 0.757277 WETH. We replayed that budget and minimum with a separate Safe. After paying the 3.760085 USDC premium, it had 1,396.239915 USDC left. In the historical v4 pool, taking inventory then spending the balance on spot delivered **0.774193 WETH**. Taking cash then buying all the WETH delivered **0.757329 WETH**. The buyer's actual order arrived 15 seconds before settlement, and its wallet held zero USDC at the morning auction. [Observed order and funding](research/call-demand/cow-buyers/README.md) · [Both signed fixed-budget purchases](research/rangecall-fork/observed-order/safe-budget/README.md).
+## FloorRange (backup)
 
-FloorRange lets an LP reserve a fully funded sale price in exchange for a share of its fees. Across eight modeled weekly positions, the underwriter earned 1.54–1.60 USDC more per week than an ordinary funded buy range, with both portfolios held to the same close. The protected LP averaged 13.23–13.37 USDC less than ordinary liquidity. In the second four weeks its worst week improved by 18.50 USDC. [Weekly ordinary buy orders](research/floorrange-week/standing/economics/late/standing-bid/README.md) · [LP cash alternatives](research/floorrange-week/standing/economics/late/cash-reserve/README.md) · [Prior winners and finalist decision](docs/design-evidence.md#finalist-decision).
+FloorRange (`src/floorrange`) is our second hook and the backup entry. An LP pays for a fully funded
+price floor under its own position with a share of the swap fees it earns. On exercise it delivers its
+actual base into the underwriter's escrowed quote. Across eight modelled weekly positions, the
+underwriter earned 1.54–1.60 USDC more per week than an ordinary funded buy range. The protected LP
+averaged 13.23–13.37 USDC less than ordinary liquidity. Its closest prior art is BackStop (UHI9) and
+RangeCover (UHI10). [FloorRange result](docs/floorrange/RESULT.md) · [Comparison](docs/design-evidence.md#7-floorrange-the-backup)
 
-The project code is MIT-licensed. Pinned dependencies include Uniswap v4 core and periphery,
-Solmate token helpers and Forge Standard Library test utilities.
-
-**Status: prototypes. Not audited. Do not use with real funds.**
-
-| Hook | Folder | What it is |
-| --- | --- | --- |
-| RangeCall | `src/rangecall` | An LP sells a purchase right over a sell range that stays in the pool. |
-| FloorRange | `src/floorrange` | An LP pays for a fully funded price floor under its position with a share of the swap fees it earns. |
-
-Each hook has a specification under `docs/<hook>/SPEC.md` and a result note under `docs/<hook>/RESULT.md`
-(what the prototype proves, what it does not, a scenario table and gas numbers).
-
-`docs/rangecall/LP-RESEARCH.md` reports what we measured on real pools about whether a hook can make passive
-LPs better off (position-by-position rebuilds, bars fixed before measuring, independent re-derivation), the
-mechanisms that failed, and what RangeCall does and does not claim.
-
-| Hook | Tests | Hook permissions | Runtime size |
+| Hook | Tests | Permissions | Runtime size |
 | --- | ---: | --- | ---: |
-| RangeCall | 338 passing | `beforeInitialize`, `afterSwap` (0x2040) | 24,495 B |
-| FloorRange | 240 passing | `beforeInitialize`, `afterSwap` (0x2040) | 23,469 B |
+| RangeCall | 446 | `beforeInitialize`, `afterSwap` (0x2040) | 23,576 B |
+| FloorRange | 240 | `beforeInitialize`, `afterSwap` (0x2040) | 23,469 B |
 
-Both run against the real `PoolManager`, in both token orders, with a static fee, no return-delta permission,
-no owner and no price oracle.
-
-The local CREATE2 deployments used 26,472 bytes of initcode for RangeCall and 25,271 for
-FloorRange, including their constructor arguments. Their deployed runtimes leave 81 and 1,107
-bytes of headroom under the 24,576-byte limit. Each local demo records its deployment transaction
-and both byte counts. [Runtime limit](https://eips.ethereum.org/EIPS/eip-170) · [Initcode limit](https://eips.ethereum.org/EIPS/eip-3860).
-
-The full suite has 587 tests, including three shared fixture tests and six V4Quoter integration tests.
-The latter compare exact-input and exact-output quotes to executed swaps in both directions and token
-orders. They also exercise the swap that closes a RangeCall series at its cap.
-
-## Finalist demo
-
-The Safe already paid 3.760085 USDC for the right. Its decision now is how to obtain exactly
-0.75 WETH. The exercise and the ordinary swap clear in one transaction, with separate limits on
-physical delivery, the strike and the spot payment. The runner uses the Ethereum deployments of
-Safe, Uniswap v4, Universal Router, WETH, USDC and Permit2 on an isolated Anvil fork (chain 31337).
-The RangeCall, Safe, orders and receipts are local.
-
-**To make the decision offline**, start from the saved, unspent fork state. Use a checkout or extract the [pinned source archive](research/rangecall-fork/offline/README.md). These commands require Python 3.10+ and Foundry 1.3.5. Choose either route. Each launches its own local Anvil, signs a new Ethereum transaction with a fresh relayer, mines it, and shows the wallet and LP balances. The disposable Safe owner authorized both choices when the checkpoint was prepared.
-
-```sh
-python3 research/rangecall-fork/offline/replay.py inventory --evidence inventory-receipt.json
-python3 research/rangecall-fork/offline/replay.py cash --evidence cash-receipt.json
-```
-
-The archived setup and original owner signatures can also be recreated from scratch. [Checkpoint origin and offline checks](research/rangecall-fork/offline/README.md).
-
-From a fresh directory with Git, Python 3 and Foundry installed, run the following commands. The
-first build obtains Solidity 0.8.26 if needed. The fork reads a public Ethereum archive by default.
-Press Enter for range inventory plus spot, type `cash` to buy everything on spot, or type `cancel`.
-The runner signs the chosen Safe batch on the local fork. Use a new evidence filename for each run.
-
-```sh
-git clone --depth 1 --branch codex/uhi11-exercise-and-swap-design \
-  --recurse-submodules --shallow-submodules --jobs 4 https://github.com/vexi-v1/uhi11-hooks.git
-cd uhi11-hooks
-forge build
-python3 research/rangecall-fork/run.py --safe --present --evidence safe-demo.json
-python3 research/rangecall-fork/run.py --verify safe-demo.json
-```
-
-| At the holder’s decision | WETH | USDC |
-| --- | ---: | ---: |
-| Safe before either route | 0 | 1,996.239915 |
-| After exercise and ordinary spot top-up | 0.75 | 643.999172 |
-| After claiming cash and buying all 0.75 on the matched ordinary pool | 0.75 | 621.969093 |
-
-The exercise route used 52,409 extra gas in the published sample. At 1 gwei and 1,834.27 USDC/ETH,
-its saving was 21.933947 USDC after gas. The seller’s wallet stays still during exercise. A later
-redemption pays it 1,810.333464 USDC and zero WETH, including premium and fees. The ordinary LP
-received 0.683635 WETH and 576.142859 USDC. Both LP wallets started this decision with
-1.000000000000000356 WETH and zero USDC. After withdrawal, the writer held
-1.000000000000000356 WETH and 1,810.333464 USDC. The ordinary LP held
-1.683634796190046815 WETH and 576.142859 USDC. Both pools use USDC as currency0 and WETH as currency1. November 15 was the only physical exercise in the
-14-day historical sample. We chose the larger 0.75 WETH request to exercise the shortfall route.
-
-An anonymous public clone on an Apple Silicon Mac with Foundry 1.3.5 and solc already installed
-took **125.7 seconds** with Anvil’s RPC storage cache disabled. Checkout took 47.7 seconds, build
-31.7, the signed replay with an immediate Enter 45.6, and offline verification 0.6. This run
-verified four purchases and one rejected order. A spot limit one USDC atom too low rolled back the
-whole batch and left the right in the Safe. Archive and download speeds affect the time.
-[Measured revision](https://github.com/vexi-v1/uhi11-hooks/tree/1b604ab1282b468c90b2f7ffdb365b238896bf9f) · [Matched receipts, limits and gas](research/rangecall-fork/SAFE.md) · [Presenter guide](docs/finalist-demo.md).
-
-Two fresh GitHub-hosted Ubuntu runners reproduced the demo from checkout through offline signature
-verification. The inventory-first run took **104 seconds** and the cash-first run **103 seconds**.
-Each mined the selected purchase first, restored the starting state for the comparison, and verified
-that a tighter spot limit reverted the whole purchase. The signed receipts are available directly
-in this repository. [Both transactions and offline verification](research/rangecall-fork/hosted/README.md).
-
-For an existing Safe 1.4.1 holder, the read-only CLI can prepare both legs from a single block
-quote for review and signing. In the sample it saved 78,960 gas compared with sending the two
-legs separately. [Prepare an unsigned Safe transaction](tools/rangecall-holder/README.md) · [Quoted and executed amounts](research/rangecall-fork/SAFE-PREPARED.md).
-
-A first-time Safe can also bid and close with zero standing token allowances. Limiting each
-approval to its transaction reduced the first purchase from three Safe transactions to two and
-saved 134,743 gas in the matched replay. A returning buyer with sufficient allowances already
-in place used 30,907 less gas with the existing flow. Both obtained the same 0.75 WETH.
-[First-purchase balances, allowances and receipts](research/rangecall-fork/allowances/README.md).
-
-### Offline alternative
-
-With the project built, `python3 demo/rangecall/run.py --present` mines a complete 100 BASE example
-using two local v4 pools. Physical delivery saves the existing holder 2.091322 QUOTE before gas.
-This version took 81 seconds including a fresh checkout and build on the same Mac. The archived
-Safe signatures, receipts and token transfers can also be verified without an Ethereum archive.
-[100 BASE evidence](demo/rangecall/README.md) · [Local presenter guide](demo/rangecall/PRESENT.md) ·
-[Public Ubuntu run with the full test suite and both local demos](https://github.com/vexi-v1/uhi11-hooks/actions/runs/47058064940).
-
-## Compare an LP's choices
-
-[Design and evidence](docs/design-evidence.md) compares the mechanisms with earlier UHI prize recipients
-and walks through the buyer, LP and underwriter balances. To reproduce the payoff comparisons from two
-local EVM tests, run the following command after initializing the submodules:
-
-```sh
-python3 scripts/compare_scenarios.py --downside-weight 0.05
-```
-
-RangeCall buyers can [find the first affordable auction second](docs/rangecall/BID-WINDOW.md) for a
-signed maximum premium. The read-only tool uses a pinned fork and the actual hook quote.
-Before bidding they can also compare that premium with buying the whole order now or spending
-just the premium on spot. The tool reports how much WETH each choice leaves to buy and whether
-the wallet can fund it. [Pre-bid wallet comparison](tools/rangecall-holder/README.md#compare-purchases-before-paying-the-auction-premium).
-Before committing inventory, an LP can compare its own premium for keeping or adding liquidity. The
-planner shows how late a bid can arrive and still meet the LP's minimum. An unsold lot pays zero.
-[Writer planner and two executed LP claims](docs/rangecall/WRITER-WINDOW.md) · [Check whether both price limits fit the same Ethereum block](research/rangecall-fork/joint/SLOTS.md).
-They can also [check how much base a lot could deliver at a chosen price](docs/rangecall/CAPACITY.md)
-and see the exact price boundary for their minimum order before bidding.
-RangeCall holders can [preview exercise and prepare a transaction](docs/rangecall/RESULT.md#preparing-an-exercise-from-a-wallet).
-If their order exceeds the remaining inventory, the [holder comparison](tools/rangecall-holder/README.md)
-shows how much the right can deliver, what an ordinary pool would charge for the rest, and whether
-taking cash and buying the whole amount would cost less.
-If a customer cancels, a funded Safe can also compare collecting cash with exercising and selling
-the delivered BASE. The second route credited 21.014380 USDC to the demo Safe, versus 4.408968
-for cash alone. Both left its WETH balance unchanged. [Cancellation comparison and signed sale](research/rangecall-fork/order/PLANNED.md).
-FloorRange LPs can [preview wallet proceeds](src/floorrange/FloorRangeLens.sol), including fees earned on the
-account before a partial exit. The underwriter can [settle and collect its entire remaining claim in one transaction](research/v4-term-replay/README.md). Both previews use current pool state.
-
-An LP with an existing ordinary USDC/WETH v4 NFT can move a chosen portion to a matching FloorRange in one Safe transaction. The signed 1,000-USDC example saved 83,649 gas, left 80.52% of the original liquidity in the NFT, and restored the full position when the destination rejected the deposit. Across eight native-range weekly offers at 26.5916% of future fees, underwriting still lost about 1.65 USDC per offer. [LP migration and rollback](research/floorrange-week/standing/migration/README.md) · [Writer and LP returns at the original NFT ticks](research/floorrange-week/standing/economics/README.md)
-
-## Build and test
-
-Requires [Foundry](https://book.getfoundry.sh/).
-
-```bash
-git submodule update --init --recursive
-FOUNDRY_PROFILE=common forge test       # fixture smoke test
-FOUNDRY_PROFILE=rangecall forge test
-FOUNDRY_PROFILE=floorrange forge test
-FOUNDRY_FUZZ_RUNS=512 forge test --fuzz-seed 1203  # full finalist test run
-```
-
-Each hook has its own Foundry profile with its own output and cache folders.
+Both hooks run against the real `PoolManager` in both token orders, with a static fee, no
+return-delta permission, no owner and no price oracle.
 
 ## Layout
 
 ```
 src/common/BaseHook.sol     minimal hook base (callback guard, permission check)
-src/<hook>/                 the hook and its interfaces
+src/<hook>/                 the hook, its interface and lens
 test/common/HookTest.sol    fixture: real PoolManager, official test routers, two mock tokens
 test/<hook>/                tests for the hook
-docs/<hook>/                specification, progress notes, results
+docs/<hook>/                specification (SPEC.md), results (RESULT.md), build notes
+research/                   fork runs and replays; each folder states what is real and what is local
 ```
 
 ## Partner integrations
 
-None. The state-fork demo uses the public Safe 1.4.1 contracts, Permit2 and the Uniswap Universal
-Router. [Contracts and executed calls](research/rangecall-fork/SAFE.md).
+None. The fork demos use the public Safe 1.4.1 contracts, Permit2, the Uniswap Universal Router and
+V4Quoter on Ethereum and on Robinhood Chain (chain 4663), and the official Robinhood stock tokens and
+USDG on a local fork of chain 4663. [Ethereum contracts and calls](research/rangecall-fork/SAFE.md).
 
 ## License
 
