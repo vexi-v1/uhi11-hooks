@@ -189,12 +189,15 @@ swapper can use them, each only for its own caller.
   whole call. Its findings are fixed: the maximum is counted across callbacks, the output is judged by the
   caller's balance, the price ceiling is absolute (`--max-price`), and the conservation check no longer
   depends on the balances of shared contracts. The wallet ends holding the stock it bought; nothing sells it.
-- **The NVDA pool is the Uniswap v3 pool contract.** Its runtime code (22,142 bytes) was compared on
-  2026-12-04 with the USDC/WETH 0.05% pool on Ethereum: the two are byte-for-byte equal apart from four
-  address constants (factory, token0, token1 and the pool's own address), at the same offsets. Its factory
-  equals Ethereum's v3 factory apart from its own address, and `getPool` on that factory returns this pool.
-  The SPCX pool was not compared. What the stock token's issuer can do to balances and transfers was not
-  examined.
+- **The stock pools are the Uniswap v3 pool contract.** The runtime code of the NVDA, SPCX and QQQ pools
+  (22,142 bytes each) was compared on 2026-12-04 with the USDC/WETH 0.05% pool on Ethereum: byte-for-byte
+  equal apart from four address constants (factory, token0, token1 and the pool's own address). Their
+  factory equals Ethereum's v3 factory apart from its own address, and `getPool` on it returns these pools.
+- **The tokens have issuers.** The stock tokens' implementation has `pause()` and
+  `adminBurn(address,uint256)`; USDG can be paused or frozen per address. None was paused on 2026-12-04.
+  A pause during a run makes the step that moves that token revert; the step can be sent again after the
+  pause (see "If a step fails"). If a stock-token pause outlasts the series' expiry, the floor is not
+  delivered and the buyer is left with the cash claim. The run does not check for a pause first.
 - **`rehearse` passes the RPC URL to `anvil` as an argument**, so it is visible in the local process
   list while the rehearsal runs. `live` passes it only through the environment.
 - **Not tested with a password prompt or a hardware wallet.** Keystore signing was rehearsed with a
