@@ -48,7 +48,7 @@ against the committed fork evidence. Rules were written before any outcome was c
 - The floor's realised value is a tail statistic set by single days: NVDA 11-23 supplies 55% of all NVDA floor
   value (without it the value is 12.63 bp, below the 21.43 bp charged), one ANT day supplies 74%, one QQQ day 68%.
 - Day-bootstrap 90% intervals for the break-even reserve (400 draws, `check/stats.py`) include the 20 bp default on
-  NVDA, SPCX, ETH and ANT. "NVDA underpriced 0.775" and "ETH overpriced 1.32" cannot be told apart from 1.0.
+  SPCX, ETH and ANT, and on NVDA with a floor (at `floorBps = 0` the NVDA interval is 6.29 to 17.55 bp, below 20). "NVDA underpriced 0.775" and "ETH overpriced 1.32" cannot be told apart from 1.0.
 - The first-half reserve failed out of sample on NVDA, ANT and ETH.
 - What does hold: QQQ's floor is almost never used; ANT cannot be priced from 13 days; the floor share moves the
   writer's exposure to a close above the strike; buyer + writer = 0 by construction; the model matches the fork.
@@ -166,7 +166,7 @@ Holder and writer columns show mean / median in bp. "Writer at 20 bp" gives the 
     (+3.6 to +29.6 bp).
   - Reading: about 25 bp with no floor, about 29 bp at floorBps 2500, about 35 bp at 10000.
 - **ANT.** 13 days, 11 sold, in a trending, volatile window.
-  - r\* is 59 bp with no floor and 74 to 96 bp with a floor. The floor's realised value is 6.4 times what the 20 bp
+  - r\* is 59 bp with no floor and 66 to 96 bp with a floor. The floor's realised value is 6.4 times what the 20 bp
     rule charges.
   - The out-of-sample check failed badly. The first-half r\* (36 to 43 bp) left the writer 46 to 202 bp short in the
     second half, and the second half alone needs 80 to 142 bp.

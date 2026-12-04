@@ -145,7 +145,7 @@ changes, each recorded in the file with its reason and what was known when it wa
   wrong: before the `writtenUtcNote` was added (2026-12-04T02:35:20Z), the file was last modified at
   2026-12-03T23:31:35Z. The per-item `writtenUtc` values in the file are still the wrong ones; the note flags them.
   Amendment 1 was written after the pre-registered sender
-  sample had failed for PEPE and after the exact count had been computed, so the Ethereum cross-check is not
+  sample had failed for PEPE, and the exact count may already have been computed by then, so the Ethereum cross-check is not
   pre-registered in that respect. The order against the fork outcomes holds.
 
 Unchanged: the days, geometry, holder rule, proof, metrics and selection order.
@@ -201,7 +201,7 @@ ten times the premium.
 
 **"Writer vs plain LP" is not the writer's P&L.** It compares the writer with a plain LP on the same ticks. After a
 knock-out the plain LP keeps its range through the later moves. On 12-01 the price fell about 17% from the cap, where the
-series latched (+7.15% over the open), to the 23:59 mark (−11.47% from the open), so the plain LP lost much more than
+series latched (+7.16% over the open at the cap swap; the cap price itself is +7.14%), to the 23:59 mark (−11.47% from the open), so the plain LP lost much more than
 the writer, whose range was closed at the cap.
 
 ### Knock-out proof on 4663 (all three days; every check is enforced in `run.py`, the run stops on a failure)
@@ -250,7 +250,7 @@ the summary uses the claim-on-both branch, where the floor returns to writer A.
 - **11-27:** hook A tx `0x884c1038b1446717cfb27aa131f6dee104bea16859e58ec1e69834a2b5912ac1`, 441,157 gas.
   - Delivered 2,326,229,515.6 PEPE: the remainder plus the floor of 650,000,000 − 129 wei.
   - Twin B delivered 1,676,229,515.6.
-  - Lens quote = execution on both. A − B at the mark: +0.020867 WETH.
+  - Lens quote = execution on both. A − B at the mark: +0.020867 WETH after premiums (+0.023693 before premiums, the basis the CASHCAT table uses for "at mark").
 - **11-29:** the mark was only 9 ticks above the strike edge (10 by exact price ratio, +0.10%).
   - Exercise was rational, since the mark was above the strike, but A − B was −0.001464 WETH after the premiums.
 
