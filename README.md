@@ -13,11 +13,14 @@ cash claim on the part swaps already bought. If a swap fills the whole range, th
 position inside that swap and sets aside the capped cash claim (the "latch"). A later price reversal
 cannot undo that.
 
-**The escrowed floor.** The curator's hook is deployed with a floor share, `floorBps`. Every deposit
-also pulls `floorBps` of its range base, which the hook holds as PoolManager claims outside the pool.
-Swaps never touch that share. A live exercise buys the range's remaining base plus the floor. After a
-knock-out the holder can still buy the floor at `K1` until expiry, or take the cash claim and give the
-floor up to the LPs. At `floorBps = 2500` the floor is 20% of the inventory. **Only the floor is firm,
+**The escrowed floor.** The curator's hook is deployed with a floor share, `floorBps`. The whole
+deposit rests in the range until the right is sold. In the transaction that pays the premium, the hook
+first moves the floor out of the range and holds it as PoolManager claims outside the pool; if the exact
+amount cannot be removed, the sale reverts and no premium is taken. A series that is never sold never
+sets a floor aside. From the sale on, swaps never touch that share. A live exercise buys the range's
+remaining base plus the floor. After a knock-out the holder can still buy the floor at `K1` until
+expiry, or take the cash claim and give the floor up to the LPs. At `floorBps = 2500` the floor is 20%
+of the inventory. **Only the floor is firm,
 and only until expiry.** The amount left in the live range depends on swaps and can fall to zero.
 
 **Status: prototype. Not audited. Do not use with real funds.** MIT licensed.
@@ -63,9 +66,9 @@ was offline and was read from a 2026-09-19 archive capture).
 
 | Claim | Evidence |
 | --- | --- |
-| The floor behaves as specified in both token orders | 446 RangeCall tests in 60 suites; 695 tests in 97 suites for the whole repository (CI seed 1203). Floor invariants F1–F7 are checked after every call of a stateful fuzz (64 runs × 150 calls) at `floorBps` 2500 and 10,000 in both token orders, next to the existing `floorBps = 0` run. [SPEC §0](docs/rangecall/SPEC.md#0-revision-3-the-escrowed-floor) · [RESULT](docs/rangecall/RESULT.md#the-escrowed-floor) |
+| The floor behaves as specified in both token orders | 462 RangeCall tests in 60 suites; 711 tests in 97 suites for the whole repository (CI seed 1203). Floor invariants F1–F8 are checked after every call of a stateful fuzz (64 runs × 150 calls) at `floorBps` 2500 and 10,000 in both token orders, next to the existing `floorBps = 0` run. [SPEC §0](docs/rangecall/SPEC.md#0-revisions-3-and-4-the-escrowed-floor) · [RESULT](docs/rangecall/RESULT.md#the-escrowed-floor) |
 | Public swaps are unaffected | Permissions `0x2040` only (`beforeInitialize`, `afterSwap`), no return delta, static fee. A knock-out swap returns the same `BalanceDelta` as a twin hook with `floorBps = 0` (`test_F_knockOutSwap_sameDeltaAsAFloorZeroTwin`). |
-| It fits | `RangeCallHook` runtime 23,576 B, 1,000 B under EIP-170 (optimizer runs 800, no via-IR). The production hook is deployed by CREATE2 in a test. |
+| It fits | `RangeCallHook` runtime 23,493 B, 1,083 B under EIP-170 (optimizer runs 800, no via-IR). The production hook is deployed by CREATE2 in a test. |
 | Floor after a real knock-out (Robinhood Chain fork, current hook) | Official PoolManager, real NVDA and USDG. Swaps replay the real 2026-11-23 price path (27 archive end-of-block marks) and knock out both hooks inside a trader's swap. Ten hours later the floor hook (`floorBps = 2500`) delivers 25.000000000033971108 NVDA at the strike, 3,456.569891 USDG, plus the 342.910202 USDG claim. Its `floorBps = 0` twin's `claim()` pays the same cash and 0 NVDA. SPCX (currency0) gives the same result. A selected knock-out day: the NVDA writer ends 982.092377 USDG behind a plain LP that kept the same floor shares. An independent re-derivation passed 132 of 132 checks. [research/stock-floor](research/stock-floor/README.md) · [Check](research/stock-floor/check/evidence/verify.json) |
 | Floor on the highest-volume stock token, every day (Robinhood Chain fork, current hook) | Official PoolManager, real ANT and USDG. All 13 complete days of the ANT/USDG pool (2026-11-20 to 2026-12-02) under one rule written first: 8 lapse, 2 void, 1 live exercise, 2 knock-outs. On both knock-out days the floor hook delivers 25 ANT at the strike and the `floorBps = 0` twin pays cash only. Means per day: holder +56.59 USDG with the floor against +33.92 without; writer −46.11 against −23.44 versus a plain LP (ANT rose over the sample; 13 days is not a forecast). Independently re-derived. | [research/stock-floor-ant](research/stock-floor-ant/README.md) |
 | Floor on ETH, every day for 90 days (Ethereum forks, current hook) | Official PoolManager on Ethereum, real USDC (currency0) and WETH (currency1), a 10 WETH lot. Every day from 2026-09-04 to 2026-12-02, none dropped, replaying all 593,542 real swaps in each day's term on the highest-volume USDC/WETH pool. 79 lapse, 5 knock-outs, 4 live exercises, 2 void. An executed confirmation of the curator model, not a blind test: outcome and holder result agree on 90 of 90 days. Token conservation is exact on every day and the lens quote equals execution on 11 of 11 exercises. The floor cost the holder 3.34 USDC a day on average (median 12.75), and a few days set that mean (−6.46 without the largest). Fee figures use a uniform copy of real liquidity and one bidder. Independently recomputed, with 20 days re-classified from archive data and 6 re-run. | [research/eth-floor-everyday](research/eth-floor-everyday/README.md) |
@@ -79,6 +82,13 @@ was offline and was read from a 2026-09-19 archive capture).
 | Curator's reserve and a falling path (Robinhood Chain fork, current hook, floor 25%) | Real NVDA and SPCX, reserve 20 to 70 bp, each cell run twice. The reserve is the curator's per-series parameter and the auction is a falling-price auction: at 70 bp the NVDA premium (323.08 USDG) is about a rough option value, and a bid 600 s in paid 3.5 times the reserve while the later bid reverted. On the falling path the holder does not exercise and loses exactly the premium; the writer is ahead by exactly that premium. On the rising path, at the committed bid time, the writer is behind a plain LP at every reserve the hook allows (200 bp executed); an SPCX bid in the first 16 to 20 s at 123 bp or more could reach break-even. Both paths are the week's extreme windows, chosen by a rule written first. The verifier reproduced every number and corrected the README wording. | [research/stock-fork-reserve](research/stock-fork-reserve/README.md) |
 | Real stock tokens, both token orders (Robinhood Chain fork, earlier hook without a floor) | Official PoolManager, real NVDA (currency1) and SPCX (currency0) against USDG. One Safe transaction takes 20.257560 NVDA from the range at the strike and buys the other 79.742440 NVDA on spot. That is 264.110991 USDG less than taking cash and buying all 100 on spot (SPCX: 295.572394 less). The writer ends 620.184294 USDG behind a plain LP (SPCX: 517.137829). The price window was chosen to show an exercise. [Stock fork](research/stock-fork/run.py) |
 | Ethereum finalist receipt (earlier hook without a floor) | A Safe needs 0.75 WETH. It takes the range's last 0.683635 WETH and buys 0.066365 WETH on spot in one transaction. It saves 22.030079 USDC before gas against cash plus all-spot. The writer ends 19.777109 USDC behind a plain LP. Fresh runners reproduced it. [Receipts](research/rangecall-fork/SAFE.md) · [Presenter guide](docs/finalist-demo.md) |
+
+The fork rows marked "current hook" ran the revision 3 hook (23,576 B), which pulled the floor with
+every deposit. Revision 4 moves the floor out of the range at the sale instead; after the sale a series
+holds the same range and the same escrow as a revision 3 series with the same floor, so the rule those
+runs measured is unchanged, but none of them has been re-run on the revision 4 bytecode and their
+drivers still size deposits the revision 3 way.
+[SPEC §0.7](docs/rangecall/SPEC.md#07-revision-4-the-floor-leaves-the-range-at-the-sale)
 
 The last two rows used hooks from before the floor (the stock fork's hook is 24,495 B, commit `c5a04ce`).
 At `floorBps = 0` the current hook passes every earlier test with unchanged expected amounts; only gas
@@ -134,9 +144,9 @@ Requires [Foundry](https://book.getfoundry.sh/) 1.3.5 and Python 3.10+.
 
 ```sh
 git submodule update --init --recursive
-FOUNDRY_PROFILE=rangecall forge test                       # 446 tests
+FOUNDRY_PROFILE=rangecall forge test                       # 462 tests
 FOUNDRY_PROFILE=rangecall forge test --match-contract 'RangeCallFloor|RangeCallInvariantsFloor' -vv
-forge test --offline --fuzz-seed 1203                      # whole repository, 695 tests
+forge test --offline --fuzz-seed 1203                      # whole repository, 711 tests
 FOUNDRY_PROFILE=rangecall forge build --sizes 2>&1 | grep -E '\| RangeCall(Hook|ExerciseLens) '
 ```
 
@@ -178,7 +188,7 @@ RangeCover (UHI10). [FloorRange result](docs/floorrange/RESULT.md) · [Compariso
 
 | Hook | Tests | Permissions | Runtime size |
 | --- | ---: | --- | ---: |
-| RangeCall | 446 | `beforeInitialize`, `afterSwap` (0x2040) | 23,576 B |
+| RangeCall | 462 | `beforeInitialize`, `afterSwap` (0x2040) | 23,493 B |
 | FloorRange | 240 | `beforeInitialize`, `afterSwap` (0x2040) | 23,469 B |
 
 Both hooks run against the real `PoolManager` in both token orders, with a static fee, no

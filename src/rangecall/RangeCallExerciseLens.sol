@@ -134,7 +134,9 @@ library RangeCallReceipts {
     /// @dev The slot layout is the hook's `Series` struct: s0 curator | tickLower | tickUpper | auctionStart,
     ///      s1 auctionEnd | expiry | reserveBps | status | claimPaid | maxBase, s2 liquidity | base0,
     ///      s3-s7 notionalQuote, premium, claimFunded, baseBought, strikePaid, s8 lpBase | unpaidBase,
-    ///      s9 lpQuote, s10 feeBase | feeQuote, s11 unpaidQuote, s12 closeSqrtPriceX96 | closedAt, s13 escrow.
+    ///      s9 lpQuote, s10 feeBase | feeQuote, s11 unpaidQuote, s12 closeSqrtPriceX96 | closedAt, s13 escrow | floorLiquidity.
+    ///      `liquidity` is the total of the LP shares; after the sale the position in the pool holds
+    ///      `liquidity - floorLiquidity`.
     /// @param hook The hook.
     /// @param id Series id.
     /// @return r The receipt.
@@ -164,7 +166,9 @@ library RangeCallReceipts {
         v = uint256(w[12]);
         r.closeSqrtPriceX96 = uint160(v);
         r.closedAt = uint40(v >> 160);
-        r.escrow = uint128(uint256(w[13]));
+        v = uint256(w[13]);
+        r.escrow = uint128(v);
+        r.floorLiquidity = uint128(v >> 128);
         uint256 value = r.baseBought == 0
             ? 0
             : RangeCallMath.valueQuote(r.closeSqrtPriceX96, r.baseBought, RangeCallHook(address(hook)).baseIsCurrency0());

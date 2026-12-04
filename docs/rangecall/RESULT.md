@@ -6,11 +6,12 @@ Exercise closes the LP position. A qualifying swap reaching the cap while the ri
 it and funds a cash claim. At expiry an unexercised live right lapses. Anyone can then call `close` to
 withdraw the remaining position for its LPs. Revision 3 adds an escrowed floor: a fixed share of the
 inventory is held outside the pool, and the holder can buy it at the strike even after a knock-out,
-until expiry ([below](#the-escrowed-floor)). Specification: `SPEC.md` (revision 3; section 0 is the
+until expiry ([below](#the-escrowed-floor)). Revision 4 moves the floor out of the range at the sale
+instead of pulling it with every deposit. Specification: `SPEC.md` (revision 4; section 0 is the
 floor); build notes and deviations of revision 2: `PROGRESS.md`.
 
-With the floor (revision 3) the RangeCall profile passes 446 tests in 60 suites with
-`FOUNDRY_PROFILE=rangecall forge test`, and the whole repository passes 695
+With the floor (revision 4) the RangeCall profile passes 462 tests in 60 suites with
+`FOUNDRY_PROFILE=rangecall forge test`, and the whole repository passes 711
 (`forge test --offline --fuzz-seed 1203`). Revision 2 passed 338 tests in 48 suites. Add `-vv` for the
 scenario table, gas logs and U9 measurement. Not audited. No real funds.
 
@@ -56,7 +57,7 @@ purchases in both token orders. They also check a stale quote, expiry, knock-out
 encoding, the original five-argument calldata, a stale base minimum, and settlement at the exact
 minimum. With a floor, the lens also quotes the exercise of a knocked-out right for the pending
 floor (`RangeCallExerciseLensFloor*`). The lens now also serves `receipt(hook, id)`, decoded from the
-hook's `seriesSlots`. The lens has 5,179 bytes of runtime code and the hook 23,576 bytes.
+hook's `seriesSlots`. The lens has 5,226 bytes of runtime code and the hook 23,493 bytes.
 
 ## What the prototype proves
 
@@ -119,13 +120,28 @@ orders (base = `currency0` and base = `currency1`).
   baseBought` and `lpQuote == shadowQuote - claimFunded + strikePaid` for every outcome. The curator
   record is no longer stored. The tests rebuild it from events (`_tally`) and check it against the sum
   of the receipts, with a floor exercise after a knock-out counted once (I18).
-- **The production contract fits.** `RangeCallHook` is 23,576 bytes of runtime code (1,000 below
+- **The production contract fits.** `RangeCallHook` is 23,493 bytes of runtime code (1,083 below
   EIP-170) and is deployed with a real CREATE2 at a mined 0x2040 address in a test that runs a short
   life on it.
 
 ## The escrowed floor
 
-Revision 3, `SPEC.md` section 0. Every statement is a passing test in both token orders.
+Revisions 3 and 4, `SPEC.md` section 0. Every statement is a passing test in both token orders on the
+revision 4 hook. The fork figures in this section were measured on revision 3 hooks, which took the
+floor at each deposit, and have not been re-run; after the sale a revision 4 series holds the same
+range and the same escrow as a revision 3 series with the same floor (`SPEC.md` section 0.7).
+
+- **The floor leaves the range at the sale.** Deposits and withdrawals move the range amount only and
+  escrow nothing. In one unlock the winning bid removes exactly
+  `floor(liquidity × floorBps / (10,000 + floorBps))` of the position, and then pays the premium; the
+  base the removal returns becomes the escrow without leaving the PoolManager
+  (`test_F_sale_movesTheFloorOutOfTheRange`). A bid whose premium is not paid, or whose removal
+  returns quote or fees, reverts as a whole and takes no premium
+  (`test_F_sale_unpaidPremium_leavesTheFloorInTheRange`,
+  `test_F_sale_removalThatIsNotAllBase_revertsWhole`, `test_F_sale_feesOnThePosition_revertsWhole`).
+  `maxBase` caps the whole deposit (`test_F_maxBase_capsTheWholeDeposit`), and `quote` gives the price
+  a bid in the same block pays (`test_F_quote_auctionPriceAndAmounts_matchTheSale`). An unsold series returns every token from the
+  range (`test_F_unsold_everyTokenComesBackFromTheRange`).
 
 - **`floorBps = 0` is revision 2.** Every earlier test passes at `floorBps = 0` with unchanged
   expected amounts; only gas changed. With the floor set, a knock-out swap returns the same
@@ -141,7 +157,8 @@ Revision 3, `SPEC.md` section 0. Every statement is a passing test in both token
   escrow plus the unpaid base of every series, and each escrow equals a ghost ledger (F1). For every
   closed series `x + feeBase + escrowAtSale == baseBought + lpBase + escrow` (F2, I9). The closure
   fields of a knocked-out series change exactly once, when the escrow settles (I25). Deposits and
-  withdrawals move exact floor amounts, and the last LP to leave takes the remainder (F6, F7). This
+  withdrawals move exact range amounts, no escrow exists before a sale or after the last LP leaves, and
+  a sold series holds exactly the floor liquidity its sale removed (F6, F7, F8). This
   runs in four stateful configurations (`floorBps` 2500 and 10,000, both token orders), and a
   deterministic walk takes every settlement path (`test_V3_floorWalk_everySettlementPath`).
 - **On a fork with real stock tokens.** On a local fork of Robinhood Chain (4663) with the official
@@ -176,8 +193,11 @@ Revision 3, `SPEC.md` section 0. Every statement is a passing test in both token
   also reaches states a public call cannot (a "live" series with zero or dust liquidity); the latch after
   a real sale is covered by the scenario, decimals, wide, expiry, exercise and V2 tests.
 - **Not tested:** `PaymentMismatch` (needs a fee-on-transfer token, out of scope), `UnexpectedDelta` in
-  `withdraw`, and the defensive sign checks on removal amounts.
-- **The size margin is 1,000 bytes.** Revision 3 made room by moving the receipt and the curator record
+  `withdraw`, and the defensive sign checks on removal amounts. At the sale, the fee check and the
+  exact-base check are not tested separately: every state a test reaches with fees on the position also
+  returns quote, so the no-quote check fires first, and v4's rounding always returns exactly
+  `baseOf(floorLiquidity)`.
+- **The size margin is 1,083 bytes.** Revision 3 made room by moving the receipt and the curator record
   out of the hook. A larger addition will still need the size measures of deviation 4 or a split.
 - **Routing cost.** A trader crossing a cap still pays for closing the position. See the paired measurements under Gas.
 - The [signed Anvil demo](../../demo/rangecall/README.md) mines a CREATE2 address and exercises the deployed hook through a wallet. Routing by a public interface and live network deployment remain unverified.
@@ -356,10 +376,10 @@ Logged by the tests (`-vv`); measured inside the test, indicative only.
 Contract size of that build: `RangeCallHook` runtime 24,495 B, creation bytecode 26,184 B, nine
 constructor arguments.
 
-Contract size of revision 3 (`FOUNDRY_PROFILE=rangecall forge build --sizes --skip "test/**"`):
-`RangeCallHook` runtime 23,576 B, compiled creation bytecode 25,371 B, runtime margin 1,000 B. The
+Contract size of revision 4 (`FOUNDRY_PROFILE=rangecall forge build --sizes --skip "test/**"`):
+`RangeCallHook` runtime 23,493 B, compiled creation bytecode 25,288 B, runtime margin 1,083 B. The
 CREATE2 deployment appends ten 32-byte constructor arguments, bringing the actual initcode to
-25,691 B. `RangeCallExerciseLens` runtime 5,179 B.
+25,608 B. `RangeCallExerciseLens` runtime 5,226 B. Revision 3 was 23,576 B and 5,179 B.
 
 ## Tests by invariant
 
@@ -395,10 +415,10 @@ inside `onExercise` (fix round 1 removed a check after the entry point returned,
 | I23 | `RangeCallInvariants.test_I23_noPrivilege`, `RangeCallSeries.test_I23_curator_hasNoOtherPower` |
 | I24 | `RangeCallReceipt.test_I24_I25_I18_recordAndLedgers_overEveryOutcome`, `RangeCallExercise.test_I6_I4_I24_callbackSwapLatchesASecondSeries`, `RangeCallWatch.test_I6_I24_slot1Latches_slot0LiveUnchanged`, `RangeCallWatch.test_I6_I24_freedSlot0Reused_whileSlot1Live_thenSlot1Latches`, `RangeCallInvariants.invariant_V1_I3_I6_I16_I24_I25`, `RangeCallInvariants.test_V2_deterministicWalk_everyActionSucceeds` |
 | I25 | `RangeCallPremium.test_I17_I25_premiumAndRedeem_everyOrder_identicalPayouts`, `RangeCallPremium.test_I17_I25_premiumAndRedeem_everyOrder_afterExerciseWithFees`, `RangeCallReceipt.test_I24_I25_I18_recordAndLedgers_overEveryOutcome`, `RangeCallInvariants.invariant_V1_I3_I6_I16_I24_I25` |
-| F1, F2, F3, F5, F7 | `RangeCallInvariants.invariant_V1_I3_I6_I16_I24_I25` in `RangeCallInvariantsFloor{2500,10000}Base{0,1}Test`, `RangeCallInvariantsFloor.test_V3_floorWalk_everySettlementPath` |
+| F1, F2, F3, F5, F7, F8 | `RangeCallInvariants.invariant_V1_I3_I6_I16_I24_I25` in `RangeCallInvariantsFloor{2500,10000}Base{0,1}Test`, `RangeCallInvariantsFloor.test_V3_floorWalk_everySettlementPath` |
 | F4 | `RangeCallFloor.test_F4_latchInAThirdPartySwap_thenTheFloorAtTheStrike`, `RangeCallInvariants.invariant_V1_I3_I6_I16_I24_I25` (floor configurations) |
 | F5 | `RangeCallFloor.test_F5_I13_latchExpiryRedeem_releasesTheFloor_claimStillPays` |
-| F6 | `RangeCallFloor.test_F_depositWithdraw_threeLpsInEveryOrder_lastLeavesNoEscrow`, the V1 handler's deposit and withdraw actions |
+| F6 | `RangeCallFloor.test_F_depositWithdraw_threeLpsInEveryOrder_nothingEscrowedBeforeTheSale`, `RangeCallFloor.test_F_sale_movesTheFloorOutOfTheRange`, the V1 handler's deposit, withdraw and bid actions |
 | Floor, other | `RangeCallFloor.test_F_knockOutSwap_sameDeltaAsAFloorZeroTwin`, `RangeCallFloor.test_F_record_latchedFloorExercise_countsTheSeriesOnce`, `RangeCallFloor.test_F_constructor_invalidFloor`, `RangeCallFloor.test_F_maxFloor_minLot_widestRange_latchNeverRevertsTheSwap` |
 | I26 | `RangeCallExercise.test_I26_pushUnderTheStrike_thenThePushProofCall`, `RangeCallExercise.test_I26_smallTradesBreakQuoteCopiedGuards_notThePushProofCall`, `RangeCallExercise.testFuzz_I26_pushProofCall_afterAnyStrangerSwap` |
 

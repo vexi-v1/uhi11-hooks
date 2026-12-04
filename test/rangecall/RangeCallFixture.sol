@@ -483,7 +483,8 @@ abstract contract RangeCallFixture is HookTest {
     function _expectExercise(uint256 id, uint256 baseToBuy) internal view returns (Ex memory e) {
         IRangeCall.Receipt memory r = hook.receipt(id);
         (int24 lo, int24 hi) = (r.tickLower, r.tickUpper);
-        (e.x, e.y) = _principal(lo, hi, r.liquidity);
+        // The position in the pool: the shares less the liquidity the sale moved out as the floor.
+        (e.x, e.y) = _principal(lo, hi, r.liquidity - hook.harnessSeries(id).floorLiquidity);
         (e.feeBase, e.feeQuote) = _pendingFees(id);
         e.base0 = r.base0;
         e.sold = e.base0 - e.x;

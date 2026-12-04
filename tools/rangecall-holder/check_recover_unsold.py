@@ -70,8 +70,8 @@ class Chain:
         assert tx["from"] == HOLDER
         sig = self.selectors[tx["data"][:10]]
         self.calls.append(sig)
-        closed = slots_from_receipt([6, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 21, 37] + [0] * 6)
-        pre = slots_from_receipt([1, 0, 0, 0, 0, 10] + [0] * 15)
+        closed = slots_from_receipt([6, 0, 0, 0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 21, 37] + [0] * 7)
+        pre = slots_from_receipt([1, 0, 0, 0, 0, 10] + [0] * 16)
         if sig == "simulateAndRevert(address,bytes)":
             raise Reverted("reverted", encoded(int(self.sim), 0))
         if sig == "aggregate((address,bytes)[])":

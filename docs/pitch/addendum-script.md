@@ -29,7 +29,7 @@ total must still fit in 5 minutes.
 
 The floor, in one sentence (Shot 2): *each deposit puts an extra share of stock outside the pool,
 where swaps cannot reach it, and the holder can buy that share at the strike until expiry, even
-after a knock-out.* Source: [SPEC §0](../rangecall/SPEC.md#0-revision-3-the-escrowed-floor).
+after a knock-out.* Source: [SPEC §0](../rangecall/SPEC.md#0-revisions-3-and-4-the-escrowed-floor).
 
 The one number: 25 NVDA delivered at the strike after the knock-out, against 0 on the twin. The
 exact amount is 25.000000000033971108 NVDA. Source:

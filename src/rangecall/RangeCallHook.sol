@@ -25,9 +25,11 @@ import {SafeTransferLib} from "solmate/src/utils/SafeTransferLib.sol";
 
 /// @title RangeCallHook
 /// @notice LPs place base tokens in a hook-owned sell range above the pool price. The hook auctions one
-///         transferable purchase right over that range. The range stays in the pool, serving swaps and earning
-///         fees, until the right is exercised, the range is completely filled (knock-out, inside the swap that
-///         fills it), or the right expires. One deployment serves exactly one pool, created by the constructor.
+///         transferable purchase right over that range. Every deposited token is in the range until the
+///         right is sold; the sale itself moves the floor's share out of the range and holds it for the
+///         holder. The rest stays in the pool, serving swaps and earning fees, until the right is exercised,
+///         the range is completely filled (knock-out, inside the swap that fills it), or the right expires.
+///         One deployment serves exactly one pool, created by the constructor.
 /// @dev Permissions: `beforeInitialize` and `afterSwap` only (address flags 0x2040). Static fee, no
 ///      return-delta permission, no owner, no upgrade, no oracle. Every amount the hook owes is held as
 ///      ERC-6909 claims on the PoolManager and counted per series.
@@ -124,8 +126,12 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         uint256 unpaidQuote;
         uint160 closeSqrtPriceX96;
         uint40 closedAt;
-        // Floor base still owed to the holder, held as the hook's ERC-6909 claims; 0 once settled.
+        // Floor base still owed to the holder, held as the hook's ERC-6909 claims; 0 before the sale and
+        // once settled.
         uint128 escrow;
+        // Liquidity the sale moved out of the range to fund the floor; 0 before the sale. The position in
+        // the pool holds `liquidity - floorLiquidity`; `liquidity` stays the total of the LP shares.
+        uint128 floorLiquidity;
     }
 
     /// @dev Arguments of an exercise, carried into the hook's unlock.
@@ -178,7 +184,8 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
     address public immutable curator;
     /// @notice Smallest `strikeQuote(base0)` that may be sold, in quote wei.
     uint256 public immutable minLotQuote;
-    /// @notice Floor held out of the pool for the holder, in basis points of the range base.
+    /// @notice Floor the sale moves out of the range for the holder, in basis points of the base that stays
+    ///         in the range.
     uint16 public immutable floorBps;
 
     uint256 internal watch;
@@ -201,7 +208,7 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
     /// @param baseIsCurrency0_ Whether the base is `currency0`.
     /// @param curator_ The curator.
     /// @param minLotQuote_ Minimum lot in quote wei, at least `MIN_LOT_QUOTE_FLOOR`.
-    /// @param floorBps_ Floor in basis points of the range base, at most 10,000.
+    /// @param floorBps_ Floor in basis points of the base left in the range at the sale, at most 10,000.
     constructor(
         IPoolManager poolManager_,
         Currency currency0_,
@@ -362,12 +369,9 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         if (block.timestamp + WITHDRAW_CUTOFF >= s.auctionStart) revert WithdrawClosed();
         LpPosition storage lp = lpPositions[id][msg.sender];
         if (lp.shares < liquidity) revert InsufficientShares();
-        // The pro-rata floor share, taken before the liquidity falls; the last LP gets exactly the remainder.
-        uint256 floorOut = FullMath.mulDiv(s.escrow, liquidity, s.liquidity);
-        s.escrow -= uint128(floorOut);
         lp.shares -= liquidity;
         s.liquidity -= liquidity;
-        baseOut = _unlock(ACTION_WITHDRAW, id, msg.sender, liquidity, floorOut);
+        baseOut = _unlock(ACTION_WITHDRAW, id, msg.sender, liquidity, 0);
         emit Withdrawn(id, msg.sender, liquidity, baseOut);
     }
 
@@ -387,18 +391,21 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         if (_traded(id, s)) revert RangeTraded();
         // 4. Distance from the strike (decision D7); a tick inside the range has a negative distance.
         if (_distance(s.tickLower, s.tickUpper) < MIN_BID_DISTANCE_TICKS) revert TooCloseToStrike();
-        // 5. Minimum lot, an empty lot included.
-        (uint256 base0, uint256 notional) = _lot(s);
+        // 5. Minimum lot, an empty lot included. The lot is the range as the sale leaves it: the floor's
+        //    share of the liquidity moves out of the range in this call, and not before.
+        (uint256 base0, uint256 notional, uint128 floorLiquidity, uint256 floorBase) = _lot(s);
         if (notional < minLotQuote) revert LotTooSmall();
         if (to == address(0)) revert ZeroAddress();
-        price = _auctionPrice(s, base0, notional);
+        price = _auctionPrice(s, base0, notional, floorBase);
         if (price > maxPrice) revert PriceAboveMax();
 
         _goLive(id, base0, notional);
         s.premium = price;
         s.unpaidQuote += price;
+        s.floorLiquidity = floorLiquidity;
         _mintRight(to, id);
-        _unlock(ACTION_BID, id, msg.sender, price, 0);
+        // The premium comes in and the floor leaves the range inside one unlock: both happen or neither.
+        _unlock(ACTION_BID, id, msg.sender, price, floorLiquidity);
         emit Sold(id, msg.sender, to, price, base0, notional);
     }
 
@@ -563,20 +570,21 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
             _send(quoteCurrency, account, b);
             return "";
         }
-        if (action == ACTION_BID) {
-            // §7.4: the bidder pays the premium into the PoolManager; the hook keeps it as claims.
-            _pull(quoteCurrency, account, a);
-            _mintClaims(quoteCurrency, a);
-            return "";
-        }
         if (action == ACTION_CLOSE) {
             _closeSeries(id);
             return "";
         }
-        // Deposit (§7.2) or withdrawal (§7.3).
+        // Deposit (§7.2), withdrawal (§7.3) or sale (§7.4): `a` liquidity in, or `a` (for a sale, `b`) out.
+        int256 liquidityDelta = int256(a);
+        if (action == ACTION_BID) {
+            // The floor's liquidity leaves the range first; a hook without a floor makes no liquidity
+            // call. The bidder pays the premium last, so no token call runs before the removal.
+            if (b == 0) return _pullPremium(quoteCurrency, account, a);
+            liquidityDelta = int256(b);
+        }
+        if (action != ACTION_DEPOSIT) liquidityDelta = -liquidityDelta;
         Series storage s = series[id];
-        (BalanceDelta callerDelta, BalanceDelta feesAccrued) =
-            _modify(id, s, action == ACTION_DEPOSIT ? int256(a) : -int256(a));
+        (BalanceDelta callerDelta, BalanceDelta feesAccrued) = _modify(id, s, liquidityDelta);
         (int128 baseAmount, int128 quoteAmount) = baseIsCurrency0
             ? (callerDelta.amount0(), callerDelta.amount1())
             : (callerDelta.amount1(), callerDelta.amount0());
@@ -584,21 +592,29 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         if (action == ACTION_DEPOSIT) {
             if (baseAmount >= 0) revert UnexpectedDelta();
             uint256 baseIn = uint256(-int256(baseAmount));
-            // The floor: `floorBps` of the range base, rounded up, pulled with it and held as claims.
-            uint256 floorIn = FullMath.mulDivRoundingUp(baseIn, floorBps, BPS);
-            baseIn += floorIn;
             if (baseIn > b) revert BaseInAboveMax();
             _pull(base, account, baseIn);
-            _mintClaims(base, floorIn);
-            s.escrow += uint128(floorIn);
             return abi.encode(baseIn);
         }
         if (baseAmount < 0) revert UnexpectedDelta();
-        // `b` is the withdrawn floor share: burn those claims and send it with the range base.
-        _burnClaims(base, b);
-        uint256 baseOut = uint256(int256(baseAmount)) + b;
+        uint256 baseOut = uint256(int256(baseAmount));
+        if (action == ACTION_BID) {
+            // The floor: exactly the base of the liquidity moved out, or the sale reverts as a whole. It
+            // stays in the PoolManager as the hook's claims until it is settled.
+            if (baseOut != _baseOf(uint128(b), s)) revert UnexpectedDelta();
+            _mintClaims(base, baseOut);
+            s.escrow = uint128(baseOut);
+            return _pullPremium(quoteCurrency, account, a);
+        }
         _take(base, account, baseOut);
         return abi.encode(baseOut);
+    }
+
+    /// @dev The bidder pays the premium into the PoolManager; the hook keeps it as claims.
+    function _pullPremium(Currency quoteCurrency, address bidder, uint256 amount) private returns (bytes memory) {
+        _pull(quoteCurrency, bidder, amount);
+        _mintClaims(quoteCurrency, amount);
+        return "";
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -622,22 +638,20 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         // lot a sale would fix now, `Live` what an exercise in this block finds. `Void`, `Lapsed` and every
         // closed phase report zeros (deviation 10).
         Phase p = _phase(id);
-        if (p != Phase.Open && p != Phase.Auction && p != Phase.Live) return (0, 0, 0, 0, untouched);
-        (uint256 lotBase, uint256 notional) = p == Phase.Live ? (uint256(s.base0), s.notionalQuote) : _lot(s);
-        if (p == Phase.Auction) price = _auctionPrice(s, lotBase, notional);
-        if (s.liquidity != 0) {
+        if (p == Phase.Open || p == Phase.Auction) {
+            // Before the sale every token is in the range and the range is untouched: the lot and the
+            // floor are the split a sale in this block would make, and there is no claim yet.
+            (uint256 lotBase, uint256 notional,, uint256 floorBase) = _lot(s);
+            if (p == Phase.Auction) price = _auctionPrice(s, lotBase, notional, floorBase);
+            baseNow = lotBase + floorBase;
+            strikeForAll = _strikeQuote(baseNow, s);
+        } else if (p == Phase.Live) {
             uint256 y;
             (baseNow, y) = _principalNow(s);
-            (uint160 sL, uint160 sU) = _sqrtPrices(s);
-            bool b0 = baseIsCurrency0;
             // The claim is on the range alone; the floor joins the base an exercise would buy.
-            claimNow = RangeCallMath.claim(
-                y,
-                RangeCallMath.strikeQuote(lotBase - baseNow, sL, sU, b0),
-                RangeCallMath.capQuote(lotBase, sL, sU, b0)
-            );
+            claimNow = _claimOf(s, baseNow, y);
             baseNow += s.escrow;
-            strikeForAll = RangeCallMath.strikeQuote(baseNow, sL, sU, b0);
+            strikeForAll = _strikeQuote(baseNow, s);
         }
     }
 
@@ -789,7 +803,7 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
     function _principalNow(Series storage s) internal view returns (uint256 x, uint256 y) {
         (uint160 sP, int24 tick) = _slot0();
         (uint160 sL, uint160 sU) = _sqrtPrices(s);
-        uint128 l = s.liquidity;
+        uint128 l = _rangeLiquidity(s);
         uint256 a0;
         uint256 a1;
         if (tick < s.tickLower) {
@@ -813,11 +827,29 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         return RangeCallMath.baseOf(liquidity, sL, sU, baseIsCurrency0);
     }
 
-    /// @dev The lot a sale would fix now: `base0 = baseOf(liquidity)` and `notionalQuote = strikeQuote(base0)`.
-    function _lot(Series storage s) internal view returns (uint256 base0, uint256 notional) {
+    /// @dev Liquidity of the series' position in the pool: every share before the sale, and the shares
+    ///      less the floor's liquidity after it.
+    function _rangeLiquidity(Series storage s) internal view returns (uint128) {
+        return s.liquidity - s.floorLiquidity;
+    }
+
+    /// @dev The split a sale would make now. `floorLiquidity = floor(liquidity * floorBps / (10_000 +
+    ///      floorBps))` leaves the range and the rest stays, so the floor is `floorBps` of the base left in
+    ///      the range. `base0 = baseOf(liquidity - floorLiquidity)`, `notionalQuote = strikeQuote(base0)` and
+    ///      `floorBase = baseOf(floorLiquidity)`, the base a removal of that liquidity returns while the
+    ///      range is untouched.
+    function _lot(Series storage s)
+        internal
+        view
+        returns (uint256 base0, uint256 notional, uint128 floorLiquidity, uint256 floorBase)
+    {
         (uint160 sL, uint160 sU) = _sqrtPrices(s);
         bool b0 = baseIsCurrency0;
-        base0 = RangeCallMath.baseOf(s.liquidity, sL, sU, b0);
+        uint256 l = s.liquidity;
+        // At most 128 + 14 bits, and the quotient is at most half of `l`.
+        floorLiquidity = uint128(l * floorBps / (BPS + floorBps));
+        base0 = RangeCallMath.baseOf(uint128(l) - floorLiquidity, sL, sU, b0);
+        floorBase = RangeCallMath.baseOf(floorLiquidity, sL, sU, b0);
         notional = RangeCallMath.strikeQuote(base0, sL, sU, b0);
     }
 
@@ -831,9 +863,13 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         return RangeCallMath.strikeQuote(b, sL, sU, baseIsCurrency0);
     }
 
-    /// @dev Auction price of §6.6 at the current block time, for the lot `(base0, notional)` plus the floor.
-    function _auctionPrice(Series storage s, uint256 base0, uint256 notional) internal view returns (uint256) {
-        uint256 e = s.escrow;
+    /// @dev Auction price of §6.6 at the current block time, for the lot `(base0, notional)` plus the floor
+    ///      `e` the sale would move out of the range.
+    function _auctionPrice(Series storage s, uint256 base0, uint256 notional, uint256 e)
+        internal
+        view
+        returns (uint256)
+    {
         (uint256 reserve, uint256 start) = RangeCallMath.auctionBounds(
             notional + _strikeQuote(e, s), _capQuote(base0 + e, s), s.reserveBps, AUCTION_START_MULTIPLE
         );
@@ -847,7 +883,7 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
             if (_stale(id, s)) return Phase.Void;
             if (block.timestamp < s.auctionStart) return Phase.Open;
             if (block.timestamp >= s.auctionEnd) return Phase.Void;
-            (, uint256 notional) = _lot(s);
+            (, uint256 notional,,) = _lot(s);
             if (notional < minLotQuote) return Phase.Void;
             return Phase.Auction;
         }
@@ -1024,7 +1060,7 @@ contract RangeCallHook is BaseHook, RangeCallRight, IUnlockCallback {
         internal
         returns (uint256 x, uint256 y, uint128 feeBase, uint128 feeQuote)
     {
-        (BalanceDelta callerDelta, BalanceDelta feesAccrued) = _modify(id, s, -int256(uint256(s.liquidity)));
+        (BalanceDelta callerDelta, BalanceDelta feesAccrued) = _modify(id, s, -int256(uint256(_rangeLiquidity(s))));
         if (callerDelta.amount0() < 0 || callerDelta.amount1() < 0) revert UnexpectedDelta();
         return _byRole(callerDelta - feesAccrued, feesAccrued);
     }

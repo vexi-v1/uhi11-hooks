@@ -38,6 +38,7 @@ abstract contract RangeCallReceiptTest is RangeCallSoldFixture {
     function _assertLensReceipt(uint256 sid) internal view {
         IRangeCall.Receipt memory expected = hook.receipt(sid);
         expected.escrow = hook.harnessSeries(sid).escrow;
+        expected.floorLiquidity = hook.harnessSeries(sid).floorLiquidity;
         assertEq(abi.encode(lens.receipt(IRangeCall(address(hook)), sid)), abi.encode(expected), "lens receipt");
     }
 

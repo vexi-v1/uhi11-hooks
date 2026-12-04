@@ -240,7 +240,7 @@ abstract contract RangeCallStatefulTest is RangeCallFixture {
         targetSelector(FuzzSelector(address(handler), sel));
     }
 
-    /// V1: every check, after every call of the run (with the floor's F1-F5 and F7; at `floorBps = 0` they
+    /// V1: every check, after every call of the run (with the floor's F1-F5, F7 and F8; at `floorBps = 0` they
     /// reduce to the checks of the run without a floor).
     function invariant_V1_I3_I6_I16_I24_I25() public {
         _checkAll();
@@ -326,7 +326,7 @@ abstract contract RangeCallStatefulTest is RangeCallFixture {
         }
     }
 
-    /// @dev F2, F3, F7 for one series: what the series ever held in base (`x` of its closing removal, the base
+    /// @dev F2, F3, F7, F8 for one series: what the series ever held in base (`x` of its closing removal, the base
     ///      fees and the escrow at sale) is what the holder bought plus the LP pot plus the floor still pending;
     ///      the holder never buys more than `x` plus the floor (only the floor after a knock-out), at the strike;
     ///      and a series without liquidity or without shares holds no escrow.
@@ -347,6 +347,21 @@ abstract contract RangeCallStatefulTest is RangeCallFixture {
         (uint128 sh0,) = hook.sharesOf(i, lps[0]);
         (uint128 sh1,) = hook.sharesOf(i, lps[1]);
         if (s.liquidity == 0 || sh0 + sh1 == 0) assertEq(s.escrow, 0, "F7 no escrow once every LP left");
+        // F8: nothing leaves the range before the sale (or ever, on an unsold series), and the sale moves
+        // exactly the floor's liquidity. The position holds the LP shares less that liquidity while the
+        // series is open or live, and nothing once it is closed.
+        if (s.status == IRangeCall.Status.PreSale || s.status == IRangeCall.Status.Unsold) {
+            assertEq(s.escrow, 0, "F8 no escrow without a sale");
+            assertEq(s.floorLiquidity, 0, "F8 no floor liquidity without a sale");
+        } else if (s.status != IRangeCall.Status.None) {
+            uint256 f = hook.floorBps();
+            assertEq(s.floorLiquidity, uint256(s.liquidity) * f / (10_000 + f), "F8 floor liquidity fixed by the sale");
+        }
+        assertEq(
+            _positionLiquidity(i),
+            s.status >= IRangeCall.Status.Exercised ? 0 : s.liquidity - s.floorLiquidity,
+            "F8 position == shares - floor liquidity until the closure"
+        );
     }
 
     /// @dev F4 and F5 for one series, by calls that revert: before expiry, the holder's

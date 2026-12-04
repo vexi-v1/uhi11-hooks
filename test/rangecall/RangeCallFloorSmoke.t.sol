@@ -7,7 +7,7 @@ import {RangeCallHook} from "../../src/rangecall/RangeCallHook.sol";
 import {IRangeCall} from "../../src/rangecall/IRangeCall.sol";
 import {FullMath} from "v4-core/src/libraries/FullMath.sol";
 
-/// @notice Smoke test of the floor (floorBps 2500): deposit, live exercise of range plus floor, and the
+/// @notice Smoke test of the floor (floorBps 2500): the sale moves it out of the range, live exercise of range plus floor, and the
 ///         floor exercise after a knock-out, with the floor's settlement by `claim` and by `redeem`.
 ///         The full floor suite is `RangeCallFloor.t.sol`.
 abstract contract RangeCallFloorSmokeTest is RangeCallSoldFixture {
@@ -19,10 +19,6 @@ abstract contract RangeCallFloorSmokeTest is RangeCallSoldFixture {
 
     function _series() internal view returns (RangeCallHook.Series memory) {
         return hook.harnessSeries(id);
-    }
-
-    function _floorOf(uint128 liquidity) internal view returns (uint256) {
-        return FullMath.mulDivRoundingUp(_baseIn(lo, hi, liquidity), FLOOR_BPS, 10_000);
     }
 
     function _knockOut() internal returns (uint256 claimFunded) {
@@ -41,19 +37,23 @@ abstract contract RangeCallFloorSmokeTest is RangeCallSoldFixture {
         assertEq(_erc20(quoteC, address(hook)), 0, "no ERC-20 in the hook");
     }
 
-    /// Deposit pulls the range base plus ceil(25%) of it; the floor is held as claims; the auction priced
-    /// range plus floor; a withdrawal returns the pro-rata floor and `maxBaseIn` binds on the total.
-    function test_floor_deposit_heldAsClaims() public {
-        uint256 eA = _floorOf(liqA);
-        uint256 eB = _floorOf(liqB);
-        assertEq(1e36 - _erc20(base, lpA), _baseIn(lo, hi, liqA) + eA, "lpA paid range + floor");
-        assertEq(1e36 - _erc20(base, lpB), _baseIn(lo, hi, liqB) + eB, "lpB paid range + floor");
-        assertEq(_series().escrow, eA + eB, "escrow");
+    /// The LPs paid the range amount only; the sale moved the floor's liquidity out of the range and holds
+    /// its base as claims; the auction priced range plus floor. On an unsold series nothing is escrowed:
+    /// `maxBaseIn` binds on the range amount and a withdrawal returns it.
+    function test_floor_sale_movedTheFloorOutOfTheRange() public {
+        assertEq(1e36 - _erc20(base, lpA), _baseIn(lo, hi, liqA), "lpA paid the range amount");
+        assertEq(1e36 - _erc20(base, lpB), _baseIn(lo, hi, liqB), "lpB paid the range amount");
+        uint256 e = _baseOut(lo, hi, flLiq);
+        assertGt(e, 0, "a real floor");
+        RangeCallHook.Series memory s = _series();
+        assertEq(s.escrow, e, "escrow == baseOf(the liquidity moved out)");
+        assertEq(s.floorLiquidity, flLiq, "floorLiquidity");
+        assertEq(s.liquidity, tot, "LP shares unchanged");
+        assertEq(_positionLiquidity(id), liq, "the rest stays in the pool");
         _assertBaseLedger();
 
         // The auction priced range plus floor: bounds over `notional + strikeQuote(e)` and `cap(base0 + e)`.
         {
-            uint256 e = eA + eB;
             Terms memory t = _terms(lo, hi, liq, RESERVE_BPS);
             uint256 plainPrice = _priceAt(t, start, end, start + 30 minutes);
             t.reserve = FullMath.mulDivRoundingUp(t.notional + _strikeQuote(lo, hi, e), RESERVE_BPS, 10_000);
@@ -64,27 +64,25 @@ abstract contract RangeCallFloorSmokeTest is RangeCallSoldFixture {
             assertGt(premium, plainPrice, "floor raises the price");
         }
 
-        // A second series: an exact maxBaseIn passes, one wei less reverts.
+        // A second, unsold series: the exact range amount passes as maxBaseIn, one wei less reverts.
         uint256 id2 = _open(STRIKE + 100, CAP + 100);
         (int24 lo2, int24 hi2) = _range(STRIKE + 100, CAP + 100);
         uint128 l2 = liq / 2;
         uint256 r2 = _baseIn(lo2, hi2, l2);
-        uint256 total = r2 + FullMath.mulDivRoundingUp(r2, FLOOR_BPS, 10_000);
         _prepareLp(lpC);
         vm.prank(lpC);
         vm.expectRevert(IRangeCall.BaseInAboveMax.selector);
-        hook.deposit(id2, l2, total - 1);
+        hook.deposit(id2, l2, r2 - 1);
         vm.prank(lpC);
-        assertEq(hook.deposit(id2, l2, total), total, "deposit returns range + floor");
-        uint256 e2 = hook.harnessSeries(id2).escrow;
-        assertEq(e2, total - r2, "escrow of series 2");
-        // The only LP withdraws everything: the whole floor comes back.
+        assertEq(hook.deposit(id2, l2, r2), r2, "deposit returns the range amount");
+        assertEq(hook.harnessSeries(id2).escrow, 0, "nothing escrowed before the sale");
+        assertEq(_positionLiquidity(id2), l2, "all of it in the pool");
         uint256 before = _erc20(base, lpC);
         vm.prank(lpC);
         uint256 out = hook.withdraw(id2, l2);
         assertEq(_erc20(base, lpC) - before, out, "withdrawn amount sent");
-        assertEq(out, _baseOut(lo2, hi2, l2) + e2, "range out + whole floor");
-        assertEq(hook.harnessSeries(id2).escrow, 0, "no floor left");
+        assertEq(out, _baseOut(lo2, hi2, l2), "the range amount comes back");
+        _assertBaseLedger();
     }
 
     /// Live, no swaps: the holder buys range plus floor at the strike in one exercise.
@@ -218,7 +216,7 @@ abstract contract RangeCallFloorSmokeTest is RangeCallSoldFixture {
 
         vm.prank(lpA);
         (uint256 baseOut,) = hook.redeem(id);
-        assertEq(baseOut, FullMath.mulDiv(lpBase0 + e, liqA, liq), "lpA's share includes the floor");
+        assertEq(baseOut, FullMath.mulDiv(lpBase0 + e, liqA, tot), "lpA's share includes the floor");
         assertEq(_series().escrow, 0);
         vm.prank(holder);
         assertEq(hook.claim(id), claimFunded, "claim still paid after expiry");

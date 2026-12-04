@@ -79,12 +79,26 @@ contract RangeCallHookHarness is RangeCallHook {
         return int256(s.premium) - int256(s.claimFunded) - (int256(value) - int256(s.strikePaid));
     }
 
-    /// @notice Moves series `id` from `PreSale` to `Live` without a sale.
+    /// @notice Moves series `id` from `PreSale` to `Live` without a sale: no premium and no right, but the
+    ///         floor leaves the range exactly as a sale would move it.
     /// @param id Series id.
     function harnessGoLive(uint256 id) external {
+        _harnessSale(id, 0);
+    }
+
+    /// @notice As `harnessGoLive`, with `premium` quote pulled from the caller in the sale's unlock.
+    /// @param id Series id.
+    /// @param premium Quote the caller pays, in raw units.
+    function harnessSale(uint256 id, uint256 premium) external {
+        _harnessSale(id, premium);
+    }
+
+    function _harnessSale(uint256 id, uint256 premium) private {
         require(series[id].status == Status.PreSale, "not presale");
-        (uint256 base0, uint256 notional) = _lot(series[id]);
+        (uint256 base0, uint256 notional, uint128 floorLiquidity,) = _lot(series[id]);
         _goLive(id, base0, notional);
+        series[id].floorLiquidity = floorLiquidity;
+        _unlock(ACTION_BID, id, msg.sender, premium, floorLiquidity);
     }
 
     /// @notice Whether fee growth inside the range of series `id` differs from its position's stored value.

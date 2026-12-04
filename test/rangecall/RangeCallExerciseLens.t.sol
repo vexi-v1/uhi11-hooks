@@ -158,11 +158,9 @@ abstract contract RangeCallExerciseLensFloorTest is RangeCallSoldFixture {
         return lens.receipt(IRangeCall(address(hook)), id);
     }
 
-    /// @dev The floor each deposit escrowed: `ceil(baseIn * floorBps / 10_000)` per LP, at the deposit price
-    ///      (the pool is still below the range after `setUp`).
+    /// @dev The floor the sale moved out of the range: the base of `flLiq`, the liquidity it removed.
     function _expectedEscrow() private view returns (uint256) {
-        return FullMath.mulDivRoundingUp(_baseIn(lo, hi, liqA), FLOOR_BPS, 10_000)
-            + FullMath.mulDivRoundingUp(_baseIn(lo, hi, liqB), FLOOR_BPS, 10_000);
+        return _baseOut(lo, hi, flLiq);
     }
 
     /// @dev Knocks the series out inside a third party's swap and checks the floor is still pending.
@@ -205,6 +203,9 @@ abstract contract RangeCallExerciseLensFloorTest is RangeCallSoldFixture {
         IRangeCall.Receipt memory r = _receipt();
         assertEq(r.escrow, _expectedEscrow(), "escrow");
         assertGt(r.escrow, 0, "floor escrowed");
+        assertEq(r.floorLiquidity, flLiq, "liquidity the sale moved out");
+        assertEq(r.liquidity, tot, "liquidity is still every LP share");
+        assertEq(_positionLiquidity(id), tot - flLiq, "the rest is in the pool");
         // The floor is held as the hook's base claims; nothing else is base before a settlement.
         assertEq(_claims(base), r.escrow, "escrow held as claims");
     }
@@ -212,7 +213,7 @@ abstract contract RangeCallExerciseLensFloorTest is RangeCallSoldFixture {
     function test_floor_liveQuoteCoversRangeAndFloor() public {
         _toInside(400);
         IRangeCall.Receipt memory r = _receipt();
-        (uint256 x,) = _principal(lo, hi, r.liquidity);
+        (uint256 x,) = _principal(lo, hi, r.liquidity - r.floorLiquidity);
         uint256 e = r.escrow;
         assertGt(e, 0, "floor escrowed");
         (RangeCallExerciseLens.ExerciseQuote memory all,) =
