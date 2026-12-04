@@ -125,8 +125,8 @@ The full rules are in [SPEC §0](rangecall/SPEC.md#0-revision-3-the-escrowed-flo
 
 | Item | Result |
 | --- | --- |
-| RangeCall suite | 446 tests in 60 suites, all passing (`FOUNDRY_PROFILE=rangecall forge test`). Against the 338 tests in 48 suites before the floor ([RESULT](rangecall/RESULT.md)), the new tests are 56 floor tests, 14 floor smoke tests, 18 lens floor tests, 12 floor invariant tests, 6 capacity floor tests and 2 lens-receipt equivalence tests, half of each in each token order. |
-| Whole repository | 695 tests in 97 suites (`forge test --offline --fuzz-seed 1203`, the CI seed). |
+| RangeCall suite | 454 tests in 60 suites, all passing (`FOUNDRY_PROFILE=rangecall forge test`). Against the 338 tests in 48 suites before the floor ([RESULT](rangecall/RESULT.md)), the new tests are 64 floor tests (8 of them the token-pause cases), 14 floor smoke tests, 18 lens floor tests, 12 floor invariant tests, 6 capacity floor tests and 2 lens-receipt equivalence tests, half of each in each token order. |
+| Whole repository | 703 tests in 97 suites (`forge test --offline --fuzz-seed 1203`, the CI seed). |
 | Floor invariants | F1–F7 (custody, conservation, delivery bound, the headline F4, `FloorPending`, exact deposit and withdraw amounts, no escrow once every LP leaves). They are checked after every call of a stateful fuzz (64 runs × 150 calls) at `floorBps` 2500 and 10,000 in both token orders (`RangeCallInvariantsFloor*`). The existing `floorBps = 0` run is unchanged. The handler records any call that had to succeed and failed, including every public swap, and the invariants require none. |
 | Fixes outside the hook | The curator record rebuilt from events counts a floor exercise after a knock-out once (`test_F_record_latchedFloorExercise_countsTheSeriesOnce`). The capacity script reports floor and range-only amounts separately (`RangeCallCapacityFloor`, 6 tests). The Python demo, the holder tools and the Ethereum fork scripts use the ten-argument constructor with `floorBps = 0` and read receipts from the lens or from `seriesSlots`. Re-run before this commit, they produced the same token amounts as the committed receipts, with lower gas; the committed receipts keep the pre-floor gas. Some older research scripts still use the nine-argument constructor and run only from commit `c5a04ce`. |
 | Swap neutrality | A knock-out swap returns the same `BalanceDelta`, and ends at the same price, as a twin hook with `floorBps = 0` (`test_F_knockOutSwap_sameDeltaAsAFloorZeroTwin`). The floor is never touched on the swap path. |
@@ -264,6 +264,15 @@ keeps the right. Two fresh GitHub-hosted runners went from checkout to offline v
   - On the fork, the floor exercise after the knock-out is a 280,473-gas Safe transaction, against
     131,458 for the twin's `claim()`.
   - Escrow rounding dust of a few wei goes to the remaining LPs.
+- **The tokens have issuers, and the hook has no rule for a pause.** The four stock tokens share one
+  upgradeable implementation with `pause()`, `mint`, `burn` and `adminBurn(address,uint256)`. USDG is
+  upgradeable and can be paused or frozen per address.
+  - A paused token loses and strands nothing: every blocked call works again after the pause.
+  - The clock keeps running. If the stock token stays paused past expiry, the holder can no longer buy
+    the floor after a knock-out (the cash claim still pays), and a live series lapses with nothing for
+    the premium.
+  - A burn from the PoolManager's balance and a frozen USDG address are not tested.
+  [Token controls and pause tests](../research/stock-token-controls/README.md)
 - **Local only, no buyer.** Every fork transaction is local (chain 31337). No real bidder has priced
   a right. Nothing is audited.
 
