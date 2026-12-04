@@ -41,7 +41,7 @@ study=research/rangecall-new-v3-ranges/first-offer
 python3 "$study/bid.py" && python3 "$study/spot.py"
 ```
 
-To rebuild the market measurements and sign new private controls, use an Ethereum archive serving the pinned November state. The default is the public Tenderly Ethereum gateway, overridable via `UHI_ARCHIVE_RPC`. Use new output paths. The archival quoter results are contract reads. Each signing process checks its separately created local Anvil chain ID, fork block and disposable signers. Calldata and gas may vary with the fresh addresses.
+To rebuild the market measurements and sign new private controls, use a checkout of commit `c5a04ce`: `bid.py --mine` deploys the hook as it was before the escrowed floor (nine constructor arguments), and the deploy reverts on later commits. Use an Ethereum archive serving the pinned November state. The default is the public Tenderly Ethereum gateway, overridable via `UHI_ARCHIVE_RPC`. Use new output paths. The archival quoter results are contract reads. Each signing process checks its separately created local Anvil chain ID, fork block and disposable signers. Calldata and gas may vary with the fresh addresses.
 
 ```sh
 git submodule update --init --recursive

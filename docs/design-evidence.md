@@ -16,7 +16,9 @@ before expiry the holder may:
   aside the capped claim): buy the escrow at `K1` and receive the funded claim. Alternatively it can
   call `claim()`, which takes the cash and gives the escrow to the LPs.
 
-At expiry an unexercised right lapses, and anything left goes to the LPs. In the test fixture a
+At expiry an unexercised live right lapses, and anything left goes to the LPs. After a knock-out,
+expiry ends only the right to buy the escrow: the escrow then goes to the LPs (`redeem` releases it),
+while `claim()` has no deadline and the funded cash stays the holder's. In the test fixture a
 1,000-base lot at `floorBps = 2500` escrows 250 base, 20% of the 1,250 deposited. Normative rules:
 [SPEC §0](rangecall/SPEC.md#0-revision-3-the-escrowed-floor).
 
@@ -31,11 +33,12 @@ swaps can reduce to zero.
 | The theme's example hook families: curator-controlled vaults or token-gated modules; curated LP networks; auto-rebalancing from off-chain signals; performance fees, backtesting and strategy migration; reputation-weighted curation. Prizes go to "the best idea meeting the theme criteria". | **Official, public.** [2025 wrapped post](https://blog.atrium.academy/uniswap-hook-incubator-2025-wrapped) |
 | Hookathon 2026-11-16 to 2026-12-03; Demo Day 2026-12-11. | **Official, public** (sponsors page FAQ). |
 | Investors from crypto funds judge Demo Day. This applies to the whole programme; no UHI11 judge is named. | **Official, public.** [atrium.academy/uniswap](https://atrium.academy/uniswap) |
-| Weights: Original Idea 30%, Unique Execution 25%, Impact 20%, Functionality 15%, Presentation Pitch 10%; each criterion is scored 0–5. | **Official, by email** (Atrium, 2026-12-01). Not on any public page we found. |
-| Final submission is due 2026-12-04 15:59 Asia/Taipei. | **Official, by email.** The public page says only "Thursday December 3". |
+| Weights: Original Idea 30%, Unique Execution 25%, Impact 20%, Functionality 15%, Presentation Pitch 10%. | **Official, by email** (Atrium, 2026-12-01). Not on any public page we found. |
+| Each criterion is scored 0–5. | **Official, behind the course login**, per a team note of a course page read 2026-10-15 and not re-read. Not on any public page we found. |
+| Final submission is due 2026-12-04 15:59 Asia/Taipei. | **Not publicly verified.** Our source record ([rules.json](../research/judging-refresh/rules.json)) takes the time from the team's task text and cites no email; no public page we checked states it. The public page says only "Thursday December 3". |
 | Gates: public repo; a video of at most 5 minutes; no AI voice; a valid v4 hook; code written during the hookathon, with fork start and end commits stated; a partner-integration statement in the README; original work; tests or a front end. No deployment is required. | **Official, behind the course login**, read 2026-10-15 and not re-read. |
 | First-pass scoring counts a known problem with a new mechanism as fairly original. Theme-track entries take most prizes. | **Team inference** from workshop captions. |
-| Asset-specific entries win less often: 3 of 25 "Tokenized Stocks" rows have a prize. The gap is within chance (p = 0.15). | **Team measurement** on the public directory; the cause is inference. [Scan](../research/judging-refresh/directory-scan.json) · [Rules](../research/judging-refresh/rules.json) |
+| Asset-specific entries may win less often: 3 of 25 "Tokenized Stocks" rows (12.0%) have a prize, against 22.5% expected. The gap is within chance (one-sided p = 0.15), so this is not established. | **Team inference** from a count on the public directory. [Scan](../research/judging-refresh/directory-scan.json) · [Rules](../research/judging-refresh/rules.json) |
 
 **Fit, in our reading (team inference).** RangeCall is a curator-controlled LP product. One curator per
 hook opens each series within hard limits:
@@ -129,7 +132,8 @@ The I-table changes are restated in [SPEC §0.4](rangecall/SPEC.md#04-invariants
 This runs the current hook (23,576 B) on a local Anvil fork of chain 4663 at block 120,990,887, the
 last block before 2026-11-23 UTC, against the official v4 PoolManager and the real NVDA, SPCX and USDG
 token contracts. NVDA is currency1 and SPCX is currency0. Per token, hook A (`floorBps = 2500`), twin
-B (`floorBps = 0`) and a hookless pool hold the same range, 200 to 690 ticks above the opening price.
+B (`floorBps = 0`) and a hookless pool hold the same range, 200 to 690 ticks above the opening tick
+rounded up to the 10-tick spacing (203 to 693 ticks above the opening tick for both tokens).
 One Safe buys both rights in one transaction.
 
 The knock-out is **real but sampled**. The day was picked because `research/stock-replay` recorded a
@@ -242,8 +246,9 @@ keeps the right. Two fresh GitHub-hosted runners went from checkout to offline v
     the auction's start price is capped at `capQuote(base0 + escrow)`.
   - The holder decides whether to take the floor after it has seen the price.
 - **LPs wait after a knock-out.** While the floor is pending, every `redeem` reverts with
-  `FloorPending` until expiry. That holds back the whole LP payout (quote, fees and premium), for at
-  most 7 days. A right sent to an address nobody controls makes LPs wait the full term.
+  `FloorPending` until expiry. That holds back the LP's base, quote and fees, for at most 7 days. The
+  premium is not held back: `claimPremium` still pays the LP's share while the floor is pending. A
+  right sent to an address nobody controls makes LPs wait the full term.
 - **Receipts are approximate with a floor.** After a latched exercise, the lens's `lpVsPlain` values
   the floor purchase at the knock-out price, not the exercise price. It also counts floor base that a
   plain LP never held.
@@ -262,10 +267,16 @@ keeps the right. Two fresh GitHub-hosted runners went from checkout to offline v
   (The first census counted 354 owners; the independent check counts 360.) These positions earn no fees until the price
   reaches them, and most are far from it:
   - the median near bound is 39.9% above the price;
-  - of the $1.11M that fits RangeCall's range rules, only about **$0.35M** is within 3% of the price.
+  - only about **$41K** (51 positions, 43 owners) has a width RangeCall accepts (480–960 ticks) with the
+    near bound at least 50 ticks above the price, and only about **$2.7K** (2 positions) of that is
+    within 3% of the price. With the 100-tick minimum distance that `openSeries` requires, the figure
+    is about $38K;
+  - a looser census rule (width at least 490 ticks, no upper limit) counts $1.11M, with $0.35M within
+    3%, but 318 of its 369 positions are wider than 960 ticks, and 97% of the $0.35M is one
+    2,790-tick-wide position the hook would reject.
 
   Moving them to RangeCall also means moving from v3 to v4.
-  [Supply census](../research/stock-replay/results/03-supply.json) · [Check](../research/stock-replay/check/supply-check.json)
+  [Supply census](../research/stock-replay/results/03-supply.json) · [Check](../research/stock-replay/check/supply-check.json) · [Positions](../research/stock-replay/results/03-stranded-NVDA.csv)
 - **A solver or desk buying future routing optionality.** It pays a premium now for a known minimum
   quantity at a known price until expiry. That quantity is the floor, and it does not disappear if
   the price runs through the range. Anything the range still holds comes on top. Whether a solver

@@ -47,12 +47,17 @@ Sources: `research/stock-replay/results/02-summary.json` (`tokens.NVDA.primary`:
 
 In the NVDA/USDG replay the writer beat a plain LP by +9.38 bp on average and +21.43 bp at the
 median over 132 terms, with 114 lapses, 17 physical deliveries and 1 cap latch; the worst term was
-−231.68 bp. On the one selected knock-out day on the fork, the floor writer ended 982.092377 USDG
-behind a plain LP that kept the same floor shares, and the no-floor writer 313.921101 USDG behind. On
-top of that, while a floor is pending after a knock-out, every LP `redeem` reverts with `FloorPending`
-until expiry, which holds back the whole payout for at most 7 days.
+−231.68 bp. NVDA is the favourable single-stock sample: on the same replay the writer lost on average
+on SPCX (−4.75 bp over 129 terms) and ANT (−42.20 bp over 11). At the demo's `floorBps = 2500` the
+curator model's writer means are NVDA +7.42, SPCX −11.82 and ANT −71.35 bp, and the 20 bp reserve
+under-reserves SPCX at every floor share; those break-even reserves are in-sample, and the first-half
+reserve failed out of sample on NVDA, ANT and ETH. On the one selected knock-out day on the fork, the
+floor writer ended 982.092377 USDG behind a plain LP that kept the same floor shares, and the no-floor
+writer 313.921101 USDG behind. On top of that, while a floor is pending after a knock-out, every LP `redeem` reverts with `FloorPending`
+until expiry, which holds back the LP's base, quote and fees for at most 7 days (`claimPremium` still
+pays the LP's premium share while the floor is pending).
 
-Sources: `research/stock-replay/results/02-summary.json` (`tokens.NVDA.primary`) · [research/stock-floor/README.md](../../research/stock-floor/README.md#writers-vs-a-plain-lp-at-identical-ticks-after-expiry-at-the-same-mark) · [design-evidence §5](../design-evidence.md#5-honest-limits)
+Sources: `research/stock-replay/results/02-summary.json` (`tokens.NVDA.primary`, `tokens.SPCX.primary`, `tokens.ANT.primary`: `meanWriterVsPlainBp`) · [research/floor-curator/README.md](../../research/floor-curator/README.md) · [research/stock-floor/README.md](../../research/stock-floor/README.md#writers-vs-a-plain-lp-at-identical-ticks-after-expiry-at-the-same-mark) · [design-evidence §5](../design-evidence.md#5-honest-limits)
 
 ## 5. Why does this need to be a hook?
 
@@ -106,13 +111,15 @@ Sources: [README theme fit](../../README.md#theme-fit-active-management-and-cura
 
 Robinhood Chain has real stock tokens in Uniswap pools, and in the NVDA/USDG v3 pool about 360 owners
 already hold $1.19M of all-NVDA ranges above the price, earning no fees until the price reaches them.
-Most of it sits far away (of the $1.11M that fits RangeCall's range rules, only about $0.35M is within
-3% of the price), and moving it into RangeCall also means migrating from v3 to v4. In past cohorts
+Little of it fits RangeCall's range rules (a 480 to 960 tick width and a near bound at least 50 ticks
+above the price): about $41k in 51 positions, of which about $2.7k is within 3% of the price. Most
+ranges are wider than 960 ticks or sit far away, and moving any of it into RangeCall also means
+migrating from v3 to v4. In past cohorts
 3 of 25 "Tokenized Stocks" rows won a prize, against about 22.5% expected, a gap within chance
 (one-sided p = 0.15), and the mechanism is not stock-specific: earlier versions of the hook also ran
 on WETH/USDC on an Ethereum fork.
 
-Sources: `research/stock-replay/results/03-supply.json` · `research/stock-replay/check/supply-check.json` · [design-evidence §1 and §4](../design-evidence.md#1-theme-fit-and-what-we-know-about-judging) · `research/judging-refresh/rules.json` (last rule: 3 of 25, 22.5%, tail 0.15) · `research/judging-refresh/directory-scan.json` (the rows)
+Sources: `research/stock-replay/results/03-supply.json` · `research/stock-replay/check/supply-check.json` · `research/stock-replay/results/03-stranded-NVDA.csv` (filtered to `widthTicks` 480 to 960 and `nearDistanceTicks` >= 50) · [design-evidence §1 and §4](../design-evidence.md#1-theme-fit-and-what-we-know-about-judging) · `research/judging-refresh/rules.json` (last rule: 3 of 25, 22.5%, tail 0.15) · `research/judging-refresh/directory-scan.json` (the rows)
 
 ## 10. Is it deployed? Has anyone traded it?
 

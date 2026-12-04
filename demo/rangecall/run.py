@@ -204,7 +204,7 @@ def fresh_node():
 
 
 def initcode(name, signature, *args):
-    artifact = ROOT / "out/all" / (name + ".sol") / (name + ".json")
+    artifact = ROOT / (os.environ.get("FOUNDRY_OUT") or "out/all") / (name + ".sol") / (name + ".json")
     creation = json.loads(artifact.read_text())["bytecode"]["object"]
     return creation + cast("abi-encode", "ctor(" + signature + ")", *args)[2:]
 

@@ -51,7 +51,7 @@ From the repository root, Foundry and Python can verify the archived signatures,
 python3 research/rangecall-new-v3-ranges/nft-migration/verify.py
 ```
 
-To repeat the historical reads and sign with a fresh private-fork Safe, initialize the repo dependencies and build the default profile. The fork reads the historical Ethereum archive and mines all setup and migration transactions over its private Anvil socket.
+To repeat the historical reads and sign with a fresh private-fork Safe, use a checkout of commit `c5a04ce`, initialize the repo dependencies and build the default profile. The study needs that commit because it deploys the hook as it was before the escrowed floor (nine constructor arguments) and calls `receipt(uint256)` on it, which the current hook no longer has. The fork reads the historical Ethereum archive and mines all setup and migration transactions over its private Anvil socket.
 
 ```sh
 git submodule update --init --recursive

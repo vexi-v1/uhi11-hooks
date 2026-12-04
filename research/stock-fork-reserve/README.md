@@ -278,20 +278,26 @@ archive endpoint for chain 4663, in the environment only. Never write it into a 
 ```sh
 export FOUNDRY_OUT=<scratch>/out FOUNDRY_CACHE_PATH=<scratch>/cache UHI_FLOOR_ANVIL_PORT=18671
 python3 research/stock-fork-reserve/valuation.py            # the grid's rough value (no network)
-E=research/stock-fork-reserve/evidence
-for k in 1 2; do
-  for p in up down; do for r in 20 35 50 70; do
-    python3 research/stock-fork-reserve/run.py --path $p --reserve-bps $r --out $E/$p-r$r-run$k
-  done; done
-  python3 research/stock-fork-reserve/run.py --path up --reserve-bps 20 --two-bids --tokens NVDA \
-    --out $E/twobids-up-r20-nvda-run$k
-done
-python3 research/stock-fork-reserve/compare.py   # run1 vs run2 of every cell; exit 0 = only local block hashes differ
-python3 research/stock-fork-reserve/summary.py   # evidence/summary.json and the tables above
+E=research/stock-fork-reserve/evidence   # committed run1/run2 of every cell
+S=<scratch>/reserve                      # fresh runs go here; the committed directories already exist
+for p in up down; do for r in 20 35 50 70; do
+  python3 research/stock-fork-reserve/run.py --path $p --reserve-bps $r --out $S/$p-r$r
+  python3 research/stock-fork-reserve/compare.py $E/$p-r$r-run1 $S/$p-r$r $S/$p-r$r.compare.json
+done; done
+python3 research/stock-fork-reserve/run.py --path up --reserve-bps 20 --two-bids --tokens NVDA \
+  --out $S/twobids-up-r20-nvda
+python3 research/stock-fork-reserve/compare.py $E/twobids-up-r20-nvda-run1 $S/twobids-up-r20-nvda \
+  $S/twobids-up-r20-nvda.compare.json
+python3 research/stock-fork-reserve/compare.py   # committed run1 vs run2; rewrites evidence/repeatability.json
+python3 research/stock-fork-reserve/summary.py   # tables from the committed run1 directories; rewrites evidence/summary.json
+git diff --exit-code -- $E                       # the two rewritten files should be unchanged
 ```
 
-Each `--out` must be a new directory. Anvil binds `127.0.0.1:18671`, or the port in `UHI_FLOOR_ANVIL_PORT`, and every
-write goes to the local fork (chain id 31337).
+Each three-argument `compare.py` exits 0 when the fresh run differs from the committed run1 only in local block
+hashes. With no arguments, `compare.py` and `summary.py` read only the committed `evidence/*-run1` and `*-run2`
+directories, so they check the committed evidence, not the fresh runs. Each `--out` must be a new directory, which
+is why the fresh runs do not write into `evidence/`. Anvil binds `127.0.0.1:18671`, or the port in
+`UHI_FLOOR_ANVIL_PORT`, and every write goes to the local fork (chain id 31337).
 
 ## Verifier's notes
 

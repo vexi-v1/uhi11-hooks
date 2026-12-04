@@ -38,7 +38,7 @@ shows how often the smaller lot could have needed a top-up on the historical fix
 
 ## Reproduce
 
-With Python 3.9+ and Foundry installed, initialize the pinned submodules and run either command. Both build the required default artifacts; the research wallet compiles separately in a temporary directory. The runners locate the checkout from their own files, so absolute script paths work from any directory.
+With Python 3.9+ and Foundry installed, initialize the pinned submodules and run either command from a checkout of commit `c5a04ce`: the runners reuse the sizing fixture, which deploys the hook as it was before the escrowed floor (nine constructor arguments, `receipt(uint256)` on the hook), so the deploy reverts on later commits. Both build the required default artifacts; the research wallet compiles separately in a temporary directory. The runners locate the checkout from their own files, so absolute script paths work from any directory.
 
 ```sh
 git submodule update --init --recursive

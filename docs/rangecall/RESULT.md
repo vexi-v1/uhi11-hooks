@@ -220,8 +220,8 @@ Added by the floor (SPEC §0.5):
 
 12. The floor earns no swap fees. After a knock-out its value to the holder grows with the price, but the
     auction's start price is capped at `capQuote(base0 + escrow)`.
-13. After a knock-out with the floor pending, every LP waits until expiry for the whole payout, not only
-    the floor. A holder who sits on the right keeps LP funds in the hook for up to the full term.
+13. After a knock-out with the floor pending, every LP waits until expiry for its base, quote and fees, not
+    only the floor (`claimPremium` still pays the premium share). A holder who sits on the right keeps LP funds in the hook for up to the full term.
 14. `lpVsPlain` with a floor is an estimate marked at the knock-out price, not a ledger value.
 15. The floor is rounded up per deposit and down per withdrawal; an LP that withdraws in many pieces can
     lose a few wei to the remaining LPs.
