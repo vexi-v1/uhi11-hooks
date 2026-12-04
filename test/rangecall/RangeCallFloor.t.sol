@@ -1002,8 +1002,9 @@ abstract contract RangeCallFloorTest is RangeCallFixture {
 
     /// The constructor rejects `floorBps` above 10,000 with `InvalidFloor` and accepts 10,000.
     function test_F_constructor_invalidFloor() public {
-        bytes memory args =
-            abi.encode(manager, currency0, currency1, FEE, SPACING, SQRT_PRICE_1_1, b0, curator, MIN_LOT, uint16(10_001));
+        bytes memory args = abi.encode(
+            manager, currency0, currency1, FEE, SPACING, SQRT_PRICE_1_1, b0, curator, MIN_LOT, uint16(10_001)
+        );
         address target = address(HOOK_NAMESPACE | (uint160(91) << 16) | HOOK_FLAGS);
         vm.etch(target, abi.encodePacked(vm.getCode("RangeCallHook.sol:RangeCallHook"), args));
         (bool ok, bytes memory ret) = target.call("");
@@ -1050,8 +1051,7 @@ abstract contract RangeCallFloorTest is RangeCallFixture {
 
     function _latchGasCheck() internal {
         bytes memory call = abi.encodeCall(
-            swapRouter.swap,
-            (key, SwapParams(!b0, -1e30, _upLimit(1300)), PoolSwapTest.TestSettings(false, false), "")
+            swapRouter.swap, (key, SwapParams(!b0, -1e30, _upLimit(1300)), PoolSwapTest.TestSettings(false, false), "")
         );
         uint256 snap = vm.snapshotState();
         hook.harnessSetMode(id, 0);
@@ -1091,6 +1091,163 @@ abstract contract RangeCallFloorTest is RangeCallFixture {
         (uint256 b,,) = hook.exerciseWithMinBase(id, type(uint128).max, uint128(E), 0, type(uint256).max, "");
         assertEq(b, E, "the whole floor");
         assertEq(_erc20(base, holder) - hb, E, "delivered");
+        _assertF1(id);
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // A token whose issuer pauses transfers
+    // ------------------------------------------------------------------------------------------------
+    // The stock tokens on Robinhood Chain have `pause()`; while it is on, every `transfer` and `transferFrom`
+    // of that token reverts. The pause is modelled by making those two calls revert for everyone, PoolManager
+    // included. The hook has no rule for a pause. These tests record what follows: nothing is lost or stuck
+    // and every blocked call works again afterwards, but the clock keeps running, so a pause that lasts past
+    // expiry costs the holder the stock side of the right.
+
+    function _pause(Currency c) internal {
+        address t = Currency.unwrap(c);
+        vm.mockCallRevert(t, abi.encodeWithSelector(ERC20.transfer.selector), "paused");
+        vm.mockCallRevert(t, abi.encodeWithSelector(ERC20.transferFrom.selector), "paused");
+    }
+
+    function _unpause() internal {
+        vm.clearMockedCalls();
+    }
+
+    function _stateHash() internal view returns (bytes32) {
+        return keccak256(
+            abi.encode(
+                hook.harnessSeries(id), _claims(base), _claims(quoteC), _erc20(base, holder), _erc20(quoteC, holder)
+            )
+        );
+    }
+
+    function _exerciseAll() internal returns (bool ok) {
+        vm.prank(holder);
+        (ok,) = address(hook).call(
+            abi.encodeCall(hook.exerciseWithMinBase, (id, type(uint128).max, 0, 0, type(uint256).max, ""))
+        );
+    }
+
+    /// A pause after the knock-out that ends before expiry: the floor exercise reverts while it lasts, changes
+    /// nothing, and delivers the whole floor afterwards.
+    function test_P_pauseAfterTheLatch_endsBeforeExpiry_theFloorIsDeliveredAfterwards() public {
+        _sell();
+        KO memory k = _knockOut();
+        _pause(base);
+        bytes32 before = _stateHash();
+        assertFalse(_exerciseAll(), "the stock cannot move: exercise reverts");
+        assertEq(_stateHash(), before, "nothing changed");
+        assertEq(_phaseOf(id), uint8(IRangeCall.Phase.KnockedOut), "still knocked out");
+        _assertF1(id);
+
+        vm.warp(expiry - 1);
+        _unpause();
+        LE memory l = _floorExerciseChecked(holder, k, type(uint128).max);
+        assertEq(l.bought, E, "exactly the floor, one second before expiry");
+        _redeemExpect(lpA, liqA, l.lpBase, l.lpQuote);
+        _redeemExpect(lpB, liqB, l.lpBase, l.lpQuote);
+        _assertF1(id);
+    }
+
+    /// A pause after the knock-out that lasts past expiry: the holder can no longer buy the floor. The cash
+    /// claim is paid in the quote token and works during the pause. The LPs cannot redeem until the pause
+    /// ends, then receive the floor.
+    function test_P_pauseAfterTheLatch_lastsPastExpiry_theHolderKeepsTheCashAndLosesTheFloor() public {
+        _sell();
+        KO memory k = _knockOut();
+        _pause(base);
+        vm.warp(expiry);
+        uint256 hb = _erc20(base, holder);
+        uint256 hq = _erc20(quoteC, holder);
+
+        vm.prank(holder);
+        vm.expectRevert(_wrongPhase(IRangeCall.Phase.KnockedOut));
+        hook.exerciseWithMinBase(id, type(uint128).max, 0, 0, type(uint256).max, "");
+
+        vm.prank(holder);
+        assertEq(hook.claim(id), k.claimFunded, "the cash claim pays during the pause");
+        assertEq(_erc20(quoteC, holder) - hq, k.claimFunded, "cash received");
+        assertEq(_erc20(base, holder), hb, "no stock");
+        assertEq(_escrow(), 0, "the floor went to the LPs");
+
+        bytes32 before = _stateHash();
+        vm.prank(lpA);
+        (bool ok,) = address(hook).call(abi.encodeCall(hook.redeem, (id)));
+        assertFalse(ok, "the LPs' stock cannot move either");
+        assertEq(_stateHash(), before, "nothing changed");
+        _assertF1(id);
+
+        vm.warp(expiry + 30 days);
+        _unpause();
+        uint256 lpQuote = k.y + k.feeQuote - k.claimFunded;
+        _redeemExpect(lpA, liqA, k.feeBase + E, lpQuote);
+        _redeemExpect(lpB, liqB, k.feeBase + E, lpQuote);
+        _assertF1(id);
+        RangeCallHook.Series memory s = _series();
+        assertLt(s.unpaidBase, 2, "all stock paid out, less pro-rata rounding (under one unit per LP)");
+        assertLt(s.unpaidQuote, 4, "all cash paid out, less pro-rata rounding (two rounded shares per LP)");
+    }
+
+    /// A pause while the series is live: nobody can buy the stock from the pool, so the price cannot cross
+    /// the cap and there is no knock-out. The holder cannot exercise. If the pause lasts past expiry the
+    /// series lapses: `close` needs no token transfer and works during the pause, and the LPs take the range
+    /// and the floor back once the pause ends.
+    function test_P_pauseWhileLive_lastsPastExpiry_noKnockOut_theSeriesLapses() public {
+        _sell();
+        _swapToDocTick(400);
+        _pause(base);
+        bytes32 before = _stateHash();
+
+        vm.prank(swapper);
+        (bool ok,) = address(swapRouter).call(
+            abi.encodeCall(
+                swapRouter.swap,
+                (
+                    key,
+                    SwapParams(_upIsZeroForOne(), -1e36, TickMath.getSqrtPriceAtTick(_poolTick(800))),
+                    PoolSwapTest.TestSettings(false, false),
+                    ""
+                )
+            )
+        );
+        assertFalse(ok, "a swap that buys the stock reverts");
+        assertFalse(_exerciseAll(), "the live exercise reverts");
+        assertEq(_stateHash(), before, "nothing changed");
+        assertEq(_phaseOf(id), uint8(IRangeCall.Phase.Live), "still live");
+
+        vm.warp(expiry);
+        (uint256 x, uint256 y) = _principal(lo, hi, liq);
+        (uint256 fb, uint256 fq) = _pendingFees(id);
+        uint256 hb = _erc20(base, holder);
+        hook.close(id);
+        assertEq(uint8(_series().status), uint8(IRangeCall.Status.Expired), "lapsed during the pause");
+        assertEq(hook.balanceOf(holder, id), 0, "right burned");
+        vm.prank(lpA);
+        (ok,) = address(hook).call(abi.encodeCall(hook.redeem, (id)));
+        assertFalse(ok, "redeem waits for the pause to end");
+
+        _unpause();
+        _redeemExpect(lpA, liqA, x + fb + E, y + fq);
+        _redeemExpect(lpB, liqB, x + fb + E, y + fq);
+        assertEq(_erc20(base, holder), hb, "the holder got no stock");
+        _assertF1(id);
+    }
+
+    /// The quote token paused after the knock-out (USDG has an issuer too): the exercise and the cash claim
+    /// both revert, change nothing, and work once the pause ends.
+    function test_P_quotePausedAfterTheLatch_exerciseAndClaimWait() public {
+        _sell();
+        KO memory k = _knockOut();
+        _pause(quoteC);
+        bytes32 before = _stateHash();
+        assertFalse(_exerciseAll(), "the strike cannot be paid");
+        vm.prank(holder);
+        (bool ok,) = address(hook).call(abi.encodeCall(hook.claim, (id)));
+        assertFalse(ok, "the cash claim cannot be paid");
+        assertEq(_stateHash(), before, "nothing changed");
+        _unpause();
+        LE memory l = _floorExerciseChecked(holder, k, type(uint128).max);
+        assertEq(l.bought, E, "exactly the floor");
         _assertF1(id);
     }
 }

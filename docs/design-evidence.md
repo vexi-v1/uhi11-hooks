@@ -33,10 +33,10 @@ swaps can reduce to zero.
 | The theme's example hook families: curator-controlled vaults or token-gated modules; curated LP networks; auto-rebalancing from off-chain signals; performance fees, backtesting and strategy migration; reputation-weighted curation. Each 2026 hookathon offers "specific prize pools focused on the best idea meeting the theme criteria"; partner prizes also exist. | **Official, public.** [2025 wrapped post](https://blog.atrium.academy/uniswap-hook-incubator-2025-wrapped) |
 | Hookathon 2026-11-16 to 2026-12-03; Demo Day 2026-12-11. | **Official, public** (sponsors page FAQ). |
 | Investors from crypto-native funds (the page names Variant Fund, a16z, Dragonfly Capital and USV) judge Demo Day; the page also calls the panel "investors & researchers". This is stated for the whole programme; no UHI11 judge is named. | **Official, public.** [atrium.academy/uniswap](https://atrium.academy/uniswap) |
-| Weights: Original Idea 30%, Unique Execution 25%, Impact 20%, Functionality 15%, Presentation Pitch 10%. | **Official, by email** (Atrium, 2026-12-01). Not on any public page we found. |
-| Each criterion is scored 0–5. | **Official, behind the course login**, per a team note of a course page read 2026-10-15 and not re-read. Not on any public page we found. |
+| Weights: Original Idea 30%, Unique Execution 25%, Impact 20%, Functionality 15%, Presentation Pitch 10%. | **Official, by email** (Atrium, 2026-12-01), and **seen on Atrium's own slide** on 2026-12-04: the UHI10 Workshop 9 recording (course material, unlisted) shows a "Scored Evaluation" slide at about 36:57 with these five weights. It glosses them as novelty of the concept, distinctiveness of the build, potential value to users and the ecosystem, how well the hook works as outlined, and clarity of the video. That session is UHI10's. Not on any public page we found. |
+| Each criterion is scored 0–5. | **Official, behind the course login**, per a team note of a course page read 2026-10-15 and not re-read (the page asked for a sign-in on 2026-12-04). The same UHI10 slide says each category is scored 0 to 5 and then weighted. |
 | Final submission is due 2026-12-04 15:59 Asia/Taipei. | **Not publicly verified.** Our source record ([rules.json](../research/judging-refresh/rules.json)) takes the time from the team's task text and cites no email; no public page we checked states it. The public page says only "Thursday December 3". |
-| Gates: public repo; a video of at most 5 minutes; no AI voice; a valid v4 hook; code written during the hookathon, with fork start and end commits stated; a partner-integration statement in the README; original work; tests or a front end. No deployment is required. | **Official, behind the course login**, read 2026-10-15 and not re-read. |
+| Gates: public repo; a video of at most 5 minutes; no AI voice; a valid v4 hook; code written during the hookathon, with fork start and end commits stated; a partner-integration statement in the README; original work; tests or a front end. No deployment is required. | **Official, behind the course login**, read 2026-10-15 and not re-read. The UHI10 Workshop 9 recording shows the same gates on a "Binary Qualifications" slide at about 28:51 (re-watched 2026-12-04): miss one and the project is not judged. It lists no deployment requirement. |
 | First-pass scoring counts a known problem with a new mechanism as fairly original. Theme-track entries take most prizes. | **Team inference** from workshop captions. |
 | Asset-specific entries may win less often: 3 of 25 "Tokenized Stocks" rows (12.0%) have a prize, against 22.5% expected. The gap is within chance (one-sided p = 0.15), so this is not established. | **Team inference** from a count on the public directory. [Scan](../research/judging-refresh/directory-scan.json) · [Rules](../research/judging-refresh/rules.json) |
 
@@ -125,8 +125,8 @@ The full rules are in [SPEC §0](rangecall/SPEC.md#0-revision-3-the-escrowed-flo
 
 | Item | Result |
 | --- | --- |
-| RangeCall suite | 446 tests in 60 suites, all passing (`FOUNDRY_PROFILE=rangecall forge test`). Against the 338 tests in 48 suites before the floor ([RESULT](rangecall/RESULT.md)), the new tests are 56 floor tests, 14 floor smoke tests, 18 lens floor tests, 12 floor invariant tests, 6 capacity floor tests and 2 lens-receipt equivalence tests, half of each in each token order. |
-| Whole repository | 695 tests in 97 suites (`forge test --offline --fuzz-seed 1203`, the CI seed). |
+| RangeCall suite | 454 tests in 60 suites, all passing (`FOUNDRY_PROFILE=rangecall forge test`). Against the 338 tests in 48 suites before the floor ([RESULT](rangecall/RESULT.md)), the new tests are 64 floor tests (8 of them the token-pause cases), 14 floor smoke tests, 18 lens floor tests, 12 floor invariant tests, 6 capacity floor tests and 2 lens-receipt equivalence tests, half of each in each token order. |
+| Whole repository | 703 tests in 97 suites (`forge test --offline --fuzz-seed 1203`, the CI seed). |
 | Floor invariants | F1–F7 (custody, conservation, delivery bound, the headline F4, `FloorPending`, exact deposit and withdraw amounts, no escrow once every LP leaves). They are checked after every call of a stateful fuzz (64 runs × 150 calls) at `floorBps` 2500 and 10,000 in both token orders (`RangeCallInvariantsFloor*`). The existing `floorBps = 0` run is unchanged. The handler records any call that had to succeed and failed, including every public swap, and the invariants require none. |
 | Fixes outside the hook | The curator record rebuilt from events counts a floor exercise after a knock-out once (`test_F_record_latchedFloorExercise_countsTheSeriesOnce`). The capacity script reports floor and range-only amounts separately (`RangeCallCapacityFloor`, 6 tests). The Python demo, the holder tools and the Ethereum fork scripts use the ten-argument constructor with `floorBps = 0` and read receipts from the lens or from `seriesSlots`. Re-run before this commit, they produced the same token amounts as the committed receipts, with lower gas; the committed receipts keep the pre-floor gas. Some older research scripts still use the nine-argument constructor and run only from commit `c5a04ce`. |
 | Swap neutrality | A knock-out swap returns the same `BalanceDelta`, and ends at the same price, as a twin hook with `floorBps = 0` (`test_F_knockOutSwap_sameDeltaAsAFloorZeroTwin`). The floor is never touched on the swap path. |
@@ -264,6 +264,15 @@ keeps the right. Two fresh GitHub-hosted runners went from checkout to offline v
   - On the fork, the floor exercise after the knock-out is a 280,473-gas Safe transaction, against
     131,458 for the twin's `claim()`.
   - Escrow rounding dust of a few wei goes to the remaining LPs.
+- **The tokens have issuers, and the hook has no rule for a pause.** The four stock tokens share one
+  upgradeable implementation with `pause()`, `mint`, `burn` and `adminBurn(address,uint256)`. USDG is
+  upgradeable and can be paused or frozen per address.
+  - A paused token loses and strands nothing: every blocked call works again after the pause.
+  - The clock keeps running. If the stock token stays paused past expiry, the holder can no longer buy
+    the floor after a knock-out (the cash claim still pays), and a live series lapses with nothing for
+    the premium.
+  - A burn from the PoolManager's balance and a frozen USDG address are not tested.
+  [Token controls and pause tests](../research/stock-token-controls/README.md)
 - **Local only, no buyer.** Every fork transaction is local (chain 31337). No real bidder has priced
   a right. Nothing is audited.
 

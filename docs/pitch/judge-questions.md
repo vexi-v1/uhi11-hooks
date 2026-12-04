@@ -141,11 +141,14 @@ LPs can be stuck: after a knock-out with the floor pending, every `redeem` rever
 `FloorPending` until expiry (at most 7 days), and a right sent to an address nobody controls makes
 them wait the full term. The floor is priced loosely: it earns no swap fees, its value to the holder
 after a knock-out has no cap while the auction start price is capped at `capQuote(base0 + escrow)`,
-and the holder decides after seeing the price. Smaller issues are that the lens's `lpVsPlain`
+and the holder decides after seeing the price. The tokens have issuers: the stock tokens can be
+paused and USDG can be paused or frozen, and the hook has no rule for it. A pause strands nothing,
+but the clock keeps running, so a stock-token pause that lasts past expiry costs the holder the floor
+(the cash claim still pays). Smaller issues are that the lens's `lpVsPlain`
 receipt is approximate with a floor, and that the floor exercise after a knock-out cost 280,473 gas
 on the fork against 131,458 for the twin's `claim()` (both through a Safe, local Anvil gas).
 
-Sources: [design-evidence §5](../design-evidence.md#5-honest-limits) · [SPEC §0.5](../rangecall/SPEC.md#05-known-limits-added) · `research/stock-floor/evidence/run1/NVDA.json` (`focal`, `controlClaimTwinB`)
+Sources: [design-evidence §5](../design-evidence.md#5-honest-limits) · [token controls](../../research/stock-token-controls/README.md) · [SPEC §0.5](../rangecall/SPEC.md#05-known-limits-added) · `research/stock-floor/evidence/run1/NVDA.json` (`focal`, `controlClaimTwinB`)
 
 ## 12. What is next?
 
