@@ -488,6 +488,7 @@ def main():
     ap.add_argument("--writer-signer", help='live: cast wallet options, e.g. "--account writer"')
     ap.add_argument("--buyer-signer", help="live: cast wallet options for the buyer; omit to use the writer")
     ap.add_argument("--yes-spend-real-funds", action="store_true")
+    ap.add_argument("--check-address", help="live: run the checks for this address without any signer. Sends nothing")
     a = ap.parse_args()
     if not 120 <= a.lead <= 3600:
         raise SystemExit("--lead must be between 120 and 3600 seconds")
@@ -536,9 +537,14 @@ def main():
             for who, amount in fund.items():
                 deal(net, USDG, who, amount)
         else:
-            if not a.writer_signer:
-                raise SystemExit("live needs --writer-signer")
-            sg = {"writer": shlex.split(a.writer_signer)}
+            if a.check_address:
+                if a.yes_spend_real_funds or a.writer_signer or a.buyer_signer:
+                    raise SystemExit("--check-address only checks: give it without a signer and without --yes-spend-real-funds")
+                if not re.fullmatch(r"0x[0-9a-fA-F]{40}", a.check_address):
+                    raise SystemExit("--check-address needs a 20-byte address")
+            elif not a.writer_signer:
+                raise SystemExit("live needs --writer-signer (or --check-address to only check)")
+            sg = {"writer": shlex.split(a.writer_signer or "")}
             sg["buyer"] = shlex.split(a.buyer_signer) if a.buyer_signer else sg["writer"]
             net = Net(url, False, sg, {})
             if int(net.rpc("eth_chainId", []), 16) != CHAIN_ID:
@@ -548,8 +554,9 @@ def main():
                 raise SystemExit("on the real network use a keystore account or a hardware wallet, not a key or a mnemonic "
                                  "on the command line")
             try:
-                addr = {r: subprocess.check_output(["cast", "wallet", "address"] + s_, text=True,
-                                                   stderr=subprocess.DEVNULL).strip() for r, s_ in sg.items()}
+                addr = ({"writer": a.check_address, "buyer": a.check_address} if a.check_address else
+                        {r: subprocess.check_output(["cast", "wallet", "address"] + s_, text=True,
+                                                    stderr=subprocess.DEVNULL).strip() for r, s_ in sg.items()})
             except subprocess.CalledProcessError:
                 raise SystemExit("cast could not open a signer: check the wallet options") from None
             net.addr = addr
@@ -580,10 +587,22 @@ def main():
             for name, x in (("PoolManager", PM), ("CREATE2 deployer", CREATE2)):
                 if len(net.rpc("eth_getCode", [x, "latest"])) <= 2:
                     raise SystemExit(f"{name} has no code on this chain")
+            for name, tok in ((a.token, cfg["stock"]), ("USDG", USDG)):
+                try:
+                    paused = int(net.call(tok, cd("paused()")), 16) != 0
+                except (SystemExit, Exception):
+                    paused = False  # a token without paused() cannot be asked
+                if paused:
+                    raise SystemExit(f"{name} is paused by its issuer: nothing was sent")
             if a.buy_stock:
                 check_max_price(net, a, cfg, sp, decS, not local_fork)
             if short:
                 raise SystemExit("not enough funds: " + ", ".join(short))
+            if a.check_address:
+                if len(net.rpc("eth_getCode", [a.check_address, "latest"])) > 2:
+                    print("  NOTE: this address has code on this chain (a contract, or an account that delegated to one).")
+                raise SystemExit(f"checks passed for {a.check_address} at block {int(net.rpc('eth_blockNumber', []), 16)}. "
+                                 "Nothing was sent, and nothing can be: no signer was given.")
             if not a.yes_spend_real_funds:
                 raise SystemExit("checks passed. Nothing was sent. Add --yes-spend-real-funds to run it for real.")
             rec["live"] = {"chainId": CHAIN_ID, "block": int(net.rpc("eth_blockNumber", []), 16), "localAnvilFork": local_fork}

@@ -140,6 +140,19 @@ python3 tools/rangecall-live/run.py live --one-account --buy-stock --max-price <
     --build <scratch>/out --out <new file.json> --writer-signer "--account <keystore> --password-file <file>"
 ```
 
+To check a wallet without unlocking any key, give its address instead of a signer. This reads the chain
+and can send nothing:
+
+```
+python3 tools/rangecall-live/run.py live --one-account --buy-stock --max-price <USDG per token> \
+    --build <scratch>/out --out <unused.json> --check-address <0x address>
+```
+
+On 2026-12-04 this check was run against the real network for a funded wallet (block 129,753,501): it
+needed 19.818480 USDG and 0.00044264 ETH, the wallet held more of both, the pool price was 145.5636 USDG
+and neither token was paused. With `--max-price 100` it stopped before the funding check. Nothing was
+sent in either case.
+
 `--max-price` is required with `--buy-stock` on the real network. It is an absolute ceiling on what the
 purchase may pay per token: the run stops before sending anything if the pool price is above it. Take it
 from an independent quote of the stock, not from this pool.
@@ -197,7 +210,8 @@ swapper can use them, each only for its own caller.
   `adminBurn(address,uint256)`; USDG can be paused or frozen per address. None was paused on 2026-12-04.
   A pause during a run makes the step that moves that token revert; the step can be sent again after the
   pause (see "If a step fails"). If a stock-token pause outlasts the series' expiry, the floor is not
-  delivered and the buyer is left with the cash claim. The run does not check for a pause first.
+  delivered and the buyer is left with the cash claim. `live` reads `paused()` on both tokens before it
+  sends anything and stops if either is paused; it cannot see a pause that starts during the run.
 - **`rehearse` passes the RPC URL to `anvil` as an argument**, so it is visible in the local process
   list while the rehearsal runs. `live` passes it only through the environment.
 - **Not tested with a password prompt or a hardware wallet.** Keystore signing was rehearsed with a
