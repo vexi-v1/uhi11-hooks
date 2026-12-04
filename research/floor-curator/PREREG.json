@@ -1,0 +1,52 @@
+{
+  "title": "Curator table for the RangeCall escrowed floor: floor share, reserve and outcomes per asset, from real swap paths",
+  "writtenUtc": "2026-12-03T23:05:00Z",
+  "writtenUtcNote": "Approximate label. The verifier read the file times: see the README. In floor-curator the file was created at 22:59:36Z, before the first results (23:02:56Z). In floor-meme the file was last modified at 23:31:35Z, so the later times stated for the erratum and amendments are wrong.",
+  "writtenBefore": "Written before any outcome of this folder was computed and before any Ethereum swap was fetched. Known when writing: the hook source (src/rangecall), research/stock-replay/02_replay.py (code read; results/02-terms.csv and 02-summary.json not opened), the ANT fork README and run1 summary rows (13 days, outcomes and USDG results), the NVDA and SPCX fork README and evidence of 2026-11-23, and the ETH v4 study READMEs (research/rangecall-v4, rangecall-reserve). No stock or ETH term was replayed by this folder before this file existed.",
+  "assets": {
+    "NVDA": "research/stock-replay/cache/swaps-NVDA.json.gz (Uniswap v3 NVDA/USDG 0.05% on chain 4663, stock is currency1)",
+    "SPCX": "research/stock-replay/cache/swaps-SPCX.json.gz (v3 SPCX/USDG 0.05%, stock is currency0)",
+    "ANT": "research/stock-replay/cache/swaps-ANT.json.gz (v3 ANT/USDG 0.05%, stock is currency1)",
+    "QQQ": "research/stock-replay/cache/swaps-QQQ.json.gz (v3 QQQ/USDG 0.05%, stock is currency1)",
+    "ETH": "Ethereum mainnet. The repo's ETH studies (research/rangecall-reserve, research/rangecall-v4, research/v4-*) keep only per-day anchors, not a full swap path, so this folder fetches one. Pool rule: among the Uniswap pools whose two tokens are exactly WETH 0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2 and USDC 0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48 (v3 factory 0x1f98431c8ad98523631ae4a59f267346ea31f984 fee tiers 100, 500, 3000, 10000, and the hookless v4 pool 0x4f88f7c99022eace4740c6898f59ce6a2e798a1e64ce54589720b7153eb224a7 used by the repo's v4 studies), take the one with the largest summed |USDC amount| of Swap events over the window. Native-ETH v4 pools are not WETH/USDC and are not candidates. Window: the last 90 complete UTC days when this file was written, 2026-09-04 through 2026-12-02. Read-only eth_getLogs, eth_getBlockByNumber and eth_call on an archive endpoint named only by an environment variable."
+  },
+  "days": {
+    "stocks": "research/stock-replay/results/01-days.json boundaries (opening = last block before 00:00 UTC, bid = first block at or after 01:59:00, decision = last block before 23:59:00, bidTs = the bid block's timestamp). A day is in the sample under the 02_replay.py rule: day <= 2026-12-02, the next day is in the file, the day has a decision block, and the opening block is at or after the pool's first cached swap.",
+    "ETH": "the same boundary definitions from Ethereum block headers, 2026-09-04 through 2026-12-02 (90 days)."
+  },
+  "termModel": {
+    "base": "research/stock-replay/02_replay.py term(), marginal size, per one unit of range base, money in bp of the lot's opening value (range base x opening price). The path is the pool's full swap sequence; the price at a block is the post-swap price of the last swap at or before it (end of block).",
+    "geometry": "u = tick if the stock is currency0 else -tick; center = ceil(u_open / 10) * 10; strike edge near = center + 200; cap far = center + 690; strike K1 = 1.0001^near / open, cap K2 = 1.0001^far / open (prices relative to the opening price).",
+    "noSale": "auction ended (bidTs >= midnight + 7200), void (a swap in (opening, bid] entered the range: u >= near for currency0, u > near for currency1, the hook's _reached), too close (near - u_bid < 50). No right is sold; holder and writer 0.",
+    "knockOut": "the first swap in (bid, decision] whose post-swap u is beyond the cap (u >= far for currency0, u > far for currency1). The search stops at the decision block, as in the fork (the fork replays no swap after 23:59). The number of sold, not knocked-out days with a cap crossing in (decision, next opening] is reported as a sensitivity count.",
+    "liveExercise": "live at the decision block and P_d > K1 (P_d = end-of-block price at the decision block, the fork's decision mark): the holder exercises everything at P_d.",
+    "lapse": "live at the decision block and P_d <= K1.",
+    "floor": "phi = floorBps / 10000. Escrow e = ceil(base0 x floorBps / 10000) -> phi per unit (rounding below 1e-17 of the lot).",
+    "premium": "The hook's _auctionPrice: reserve R = ceil((strikeQuote(base0) + strikeQuote(e)) x reserveBps / 10000) = (1 + phi) x K1 x reserveBps / 1e4; start S = max(R, min(capQuote(base0 + e), 4 R)) with capQuote(b) = b x (sqrt(K1 K2) - K1); price = S - (S - R) x (bidTs - auctionStart) / 3600. So premium(phi) = (1 + phi) x premium(0). Auction 01:00-02:00 UTC, one bidder at the real 01:59 bid block, reserve 20 bp unless stated.",
+    "claim": "range-only, as the hook: claim = min(capQuote(base0), max(0, y - strikeQuote(base0 - x))) where (x, y) are the range principal at the settlement price; at a knock-out the claim equals capQuote(base0) = sqrt(K1 K2) - K1.",
+    "holder": "lapse: -premium. live exercise: claim + (x_d + phi) x (P_d - K1) - premium (remainder plus floor bought at the strike). knock-out: claim + phi x max(0, P_d - K1) - premium (the holder takes the floor at the strike at the decision block if P_d > K1, otherwise claims cash and the floor goes to the LPs). The floor's realised value to the holder on any sold day is therefore phi x max(0, P_d - K1).",
+    "writer": "writer vs a plain LP with the same ticks and liquidity removed at the same moment (the knock-out swap, the exercise, or expiry), which holds the floor amount of stock in its wallet. Range fees cancel. writer = premium - claim - (x_d + phi)(P_d - K1) on exercise, premium - claim - phi max(0, P_d - K1) on knock-out, premium on lapse: writer = -holder on every day (buyer + writer = 0 by construction). A secondary writer comparator, the plain LP held to the decision mark instead of removed at the knock-out (the fork's comparator), is reported for knock-out days only as a diagnostic.",
+    "gasAndFees": "no gas, no swap fee on exercise, no carry"
+  },
+  "validation": {
+    "rule": "Run FIRST, before the asset table. Compare the model with the committed fork evidence for: NVDA and SPCX on 2026-11-23 (research/stock-floor/evidence/run1) and all 13 ANT days (research/stock-floor-ant/evidence/run1). Fork lot: the evidence's rangeBase and opening price; fork floor 2500 bp (hook A) vs 0 (twin B).",
+    "quantities": "premium A, premium B, outcome class, holder A, holder B, holder A - B, writer A - B (USDG). ANT: holder and writer as summaryRow (rational holder rule). NVDA, SPCX: the fork executed the focal branch (floor exercised after the knock-out at the 23:59 mark) and the writers redeemed after it, so the model's focal branch is compared; for SPCX (mark below strike) the rational branch, claim() on hook A (claimOnHookA), is also compared: holder A - B = -(premium A - premium B).",
+    "modelInputs": "primary: exactly the replay's inputs (real bid block timestamp from the day boundaries). Diagnostic: the fork's local bid timestamp, to separate auction-clock differences from model errors.",
+    "tolerance": "outcome class must be identical. Every money quantity: |model - fork| <= max(0.10 bp of the fork lot's opening value, 0.2% of |fork value|). Every mismatch is listed; a mismatch does not stop the table but is reported with its cause.",
+    "outcomeMap": {"fork lapse": "lapse", "fork void": "void or too close", "fork liveExercise": "exercise", "fork knockOut": "knockOut"}
+  },
+  "table": {
+    "grid": "assets NVDA, SPCX, ANT, QQQ, ETH x floorBps {0, 1000, 2500, 5000, 10000}, reserve 20 bp (the repo default) for the outcome and pricing columns",
+    "columns": [
+      "days offered, days by outcome (void, too close, auction ended, lapse, live exercise, knock-out), eligible = sold days",
+      "share of eligible days on which the floor delivered stock (live exercise, or knock-out with P_d > K1)",
+      "mean and median holder and writer result, bp of lot value, over eligible days",
+      "premium uplift for the floor: mean over eligible days of premium(phi) - premium(0) = phi x premium(0), against the floor's mean realised value phi x max(0, P_d - K1); ratio uplift / value; the floor is called overpriced by the reserve rule if the ratio is above 1, underpriced if below 1",
+      "break-even reserveBps r*(phi): the reserve at which the mean writer over eligible days is 0 (bisection on [0, 10000]; the same bid time and sale set); flagged when outside the hook's [10, 200] bounds",
+      "buyer + writer: the maximum |holder + writer| over all rows (expected 0 up to float rounding)"
+    ],
+    "outOfSample": "Order each asset's offered days by date; first half = the first floor(N/2) days, second half = the rest. Compute r*(phi) on the first half's eligible days, apply it to the second half: mean writer (bp) at r*_1 unclipped and at r*_1 clipped to [10, 200]; the writer is whole out of sample if that mean is >= 0. Also report r* of the second half alone.",
+    "curatorReading": "Per asset: the floor shares at which the writer is whole at a hook-feasible reserve (r* <= 200), the reserve that does it, whether the 20 bp rule over- or under-prices the floor, and assets on which the floor never delivered stock. Stated as the model's in-sample result, with the out-of-sample check beside it."
+  },
+  "notClaims": "Marginal-size model on the historical path: one bidder at the 01:59 block, no competing bidders, no demand model, no price impact of the exercise, no gas or fees, reserve changes do not change which days sell. Short samples (ANT 13 days). Not a forecast."
+}
