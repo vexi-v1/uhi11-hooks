@@ -22,9 +22,10 @@ A sell range above the price is already a resting limit order, and RangeCall kee
 sale the range stays in the pool, keeps earning fees and keeps filling swaps until a swap fills it to
 the cap and the hook closes it. What RangeCall adds is
 an auctioned upfront premium for a right over whatever that order has not filled yet, plus an escrowed
-floor that no swap can fill; an RFQ product such as Hedgehood (per its public docs, read by an
-external pass and not re-verified) instead has a desk quote cash-settled options against a Chainlink
-close, while RangeCall needs neither a desk nor an oracle. We have no evidence that buyers prefer this
+floor that no swap can fill; an RFQ product such as Hedgehood (per its public docs, re-checked 2026-12-04) instead has a desk or
+competing market makers quote options that settle at a 16:00 New York Chainlink price (its Earn Upfront
+physical series also allow delivery at the strike within a day after expiry), while RangeCall needs
+neither a desk nor an oracle. We have no evidence that buyers prefer this
 to buying on spot: across four Robinhood Chain stock pools in 30 days, the 1,318 stock buys that moved
 the price by 20 bp or more paid $17.5k of impact in total, and in 83% of them the price came back to
 within 25% of the move within 60 s.
@@ -83,15 +84,18 @@ prior-art directory scan was by keyword over 759 rows and is not exhaustive.
 
 Sources: [design-evidence §2](../design-evidence.md#2-what-is-new-against-prior-art) (pinned source links for Panoptic and Stryke)
 
-## 7. Call Hook already does covered calls on Robinhood stock tokens. What is left?
+## 7. Call Hook already does covered calls for Robinhood stock tokens on testnet. What is left?
 
-Per its public site, Call Hook sells covered calls on NVDA and AAPL stock tokens (on testnet), keeps
-the LP's v4 position trading at a fixed USDG ask, and settles in cash at expiry. RangeCall differs by
+Per its public site, Call Hook lets an LP sell a transferable call on its own v4 position (strike
+inside the range) for a fixed USDG premium. The position keeps trading and its withdrawals lock until
+expiry; after expiry the unwound position pays the holder in USDG at the pool price, with no oracle.
+Its live deployment is a mock tAAPL/tUSDG pool on testnet; the site names AAPL and NVDA. RangeCall differs by
 an auction instead of a fixed ask, physical delivery of the remaining stock at the strike at any time
 before expiry, a latch that funds the claim inside the crossing swap with no return-delta permission,
-and the escrowed floor. These comparisons rest on an external research pass over public pages on
-2026-12-04 that we did not re-verify, and one neighbour, OpStock, does give a fixed share count, which
-RangeCall gives only for the floor.
+and the escrowed floor. These comparisons were re-checked against the public pages on 2026-12-04
+(OpStock from a 2026-09-19 archive). OpStock, and Hedgehood Earn Upfront's physical series, do give a
+fixed share count at the strike, exercised at or just after expiry; RangeCall gives a fixed count only
+for the floor.
 
 Sources: [design-evidence §2](../design-evidence.md#2-what-is-new-against-prior-art) (Call Hook, Hedgehood and OpStock rows)
 

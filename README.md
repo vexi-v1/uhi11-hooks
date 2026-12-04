@@ -46,14 +46,18 @@ is how RangeCall differs from the closest prior work. The full table, with sourc
 | --- | --- | --- |
 | Panoptic V1/V2, Stryke CLAMM | Options over concentrated liquidity. Buying removes the liquidity from the pool. | The range keeps trading after the sale. |
 | OpSwap (UHI6, Uniswap prize), Options Hook (UHI3), Lumis (UHI1, Brevis prize), Cally | Collateralised option tokens, a P2P options book, synthetic options from LP and borrowing, covered calls on any token | One auctioned right bound to one live v4 range. Delivery tracks what is left in it. |
-| Call Hook (Robinhood Chain, testnet per its site), Hedgehood (Robinhood Chain) | Covered calls on stock tokens. Per their public pages (read by an external research pass on 2026-12-04, not re-verified here), Call Hook keeps the LP's range trading at a fixed ask and settles in cash at expiry, and Hedgehood settles in cash at a Chainlink close. | A Dutch-auction price; physical delivery of the remaining stock at `K1` at any time before expiry; a latch that funds the cash claim inside the crossing swap; no oracle |
+| Call Hook (Robinhood Chain testnet, mock tAAPL pool), Hedgehood (Robinhood Chain mainnet) | Options on stock tokens, per their public pages and docs re-checked on 2026-12-04. Call Hook: an LP sells a transferable, expiring call on its own v4 position, which keeps trading, for a fixed premium; it is settled in USDG from the unwound position after expiry, with no oracle. Hedgehood: options priced by a desk or by market makers in a 4-second auction and settled at a 16:00 New York Chainlink price, in cash or, in its Earn Upfront physical series, by delivery at the strike within a day after expiry; also covered-call funds. | A Dutch-auction price over a live v4 range; physical delivery of the remaining stock at `K1` at any time before expiry; a latch that funds the cash claim inside the crossing swap; and, unlike Hedgehood, no oracle and no desk (Call Hook also uses no oracle) |
 | RangeCover (UHI10), BackStop (UHI9 prize) | Escrowed cash cover and IL insurance for LPs | (Closest to our backup FloorRange.) RangeCall escrows base for the *buyer*. |
 
-What none of them does is the combination: an auctioned, transferable, expiring right over a v4 range
-that keeps trading, with delivery tracked against the remaining inventory. A cap latch inside the
-crossing swap funds the cash claim. Since this revision, an escrowed floor also survives the latch.
-Our directory scan was by keyword and was not exhaustive, and Robinhood Chain products were checked
-only from their public pages.
+Parts of this exist. Call Hook already sells a transferable, expiring call over a v4 range that keeps
+trading, at a fixed premium and cash-settled after expiry. Hedgehood's Earn Upfront already auctions
+transferable, expiring, escrowed options among market makers, but not over a Uniswap range. Removing
+crossed liquidity inside `afterSwap` follows Uniswap's LimitOrder example. What none of them does is
+the combination: an auctioned right over a live v4 range, with delivery tracked against the remaining
+inventory, a cap latch inside the crossing swap that funds the cash claim, and an escrowed floor that
+survives the latch. Our directory scan was by keyword and was not exhaustive. Robinhood Chain products
+were checked from their public pages and docs on 2026-12-04, not from contract source (OpStock's site
+was offline and was read from a 2026-09-19 archive capture).
 
 ## Evidence
 
