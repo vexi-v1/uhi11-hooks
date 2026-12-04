@@ -7,6 +7,7 @@ import {RangeCallMockBuyer, RangeCallMockVenue} from "./RangeCallMocks.sol";
 import {IRangeCall} from "../../src/rangecall/IRangeCall.sol";
 import {RangeCallHook} from "../../src/rangecall/RangeCallHook.sol";
 import {RangeCallExerciseLens} from "../../src/rangecall/RangeCallExerciseLens.sol";
+import {RangeCallRecord} from "../../src/rangecall/RangeCallRecord.sol";
 
 import {PoolKey} from "v4-core/src/types/PoolKey.sol";
 import {PoolIdLibrary} from "v4-core/src/types/PoolId.sol";
@@ -1249,6 +1250,159 @@ abstract contract RangeCallFloorTest is RangeCallFixture {
         LE memory l = _floorExerciseChecked(holder, k, type(uint128).max);
         assertEq(l.bought, E, "exactly the floor");
         _assertF1(id);
+    }
+
+    // ------------------------------------------------------------------------------------------------
+    // The curator's record on chain (RangeCallRecord)
+    // ------------------------------------------------------------------------------------------------
+    // The hook stores no record. `RangeCallRecord` reads each finished series from the hook's own storage and
+    // adds it up once. These tests check it against `_tally`, which rebuilds the same record from events.
+
+    function _assertRecord(RangeCallRecord.Record memory r, Tally memory t) internal {
+        assertEq(r.sold, t.sold, "sold");
+        assertEq(r.unsold, t.unsold, "unsold");
+        assertEq(r.exercised, t.exercised, "exercised");
+        assertEq(r.knockedOut, t.knockedOut, "knockedOut");
+        assertEq(r.lapsed, t.lapsed, "lapsed");
+        assertEq(r.cumNotionalQuote, t.cumNotionalQuote, "cumNotionalQuote");
+        assertEq(r.cumPremium, t.cumPremium, "cumPremium");
+        assertEq(r.cumClaimFunded, t.cumClaimFunded, "cumClaimFunded");
+        assertEq(r.cumBaseBought, t.cumBaseBought, "cumBaseBought");
+        assertEq(r.cumStrikePaid, t.cumStrikePaid, "cumStrikePaid");
+        assertEq(r.cumVsPlain, t.cumVsPlain, "cumVsPlain");
+    }
+
+    /// A knock-out is not final while the floor is pending. After the holder buys part of the floor it counts
+    /// once, as a knock-out, and equals the record rebuilt from events.
+    function test_R_knockOutThenPartialFloor_countsOnceAfterTheFloorSettles() public {
+        vm.recordLogs();
+        RangeCallRecord rec = new RangeCallRecord();
+        vm.expectRevert(RangeCallRecord.NotFinal.selector);
+        rec.count(hook, id);
+        _sell();
+        vm.expectRevert(RangeCallRecord.NotFinal.selector);
+        rec.count(hook, id);
+        KO memory k = _knockOut();
+        assertFalse(rec.isFinal(hook, id), "the holder may still buy the floor");
+        vm.expectRevert(RangeCallRecord.NotFinal.selector);
+        rec.count(hook, id);
+        LE memory l = _floorExerciseChecked(holder, k, E / 3);
+        vm.prank(stranger);
+        rec.count(hook, id);
+        RangeCallRecord.Record memory r = rec.record(hook);
+        _assertRecord(r, _tally(address(hook), vm.getRecordedLogs()));
+        assertEq(r.sold, 1, "one sold");
+        assertEq(r.knockedOut, 1, "as a knock-out");
+        assertEq(r.cumBaseBought, l.bought, "the floor bought");
+        assertEq(r.cumClaimFunded, k.claimFunded, "the claim");
+        vm.expectRevert(RangeCallRecord.AlreadyCounted.selector);
+        rec.count(hook, id);
+    }
+
+    /// A knock-out whose floor is never bought becomes final at expiry, with no base sold.
+    function test_R_knockOutFloorNeverBought_finalAtExpiry() public {
+        vm.recordLogs();
+        RangeCallRecord rec = new RangeCallRecord();
+        _sell();
+        KO memory k = _knockOut();
+        vm.warp(expiry - 1);
+        assertFalse(rec.isFinal(hook, id), "one second before expiry");
+        vm.warp(expiry);
+        assertTrue(rec.isFinal(hook, id), "at expiry");
+        rec.count(hook, id);
+        RangeCallRecord.Record memory r = rec.record(hook);
+        _assertRecord(r, _tally(address(hook), vm.getRecordedLogs()));
+        assertEq(r.cumBaseBought, 0, "no base sold");
+        assertEq(r.cumVsPlain, int256(premium) - int256(k.claimFunded), "premium less the claim");
+        vm.prank(holder);
+        vm.expectRevert(_wrongPhase(IRangeCall.Phase.KnockedOut));
+        hook.exerciseWithMinBase(id, type(uint128).max, 0, 0, type(uint256).max, "");
+    }
+
+    /// Two series on one hook, a lapse and then a live exercise: `countMany` adds both, skips an id that does
+    /// not exist, and the totals equal the record rebuilt from events.
+    function test_R_twoSeriesOnOneHook_lapseThenLiveExercise_addUp() public {
+        vm.recordLogs();
+        RangeCallRecord rec = new RangeCallRecord();
+        _sell();
+        uint256 p1 = premium;
+        vm.warp(expiry);
+        vm.expectRevert(RangeCallRecord.NotFinal.selector);
+        rec.count(hook, id);
+        hook.close(id);
+        uint256 id1 = id;
+
+        (start, end, expiry) = _schedule();
+        id = _open(STRIKE, CAP);
+        _sell();
+        _liveExercise(type(uint128).max);
+
+        // Counting only the later series leaves a gap, and the record says so.
+        uint256 snap = vm.snapshotState();
+        rec.count(hook, id);
+        (uint256 upTo, bool complete) = rec.completeUpTo(hook);
+        assertEq(upTo, id, "highest counted id");
+        assertFalse(complete, "the earlier series is missing");
+        vm.revertToState(snap);
+
+        uint256[] memory ids = new uint256[](3);
+        (ids[0], ids[1], ids[2]) = (id1, id, 999);
+        assertEq(rec.countMany(hook, ids), 2, "two added");
+        (upTo, complete) = rec.completeUpTo(hook);
+        assertEq(upTo, id, "up to the second series");
+        assertTrue(complete, "every series up to it is counted");
+        assertEq(rec.countMany(hook, ids), 0, "none twice");
+        RangeCallRecord.Record memory r = rec.record(hook);
+        _assertRecord(r, _tally(address(hook), vm.getRecordedLogs()));
+        assertEq(r.sold, 2, "two sold");
+        assertEq(r.lapsed, 1, "one lapsed");
+        assertEq(r.exercised, 1, "one exercised");
+        assertEq(r.cumPremium, p1 + premium, "both premiums");
+        assertEq(r.exercised + r.knockedOut + r.lapsed, r.sold, "each sold series counts once");
+    }
+
+    /// `cumVsPlain` is an estimate at the closing spot price, and the sender of the closing swap can move it:
+    /// the same series, knocked out by a swap that ends farther above the cap, records a lower figure although
+    /// the LPs receive exactly the same base and quote. The price-free sums are equal.
+    function test_R_vsPlain_isASpotEstimate_aFartherKnockOutSwapLowersIt() public {
+        RangeCallRecord rec = new RangeCallRecord();
+        _sell();
+        uint256 snap = vm.snapshotState();
+        KO memory k = _knockOutTo(700);
+        _floorExerciseChecked(holder, k, type(uint128).max);
+        rec.count(hook, id);
+        RangeCallRecord.Record memory near = rec.record(hook);
+        RangeCallHook.Series memory sNear = _series();
+        vm.revertToState(snap);
+
+        k = _knockOutTo(5000);
+        _floorExerciseChecked(holder, k, type(uint128).max);
+        rec.count(hook, id);
+        RangeCallRecord.Record memory far = rec.record(hook);
+        RangeCallHook.Series memory sFar = _series();
+
+        assertLt(far.cumVsPlain, near.cumVsPlain, "a farther overshoot lowers the estimate");
+        assertEq(sFar.lpBase, sNear.lpBase, "the LPs' base is the same");
+        assertEq(sFar.lpQuote, sNear.lpQuote, "the LPs' quote is the same");
+        assertEq(far.cumPremium, near.cumPremium, "premium");
+        assertEq(far.cumClaimFunded, near.cumClaimFunded, "claim");
+        assertEq(far.cumBaseBought, near.cumBaseBought, "base sold");
+        assertEq(far.cumStrikePaid, near.cumStrikePaid, "strike paid");
+    }
+
+    /// An unsold series counts as unsold and adds no premium.
+    function test_R_unsold_countsWithoutPremium() public {
+        vm.recordLogs();
+        RangeCallRecord rec = new RangeCallRecord();
+        _depositAB();
+        vm.warp(end);
+        hook.close(id);
+        rec.count(hook, id);
+        RangeCallRecord.Record memory r = rec.record(hook);
+        _assertRecord(r, _tally(address(hook), vm.getRecordedLogs()));
+        assertEq(r.unsold, 1, "unsold");
+        assertEq(r.sold, 0, "not sold");
+        assertEq(r.cumVsPlain, 0, "nothing earned or lost against a plain range");
     }
 }
 
