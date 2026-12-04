@@ -37,6 +37,7 @@ swaps can reduce to zero.
 | Each criterion is scored 0–5. | **Official, behind the course login**, per a team note of a course page read 2026-10-15 and not re-read (the page asked for a sign-in on 2026-12-04). The same UHI10 slide says each category is scored 0 to 5 and then weighted. |
 | Final submission is due 2026-12-04 15:59 Asia/Taipei. | **Not publicly verified.** Our source record ([rules.json](../research/judging-refresh/rules.json)) takes the time from the team's task text and cites no email; no public page we checked states it. The public page says only "Thursday December 3". |
 | Gates: public repo; a video of at most 5 minutes; no AI voice; a valid v4 hook; code written during the hookathon, with fork start and end commits stated; a partner-integration statement in the README; original work; tests or a front end. No deployment is required. | **Official, behind the course login**, read 2026-10-15 and not re-read. The UHI10 Workshop 9 recording shows the same gates on a "Binary Qualifications" slide at about 28:51 (re-watched 2026-12-04): miss one and the project is not judged. It lists no deployment requirement. |
+| Atrium's UHI11 theme workshop lists four ideas with no match among the 759 earlier submissions: signed-intent rebalancing; curator permissions bounded by the hook; an on-chain curator track record; strategy version migration. Its three takeaways: generic auto-rebalancers are over-built; aim for real curator and ALM integrations; the win condition is automation paired with accountability (verifiable curator performance and LP exit rights). | **Official, course material** (workshop slides, seen 2026-12-04; the team's caption notes of 2026-11-13 say the same). Not public. |
 | First-pass scoring counts a known problem with a new mechanism as fairly original. Theme-track entries take most prizes. | **Team inference** from workshop captions. |
 | Asset-specific entries may win less often: 3 of 25 "Tokenized Stocks" rows (12.0%) have a prize, against 22.5% expected. The gap is within chance (one-sided p = 0.15), so this is not established. | **Team inference** from a count on the public directory. [Scan](../research/judging-refresh/directory-scan.json) · [Rules](../research/judging-refresh/rules.json) |
 
@@ -55,6 +56,21 @@ record (opened, sold, exercised, knocked out, lapsed, cumulative premium and res
 LP) is not stored on chain any more: removing it freed the bytes for the floor. The record can be
 rebuilt from the hook's events, and the test fixture's `_tally` does so and checks it against the
 per-series receipts. This is closest to the theme's "curator-controlled vault" family.
+
+Against the workshop's list (team inference):
+
+- **Bounded curator permissions: yes, in its own domain.** The curator chooses option terms inside
+  limits the hook enforces and cannot move funds. The workshop's examples are rebalancing limits (tick
+  shift, share moved per epoch, approved pools), which RangeCall does not have.
+- **On-chain curator track record: yes, since 2026-12-04, in a separate contract.** `RangeCallRecord`
+  derives the record from the hook's own storage; anyone can update it and nobody can report to it. It
+  was added after the hookathon window, so it is not part of the judged code. It holds outcome counts,
+  premiums, claims and the LPs' result against a plain range. It has no drawdown figure and ranks
+  nobody; one contract serves any number of hooks, so their records can be compared.
+- **LP exit rights: partly.** LPs withdraw freely until 30 minutes before the auction. After a sale
+  they wait for the series to end, at most 7 days.
+- **Not addressed:** signed intents, strategy migration, an integration with an existing curator or
+  ALM, and automation. RangeCall is not an auto-rebalancer.
 
 ## 2. What is new against prior art
 
@@ -125,8 +141,8 @@ The full rules are in [SPEC §0](rangecall/SPEC.md#0-revision-3-the-escrowed-flo
 
 | Item | Result |
 | --- | --- |
-| RangeCall suite | 454 tests in 60 suites, all passing (`FOUNDRY_PROFILE=rangecall forge test`). Against the 338 tests in 48 suites before the floor ([RESULT](rangecall/RESULT.md)), the new tests are 64 floor tests (8 of them the token-pause cases), 14 floor smoke tests, 18 lens floor tests, 12 floor invariant tests, 6 capacity floor tests and 2 lens-receipt equivalence tests, half of each in each token order. |
-| Whole repository | 703 tests in 97 suites (`forge test --offline --fuzz-seed 1203`, the CI seed). |
+| RangeCall suite | 462 tests in 60 suites, all passing (`FOUNDRY_PROFILE=rangecall forge test`). Against the 338 tests in 48 suites before the floor ([RESULT](rangecall/RESULT.md)), the new tests are 72 floor tests (8 of them the token-pause cases and 8 the curator-record cases), 14 floor smoke tests, 18 lens floor tests, 12 floor invariant tests, 6 capacity floor tests and 2 lens-receipt equivalence tests, half of each in each token order. |
+| Whole repository | 711 tests in 97 suites (`forge test --offline --fuzz-seed 1203`, the CI seed). |
 | Floor invariants | F1–F7 (custody, conservation, delivery bound, the headline F4, `FloorPending`, exact deposit and withdraw amounts, no escrow once every LP leaves). They are checked after every call of a stateful fuzz (64 runs × 150 calls) at `floorBps` 2500 and 10,000 in both token orders (`RangeCallInvariantsFloor*`). The existing `floorBps = 0` run is unchanged. The handler records any call that had to succeed and failed, including every public swap, and the invariants require none. |
 | Fixes outside the hook | The curator record rebuilt from events counts a floor exercise after a knock-out once (`test_F_record_latchedFloorExercise_countsTheSeriesOnce`). The capacity script reports floor and range-only amounts separately (`RangeCallCapacityFloor`, 6 tests). The Python demo, the holder tools and the Ethereum fork scripts use the ten-argument constructor with `floorBps = 0` and read receipts from the lens or from `seriesSlots`. Re-run before this commit, they produced the same token amounts as the committed receipts, with lower gas; the committed receipts keep the pre-floor gas. Some older research scripts still use the nine-argument constructor and run only from commit `c5a04ce`. |
 | Swap neutrality | A knock-out swap returns the same `BalanceDelta`, and ends at the same price, as a twin hook with `floorBps = 0` (`test_F_knockOutSwap_sameDeltaAsAFloorZeroTwin`). The floor is never touched on the swap path. |
